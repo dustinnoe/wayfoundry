@@ -1,0 +1,152 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-SPEC",
+  "public_page": "docs/learn/what-is-wayfoundry.md",
+  "records": [
+    {
+      "id": "WF-SPEC-001",
+      "title": "WF-SPEC-001 \u2014 A Wayfoundry 0 1 conformance claim covers",
+      "explanation_text": "A Wayfoundry 0.1 conformance claim covers the complete normative profile, not a hand-picked subset. Only a requirement explicitly tied to an unclaimed optional capability can be excluded.",
+      "worked_example": "A runtime claiming L2 evaluates every applicable runtime, authoring, persistence, inspection, and schema requirement. It cannot omit recovery tests merely because its happy-path graph execution works.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/conformance-obligation-inventory.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A release claims Wayfoundry 0.1 L2 while omitting required recovery evidence.",
+        "when": "The conformance checker compares the claim with all applicable normative obligations.",
+        "observe": "The omitted recovery requirement is mandatory for the claimed durability profile.",
+        "expect": "The release claim fails until complete evidence is supplied.",
+        "id": "WF-SCENARIO-EVIDENCE-SPEC-001",
+        "assertion_id": "WF-ASSERT-SPEC-001"
+      }
+    },
+    {
+      "id": "WF-SPEC-002",
+      "title": "WF-SPEC-002 \u2014 Only the normative specification creates public guarantees",
+      "explanation_text": "Only the normative specification creates public guarantees. Examples and teaching pages illustrate the design, but an implementation cannot turn their incidental behavior into a compatibility promise.",
+      "worked_example": "The issue-triage example uses one model profile, yet that choice does not promise every application a profile with the same name. The normative model rules remain authoritative.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/index.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/DOCUMENTATION_STANDARD.md"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A compatibility test expects behavior mentioned only in a non-normative example.",
+        "when": "The release checker resolves the claimed guarantee to governing requirements.",
+        "observe": "No normative requirement specifies the example's incidental behavior.",
+        "expect": "The test cannot establish a Wayfoundry compatibility guarantee.",
+        "id": "WF-SCENARIO-EVIDENCE-SPEC-002",
+        "assertion_id": "WF-ASSERT-SPEC-002"
+      }
+    },
+    {
+      "id": "WF-SPEC-003",
+      "title": "WF-SPEC-003 \u2014 The draft runtime and generated schemas share",
+      "explanation_text": "The draft runtime and generated schemas share one explicit version, and every manifest and persisted run records it. Readers can reject or migrate data without guessing which rules created it.",
+      "worked_example": "The golden manifest records runtime specification version 0.1.0-draft, and an accepted durable run stores the same value in its run record. Omitting it makes that run record incompatible.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/learn/what-is-wayfoundry.md#evidence-vector-wf-spec-003-2",
+          "text": "accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record contains runtime_spec_version=0.1.0-draft"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A persisted run record has no runtime specification version.",
+        "when": "Recovery checks whether the run record is compatible with the current runtime.",
+        "observe": "The runtime cannot identify which specification rules govern the accepted run.",
+        "expect": "Recovery rejects the unversioned run record instead of assuming the current draft.",
+        "id": "WF-SCENARIO-EVIDENCE-SPEC-003",
+        "assertion_id": "WF-ASSERT-SPEC-003"
+      }
+    },
+    {
+      "id": "WF-SPEC-004",
+      "title": "WF-SPEC-004 \u2014 Extensions live in an explicitly permitted namespace",
+      "explanation_text": "Extensions live in an explicitly permitted namespace or a separately versioned capability. Closed records remain closed, and readers ignore extension data only where the containing schema says that is safe.",
+      "worked_example": "Adding acme.example metadata inside a declared extension location can be compatible. Adding acme_retry directly to a closed tool record fails schema validation.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/extension-location.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A vendor adds an unversioned retry field to a closed tool record.",
+        "when": "The published manifest schema validates the extended document.",
+        "observe": "The field appears outside every declared extension location and capability boundary.",
+        "expect": "Validation rejects the document as an unknown-field extension.",
+        "id": "WF-SCENARIO-EVIDENCE-SPEC-004",
+        "assertion_id": "WF-ASSERT-SPEC-004"
+      }
+    },
+    {
+      "id": "WF-SPEC-005",
+      "title": "WF-SPEC-005 \u2014 An extension can add behavior but cannot",
+      "explanation_text": "An extension can add behavior but cannot relax the safety and compatibility floor while keeping a Wayfoundry 0.1 label. Category rules, policy checks, redaction, finite budgets, recorded operation intent, and compatibility remain intact.",
+      "worked_example": "A vendor capability may add a viewer panel, but it cannot let Context Graphs write or let effects start before intent persistence.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/extension-safety-floor.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An extension allows write effects without recording operation intent before invocation.",
+        "when": "Conformance evaluates the extension against the profile safety floor.",
+        "observe": "The extension removes an operation-intent guarantee required by the base runtime.",
+        "expect": "The implementation cannot claim Wayfoundry 0.1 conformance with that extension enabled.",
+        "id": "WF-SCENARIO-EVIDENCE-SPEC-005",
+        "assertion_id": "WF-ASSERT-SPEC-005"
+      }
+    },
+    {
+      "id": "WF-SPEC-006",
+      "title": "WF-SPEC-006 \u2014 Every machine-readable place that names this profile",
+      "explanation_text": "Every machine-readable place that names this profile uses one exact header. Marketing names, repository tags, and package versions cannot substitute for the runtime identity used in compatibility decisions.",
+      "worked_example": "A capability response and conformance report both state WAYFOUNDRY-RUNTIME 0.1.0-draft. A response containing only Wayfoundry v0.1 is incomplete.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/profile-header.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A deployed capability statement identifies the profile only as Wayfoundry 0.1.",
+        "when": "A client validates the profile header before invoking the runtime.",
+        "observe": "The display label does not match the exact compatibility identity.",
+        "expect": "The client rejects the incomplete capability statement for compatibility use.",
+        "id": "WF-SCENARIO-EVIDENCE-SPEC-006",
+        "assertion_id": "WF-ASSERT-SPEC-006"
+      }
+    }
+  ]
+}

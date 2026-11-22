@@ -1,0 +1,11 @@
+{
+  "kind": "dependency",
+  "code": "SEARCH_ADAPTER_UNAVAILABLE",
+  "message": "The configured repository search adapter was temporarily unavailable.",
+  "retryable": true,
+  "details": {
+    "adapter": "repository_search",
+    "attempt": "1",
+    "safe_to_retry": "true"
+  }
+}

@@ -1,0 +1,323 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-NAME",
+  "public_page": "docs/build/application-layout.md",
+  "records": [
+    {
+      "id": "WF-NAME-001",
+      "title": "WF-NAME-001 \u2014 application id is a 1 63 character",
+      "explanation_text": "application_id is a 1\u201363 character lower-snake slug beginning with a letter; human-facing labels live separately and do not alter identity.",
+      "worked_example": "Validate acme_support_2, 2acme, Acme, and a 64-character slug; only acme_support_2 is accepted as application_id. The recorded result makes the WF-NAME-001 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/application.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/application-id/application.yaml"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Configurations contain leading-digit, uppercase, and overlength application IDs.",
+        "when": "Identity fields are schema- and compiler-validated. The action is evaluated under the exact WF-NAME-001 rule.",
+        "observe": "A diagnostic is captured for each invalid lexical property.",
+        "expect": "All invalid IDs fail; a valid lower-snake control derives definitions normally.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-001",
+        "assertion_id": "WF-ASSERT-NAME-001"
+      }
+    },
+    {
+      "id": "WF-NAME-002",
+      "title": "WF-NAME-002 \u2014 Source names for graphs tools nodes routes",
+      "explanation_text": "Source names for graphs, tools, nodes, routes, and domains use lower snake case without doubled or trailing underscores, giving every path and symbol a reversible spelling.",
+      "worked_example": "Try graph names issue_triage, IssueTriage, issue__triage, and issue_triage_; only issue_triage passes and derives issue-triage in its definition ID. The recorded result makes the WF-NAME-002 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/lower-snake"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Semantic source segments use uppercase, consecutive underscores, and a trailing underscore.",
+        "when": "Path and declared names are lexically validated. The action is evaluated under the exact WF-NAME-002 rule.",
+        "observe": "Per-segment diagnostics are recorded. The evidence is retained for evaluating WF-NAME-002 directly.",
+        "expect": "Only the well-formed lower-snake control is accepted. The result preserves the safety boundary described by WF-NAME-002.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-002",
+        "assertion_id": "WF-ASSERT-NAME-002"
+      }
+    },
+    {
+      "id": "WF-NAME-003",
+      "title": "WF-NAME-003 \u2014 A major-version directory is the letter v",
+      "explanation_text": "A major-version directory is the letter v followed by a canonical decimal integer from 1 through 65535, with no zero padding.",
+      "worked_example": "Scan v1, v01, v0, v65535, and v65536 directories; v1 and v65535 are recognized, while the other three produce version-path errors.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/version-directories"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Sibling definitions use v01, v0, and v65536 directories.",
+        "when": "Semantic directory discovery validates version segments. The action is evaluated under the exact WF-NAME-003 rule.",
+        "observe": "Recognized definitions and diagnostics are captured. The evidence is retained for evaluating WF-NAME-003 directly.",
+        "expect": "None of the three invalid directories becomes a definition.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-003",
+        "assertion_id": "WF-ASSERT-NAME-003"
+      }
+    },
+    {
+      "id": "WF-NAME-004",
+      "title": "WF-NAME-004 \u2014 The Go package name follows the final",
+      "explanation_text": "The Go package name follows the final source-name segment, removing underscores only as Go syntax requires; durable identifiers continue to come from the path, not the package clause.",
+      "worked_example": "app/tasks/resolve_issue/v1 uses package resolveissue and still derives acme/task/resolve-issue/v1; renaming only the package cannot change that ID and a nonmatching package is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/package-mismatch"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A valid resolve_issue path has its required resolveissue package name.",
+        "when": "The compiler derives the graph ID from the conventional source path.",
+        "observe": "Package text and manifest ID are compared. The evidence is retained for evaluating WF-NAME-004 directly.",
+        "expect": "The ID uses the path's resolve-issue segment and never uses package spelling as an identity input.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-004",
+        "assertion_id": "WF-ASSERT-NAME-004"
+      }
+    },
+    {
+      "id": "WF-NAME-005",
+      "title": "WF-NAME-005 \u2014 Several framework and sentinel words are unavailable",
+      "explanation_text": "Several framework and sentinel words are unavailable as graph, tool, namespace, node, or route names so user identities cannot collide with runtime meanings.",
+      "worked_example": "Declare a route named default and a tool namespace named system; compilation rejects both reserved segments while a descriptive fallback route is accepted.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/reserved-segments/app/tasks/sample/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/reserved-segments/app/tools/system/read/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Application source uses default as a route key and system as a tool namespace.",
+        "when": "Canonical names are reserved-word checked. The action is evaluated under the exact WF-NAME-005 rule.",
+        "observe": "Diagnostics identify each role and reserved word. The evidence is retained for evaluating WF-NAME-005 directly.",
+        "expect": "Neither declaration enters the definition model. The result preserves the safety boundary described by WF-NAME-005.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-005",
+        "assertion_id": "WF-ASSERT-NAME-005"
+      }
+    },
+    {
+      "id": "WF-NAME-006",
+      "title": "WF-NAME-006 \u2014 Canonical definition names are lowercase and collisions",
+      "explanation_text": "Canonical definition names are lowercase, and collisions after case folding fail on every platform even when the local filesystem could keep both names.",
+      "worked_example": "Place Issue_Triage and issue_triage definition directories in a case-sensitive test filesystem; cross-platform validation reports one collision instead of producing platform-dependent manifests.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/case-fold-collision/layout.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Two source paths differ only by letter case.",
+        "when": "Definitions are normalized using platform-independent case-fold collision checks.",
+        "observe": "Diagnostics and manifest output are compared on two supported operating systems.",
+        "expect": "Both systems emit the same collision error and no ambiguous definition.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-006",
+        "assertion_id": "WF-ASSERT-NAME-006"
+      }
+    },
+    {
+      "id": "WF-NAME-007",
+      "title": "WF-NAME-007 \u2014 A node identity joins its graph ID",
+      "explanation_text": "A node identity joins its graph ID with # and the lower-snake name proven jointly by the handler symbol and node filename.",
+      "worked_example": "ReceiveIssue in node_receive_issue.go under the acme application derives acme/orchestrator/issue-triage/v1#receive_issue, matching the manifest node record. The recorded result makes the WF-NAME-007 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_receive_issue.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A graph ID, node_receive_issue.go, and ReceiveIssue handler agree.",
+        "when": "The compiler derives node identities. The action is evaluated under the exact WF-NAME-007 rule.",
+        "observe": "The manifest node_id and source symbol are compared.",
+        "expect": "The exact graph-id#receive_issue identity is emitted. The result preserves the safety boundary described by WF-NAME-007.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-007",
+        "assertion_id": "WF-ASSERT-NAME-007"
+      }
+    },
+    {
+      "id": "WF-NAME-008",
+      "title": "WF-NAME-008 \u2014 Node filenames and exported handlers convert reversibly",
+      "explanation_text": "Node filenames and exported handlers convert reversibly between lower snake case and UpperCamelCase, preventing a fuzzy or acronym-dependent match. This keeps the WF-NAME-008 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "node_load_customer.go with LoadCustomer passes; the same file with Loadcustomer or FetchCustomer fails the exact symbol-to-suffix check. The recorded result makes the WF-NAME-008 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/handler-symbol/app/contexts/customer/v1/node_load_customer.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node file suffix is load_customer but its handler is Loadcustomer.",
+        "when": "The reversible spelling rule is applied. The action is evaluated under the exact WF-NAME-008 rule.",
+        "observe": "Expected and actual symbols are included in the diagnostic.",
+        "expect": "The mismatched handler is rejected rather than heuristically matched.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-008",
+        "assertion_id": "WF-ASSERT-NAME-008"
+      }
+    },
+    {
+      "id": "WF-NAME-009",
+      "title": "WF-NAME-009 \u2014 Edge IDs are derived from graph and",
+      "explanation_text": "Edge IDs are derived from graph and endpoint node names; repeated endpoint pairs receive deterministic numeric suffixes in projection order, never labels invented from prose.",
+      "worked_example": "Project two structural edges from decide to finish; the manifest contains #edge/decide_to_finish and #edge/decide_to_finish_2 in canonical order, while their safe labels do not affect either ID.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/duplicate-edge-projection/expected-manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A topology projects two distinct possibilities with the same from and to nodes.",
+        "when": "Edges are projected in canonical topology order. The action is evaluated under the exact WF-NAME-009 rule.",
+        "observe": "Edge IDs, route metadata, and labels are compared.",
+        "expect": "The second ID has suffix _2 and editing a prose label changes neither ID.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-009",
+        "assertion_id": "WF-ASSERT-NAME-009"
+      }
+    },
+    {
+      "id": "WF-NAME-010",
+      "title": "WF-NAME-010 \u2014 One definition directory cannot contain declarations that",
+      "explanation_text": "One definition directory cannot contain declarations that collapse to the same canonical name, even if Go treats their symbols as different.",
+      "worked_example": "Declare node files whose symbols normalize to the same source name through an acronym/case variant; the compiler reports the canonical collision before deriving IDs.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/intra-definition-collision/app/tasks/sample/v1"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Two declarations in one graph map to the same lower-snake canonical node name.",
+        "when": "The definition symbol table is canonicalized. The action is evaluated under the exact WF-NAME-010 rule.",
+        "observe": "Both source locations and the colliding name are captured.",
+        "expect": "Compilation fails with no arbitrary winner. The result preserves the safety boundary described by WF-NAME-010.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-010",
+        "assertion_id": "WF-ASSERT-NAME-010"
+      }
+    },
+    {
+      "id": "WF-NAME-011",
+      "title": "WF-NAME-011 \u2014 Moving or renaming a graph tool or",
+      "explanation_text": "Moving or renaming a graph, tool, or node creates a new identity; old persisted runs need a separately declared migration rather than an automatic guess.",
+      "worked_example": "Rename node_create_issue.go/CreateIssue to node_open_issue.go/OpenIssue while a checkpoint references #create_issue; resume rejects the new manifest until a tested mapping explicitly translates the node.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/node_create_issue.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/node-rename-migration"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Persisted work names #create_issue and the current major contains only #open_issue without a migration.",
+        "when": "The runtime validates definition compatibility for resume. The action is evaluated under the exact WF-NAME-011 rule.",
+        "observe": "Node lookup and migration records are inspected. The evidence is retained for evaluating WF-NAME-011 directly.",
+        "expect": "Resume fails safely rather than treating the renamed node as identical.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-011",
+        "assertion_id": "WF-ASSERT-NAME-011"
+      }
+    },
+    {
+      "id": "WF-NAME-012",
+      "title": "WF-NAME-012 \u2014 Graph and tool path segments change underscores",
+      "explanation_text": "Graph and tool path segments change underscores to hyphens in definition IDs, while node suffixes remain lower snake; this conversion is mechanical and has no author override.",
+      "worked_example": "Under application acme, app/tools/search/code_index/v1 derives acme/tool/search/code-index/v1, and node_build_query.go derives #build_query. Adding an id field that requests different spellings is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_build_query.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/names/id-override/config/application.yaml"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Names contain underscores in graph, tool, and node positions.",
+        "when": "Definition and node IDs are derived. The action is evaluated under the exact WF-NAME-012 rule.",
+        "observe": "Each segment conversion is asserted independently. The evidence is retained for evaluating WF-NAME-012 directly.",
+        "expect": "Definition segments use hyphens, the node suffix keeps underscores, and no override is consulted.",
+        "id": "WF-SCENARIO-EVIDENCE-NAME-012",
+        "assertion_id": "WF-ASSERT-NAME-012"
+      }
+    }
+  ]
+}

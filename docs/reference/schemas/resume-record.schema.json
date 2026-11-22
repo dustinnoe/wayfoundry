@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/resume-record.schema.json",
+  "title": "Wayfoundry Resume Record",
+  "description": "An authenticated attempt to resume a suspended run from a specific checkpoint and sequence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "resume_id",
+    "run_id",
+    "checkpoint_id",
+    "approval_id",
+    "expected_sequence",
+    "requested_at",
+    "principal",
+    "command",
+    "result"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+    "resume_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "run_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "checkpoint_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "approval_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "expected_sequence": { "$ref": "common.schema.json#/$defs/ijson_uint" },
+    "requested_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "principal": { "$ref": "common.schema.json#/$defs/principal" },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "decision"],
+      "properties": {
+        "kind": { "const": "approval_decision" },
+        "decision": { "enum": ["approved", "rejected"] }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "recorded_at"],
+      "properties": {
+        "status": { "enum": ["accepted", "rejected", "duplicate", "stale", "incompatible"] },
+        "recorded_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "new_attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+        "failure": { "$ref": "failure.schema.json" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "status": { "const": "accepted" } },
+            "required": ["status"]
+          },
+          "then": { "required": ["new_attempt_id"] },
+          "else": { "required": ["failure"] }
+        }
+      ]
+    }
+  }
+}

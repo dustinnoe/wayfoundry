@@ -1,0 +1,7 @@
+.venv/
+.cache/
+.browser-check/
+site/
+node_modules/
+__pycache__/
+*.pyc

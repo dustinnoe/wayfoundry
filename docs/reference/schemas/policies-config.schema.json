@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/policies-config.schema.json",
+  "title": "Wayfoundry authorization and approval policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "authorization", "approval"],
+  "properties": {
+    "schema_version": { "const": "0.1.0-draft" },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "grants"],
+      "properties": {
+        "default": { "const": "deny" },
+        "grants": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/grant" } }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "rules"],
+      "properties": {
+        "default": { "const": "required" },
+        "rules": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/approval_rule" } }
+      }
+    }
+  },
+  "$defs": {
+    "rule_id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" },
+    "principal_class": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "graph_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*$" },
+    "tool_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*/tool/[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*/v[1-9][0-9]*$" },
+    "environment": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "action": { "enum": ["invoke", "approve"] },
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "allOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_-]{0,63}:(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+(?:/(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+)*$"
+        },
+        {
+          "not": {
+            "pattern": ":(?:\\.|\\.\\.)(?:/|$)|/(?:\\.|\\.\\.)(?:/|$)"
+          }
+        },
+        {
+          "not": {
+            "pattern": "%(?:2[D-F]|3[0-9]|4[1-9A-F]|5[0-9A]|5F|6[1-9A-F]|7[0-9A]|7E)"
+          }
+        }
+      ]
+    },
+    "duration": { "type": "string", "pattern": "^[1-9][0-9]*(ms|s|m|h)$", "maxLength": 16 },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "principal_class", "graphs", "tools", "effects", "scopes", "environments", "actions"],
+      "properties": {
+        "rule_id": { "$ref": "#/$defs/rule_id" },
+        "principal_class": { "$ref": "#/$defs/principal_class" },
+        "graphs": { "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true, "items": { "$ref": "#/$defs/graph_id" } },
+        "tools": { "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true, "items": { "$ref": "#/$defs/tool_id" } },
+        "effects": { "$ref": "common.schema.json#/$defs/effects" },
+        "scopes": { "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true, "items": { "$ref": "#/$defs/scope" } },
+        "environments": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/environment" } },
+        "actions": { "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+    "approval_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "requester_principal_class", "graph", "tool", "effects", "scope", "environment", "action", "definition", "decision", "validity", "self_approval"],
+      "properties": {
+        "rule_id": { "$ref": "#/$defs/rule_id" },
+        "requester_principal_class": { "$ref": "#/$defs/principal_class" },
+        "decider_principal_classes": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/principal_class" } },
+        "graph": { "$ref": "#/$defs/graph_id" },
+        "tool": { "$ref": "#/$defs/tool_id" },
+        "effects": { "$ref": "common.schema.json#/$defs/effects" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "environment": { "$ref": "#/$defs/environment" },
+        "action": { "const": "invoke" },
+        "definition": { "const": "current" },
+        "decision": { "enum": ["authenticated_human", "trusted_waiver"] },
+        "validity": { "$ref": "#/$defs/duration" },
+        "self_approval": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "decision": { "const": "authenticated_human" } }, "required": ["decision"] },
+          "then": { "required": ["decider_principal_classes"] },
+          "else": {
+            "properties": { "self_approval": { "const": false } },
+            "not": { "required": ["decider_principal_classes"] }
+          }
+        }
+      ]
+    }
+  }
+}

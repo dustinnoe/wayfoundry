@@ -1,0 +1,1975 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-AUTHOR",
+  "public_page": "docs/build/graph-authoring.md",
+  "records": [
+    {
+      "id": "WF-AUTHOR-001",
+      "title": "WF-AUTHOR-001 \u2014 The authoring surface is statically implemented by",
+      "explanation_text": "The authoring surface is statically implemented by compiler and generated typed bindings; applications do not need reflection, initialization side effects, string IDs, or a framework-chosen Go module name.",
+      "worked_example": "Compile issue-triage under two different temporary module paths and compare generated semantic output; both resolve the same path-derived definitions without init calls or reflection.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/module-path-independence/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Identical conventional source is placed under two valid Go module paths.",
+        "when": "Each copy is checked and generated. The action is evaluated under the exact WF-AUTHOR-001 rule.",
+        "observe": "Definition identities, generated bindings, reflection calls, and init registrations are compared.",
+        "expect": "Semantic output matches and no forbidden discovery mechanism is required.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-001",
+        "assertion_id": "WF-ASSERT-AUTHOR-001"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-002",
+      "title": "WF-AUTHOR-002 \u2014 Topology tokens references builders outcomes branch collections",
+      "explanation_text": "Topology tokens, references, builders, outcomes, branch collections, and reconciliation values are framework-controlled capabilities, not application data structures to fabricate or persist.",
+      "worked_example": "Attempt to instantiate a tool.Ref with a struct literal and serialize flow.Topology into State; type and analyzer checks reject both uses.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/opaque-values/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/opaque-values/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Application code constructs a reference directly and includes a topology value in persisted state.",
+        "when": "Type checking and contract analysis run. The action is evaluated under the exact WF-AUTHOR-002 rule.",
+        "observe": "Construction and serialization diagnostics are recorded. The evidence is retained for evaluating WF-AUTHOR-002 directly.",
+        "expect": "Both operations fail because the runtime representations are closed or opaque.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-002",
+        "assertion_id": "WF-ASSERT-AUTHOR-002"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-003",
+      "title": "WF-AUTHOR-003 \u2014 An any-typed topology parameter is only a",
+      "explanation_text": "An any-typed topology parameter is only a parser slot for the documented direct forms; it does not permit arbitrary runtime values or dynamic dispatch.",
+      "worked_example": "Pass a string and an application struct into flow.Seq; ordinary Go assignment may accept any, but wayfoundry check rejects both before generation.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/any-is-static/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A topology call receives an arbitrary string and user-defined value through any slots.",
+        "when": "The Wayfoundry static grammar validates arguments. The action is evaluated under the exact WF-AUTHOR-003 rule.",
+        "observe": "Go type-check result, Wayfoundry diagnostics, and generated files are captured.",
+        "expect": "Static checking rejects both values and generation does not begin.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-003",
+        "assertion_id": "WF-ASSERT-AUTHOR-003"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-004",
+      "title": "WF-AUTHOR-004 \u2014 A graph constructor has one predictable argument",
+      "explanation_text": "A graph constructor has one predictable argument sequence: optional Uses, Models, and Limits, followed by exactly one topology; omissions mean empty declarations or framework limits.",
+      "worked_example": "Compile the context example with Uses and Models in canonical order, then swap them and add a second Limits; the changed form fails with positional diagnostics.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/constructor-argument-order/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph places Models before Uses and supplies Limits twice.",
+        "when": "Top-level constructor arguments are normalized. The action is evaluated under the exact WF-AUTHOR-004 rule.",
+        "observe": "Argument positions, duplicate count, and emitted definition are inspected.",
+        "expect": "Compilation rejects the reordered and duplicate forms without guessing intent.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-004",
+        "assertion_id": "WF-ASSERT-AUTHOR-004"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-005",
+      "title": "WF-AUTHOR-005 \u2014 The Graph comment is semantic input its",
+      "explanation_text": "The Graph comment is semantic input: its first bounded sentence is purpose, remaining bounded sentences are observable semantics, and the major version comes only from the directory.",
+      "worked_example": "Parse the issue-triage Graph comment into purpose and semantics, then remove the second sentence; checking reports an empty semantics section and no public contract is emitted.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/graph-comment/invalid.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A Graph declaration has a purpose sentence but no observable-semantics sentence.",
+        "when": "Comment normalization builds semantic metadata. The action is evaluated under the exact WF-AUTHOR-005 rule.",
+        "observe": "Parsed fields, digest input, and public contract are captured.",
+        "expect": "Compilation fails for incomplete semantic documentation rather than inventing semantics.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-005",
+        "assertion_id": "WF-ASSERT-AUTHOR-005"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-006",
+      "title": "WF-AUTHOR-006 \u2014 Possible graph outcomes are computed conservatively from",
+      "explanation_text": "Possible graph outcomes are computed conservatively from reachable behavior: failure is always possible, Finish adds success, and propagated empty, partial, or uncertain results add their matching statuses unless handling is proven.",
+      "worked_example": "The resolve-issue task reaches Finish and a write tool that can be unknown, so its public contract includes failed, succeeded, and outcome_unknown in canonical order.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/outcome-analysis/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A graph has reachable Finish and an unhandled child outcome_unknown path.",
+        "when": "Closed-world outcome analysis completes. The action is evaluated under the exact WF-AUTHOR-006 rule.",
+        "observe": "Reachable constructors, handling proofs, and emitted possible_outcomes are compared.",
+        "expect": "The manifest conservatively includes failed, succeeded, and outcome_unknown.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-006",
+        "assertion_id": "WF-ASSERT-AUTHOR-006"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-007",
+      "title": "WF-AUTHOR-007 \u2014 Uses contains unique generated typed tool references",
+      "explanation_text": "Uses contains unique generated typed tool references, while Models contains unique nonempty static profile names; both become canonical sets whose source ordering grants no priority.",
+      "worked_example": "Declare searchCode.Tool twice and two equal model-profile constants; compilation reports both duplicate identities before manifest emission. The recorded result makes the WF-AUTHOR-007 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/duplicate-uses-models/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Uses repeats one tool reference and Models repeats one resolved profile name.",
+        "when": "Declaration sets are resolved and canonicalized. The action is evaluated under the exact WF-AUTHOR-007 rule.",
+        "observe": "Resolved IDs, duplicate diagnostics, and manifest binding order are inspected.",
+        "expect": "Both duplicates are rejected and no runtime priority is inferred from source order.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-007",
+        "assertion_id": "WF-ASSERT-AUTHOR-007"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-008",
+      "title": "WF-AUTHOR-008 \u2014 A nonzero graph limit can only tighten",
+      "explanation_text": "A nonzero graph limit can only tighten its inherited default; zero keeps the current value, and a larger number is an invalid widening rather than infinity.",
+      "worked_example": "Set ToolCalls to 10 under an inherited ceiling of 8 and Transitions to 0; the first is rejected while the second resolves to the inherited transition value.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/limit-narrowing/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/limit-narrowing/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph limit exceeds its inherited ceiling while another limit is zero.",
+        "when": "Effective limits are resolved. The action is evaluated under the exact WF-AUTHOR-008 rule.",
+        "observe": "Each requested, inherited, and effective value is recorded.",
+        "expect": "The widening request fails and zero is treated as no override, not unlimited.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-008",
+        "assertion_id": "WF-ASSERT-AUTHOR-008"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-009",
+      "title": "WF-AUTHOR-009 \u2014 The chosen graph constructor agrees with its",
+      "explanation_text": "The chosen graph constructor agrees with its conventional directory and capability category, and its three generic arguments are that package's exported Input, State, and Output structs.",
+      "worked_example": "Use flow.ContextGraph in app/tasks and substitute AnotherState as the middle type; checking reports both path-category and contract-type mismatches.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/category-and-types/app/tasks/sample/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/category-and-types/app/tasks/sample/v1/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A task directory uses the context constructor with a non-package State type.",
+        "when": "Constructor identity and type arguments are validated. The action is evaluated under the exact WF-AUTHOR-009 rule.",
+        "observe": "Derived category and expected/actual contract types are captured.",
+        "expect": "Both mismatches prevent graph generation. The result preserves the safety boundary described by WF-AUTHOR-009.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-009",
+        "assertion_id": "WF-ASSERT-AUTHOR-009"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-010",
+      "title": "WF-AUTHOR-010 \u2014 Graph metadata and builders appear directly as",
+      "explanation_text": "Graph metadata and builders appear directly as approved calls, references, literals, option literals, or simple permitted constants; helper-returned, conditional, variable-held, and slice-built forms are not statically meaningful.",
+      "worked_example": "Assign flow.Switch(Route).Default(Noop) to a local variable and pass it to Graph; the compiler rejects the variable even though Go types it correctly.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/direct-graph-forms/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A completed switch builder is stored in a variable before use in Graph.",
+        "when": "Direct-form syntax analysis runs. The action is evaluated under the exact WF-AUTHOR-010 rule.",
+        "observe": "The variable origin and declaration argument are reported.",
+        "expect": "Compilation fails because the semantic builder is not expressed directly.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-010",
+        "assertion_id": "WF-ASSERT-AUTHOR-010"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-011",
+      "title": "WF-AUTHOR-011 \u2014 Each topology role has its own exact",
+      "explanation_text": "Each topology role has its own exact function signature; an ordinary state-transforming node cannot stand in for an initializer, router, join, item, approval, call mapper, merger, predicate, or finish handler.",
+      "worked_example": "Pass MergeEvidence, whose argument is flow.Branches[State], directly into Seq; role checking reports the expected ordinary NodeContext/State signature.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_merge_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/specialized-handler-as-node/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A join handler is used as an ordinary sequence element.",
+        "when": "The compiler resolves handler role signatures. The action is evaluated under the exact WF-AUTHOR-011 rule.",
+        "observe": "Expected role, actual parameters, and node generation are inspected.",
+        "expect": "The reference is rejected and no ordinary node is emitted for it.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-011",
+        "assertion_id": "WF-ASSERT-AUTHOR-011"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-012",
+      "title": "WF-AUTHOR-012 \u2014 A node reference points directly to an",
+      "explanation_text": "A node reference points directly to an exported handler in its matching node_lower_snake file, and that reversible file/symbol convention supplies identity instead of pointers, labels, or declaration order.",
+      "worked_example": "Move CreateIssue into helpers.go while keeping the same function and label; checking reports the missing node_create_issue.go mapping and retains no pointer-derived identity.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/node_create_issue.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/node-file-identity/helpers.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An exported handler referenced by Graph is declared in a nonconventional helper file.",
+        "when": "Handler identity is derived. The action is evaluated under the exact WF-AUTHOR-012 rule.",
+        "observe": "File, symbol, proposed node ID, and diagnostics are captured.",
+        "expect": "Compilation rejects the handler rather than deriving identity from address or source position.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-012",
+        "assertion_id": "WF-ASSERT-AUTHOR-012"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-013",
+      "title": "WF-AUTHOR-013 \u2014 A node receives an immutable logical state",
+      "explanation_text": "A node receives an immutable logical state, returns a complete replacement, commits it only after validation on success, and discards it on error while preserving already durable external facts.",
+      "worked_example": "A handler writes an artifact, modifies state, then returns a structured error; the new state is absent, the artifact remains recorded, and no new error category is invented.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/node-error-state/expected-events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node has a committed artifact and then returns modified state with a non-nil structured error.",
+        "when": "The attempt completes. The action is evaluated under the exact WF-AUTHOR-013 rule.",
+        "observe": "State checkpoints, artifact facts, failure class, and successor readiness are inspected.",
+        "expect": "Returned state is discarded, the artifact fact remains, and the closed failure interpretation is used.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-013",
+        "assertion_id": "WF-ASSERT-AUTHOR-013"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-014",
+      "title": "WF-AUTHOR-014 \u2014 Seq contains at least one direct allowed",
+      "explanation_text": "Seq contains at least one direct allowed element, runs elements in source order after handled success, and propagates any other outcome unless a nested combinator defines handling.",
+      "worked_example": "Use an empty Seq and a second fixture where the first child returns empty; the empty declaration fails compilation, and the second fixture starts no later sequence element.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/seq-shape/empty.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/seq-shape/non-success-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A two-element sequence receives an empty outcome from its first element.",
+        "when": "The scheduler evaluates sequence continuation. The action is evaluated under the exact WF-AUTHOR-014 rule.",
+        "observe": "Outcome propagation and second-element start count are recorded.",
+        "expect": "Empty propagates and the second element does not start.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-014",
+        "assertion_id": "WF-ASSERT-AUTHOR-014"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-015",
+      "title": "WF-AUTHOR-015 \u2014 Finish appears only at the end of",
+      "explanation_text": "Finish appears only at the end of a reachable branch, and every successful path explicitly projects State to Output rather than relying on an inferred projection.",
+      "worked_example": "Place Finish before CreateIssue and omit Finish from the switch default; path analysis reports the nonterminal finish and unfinished successful branch.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/finish-paths/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "One branch has a successor after Finish and another branch can complete without Finish.",
+        "when": "Terminal path analysis runs. The action is evaluated under the exact WF-AUTHOR-015 rule.",
+        "observe": "Reachable successors and state-to-output projections are enumerated. The evidence is retained for evaluating WF-AUTHOR-015 directly.",
+        "expect": "Both invalid paths are rejected before manifest generation.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-015",
+        "assertion_id": "WF-ASSERT-AUTHOR-015"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-016",
+      "title": "WF-AUTHOR-016 \u2014 A switch directly names one router at",
+      "explanation_text": "A switch directly names one router, at least one unique bounded lower-snake case key, and one final default; incomplete, computed, reordered, or reused builders are invalid.",
+      "worked_example": "Declare duplicate create cases, append a case after Default, and store the builder in a variable; checking reports all three structural defects.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/switch-shape/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A switch repeats a case key and adds another case after Default.",
+        "when": "The builder chain is statically normalized. The action is evaluated under the exact WF-AUTHOR-016 rule.",
+        "observe": "Key resolution and method order diagnostics are captured.",
+        "expect": "Compilation rejects the ambiguous and reordered switch. The result preserves the safety boundary described by WF-AUTHOR-016.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-016",
+        "assertion_id": "WF-ASSERT-AUTHOR-016"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-017",
+      "title": "WF-AUTHOR-017 \u2014 A router is deterministic and effect-free exact",
+      "explanation_text": "A router is deterministic and effect-free; exact keys choose cases, unmatched or empty values choose Default, and a router error fails before any branch begins.",
+      "worked_example": "Return empty route from DecideResolution and observe the declared default; then return an error and observe zero branch starts. The recorded result makes the WF-AUTHOR-017 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_decide_resolution.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/router-outcomes/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A deterministic router returns a non-nil error. This setup stays within the application profile covered by WF-AUTHOR-017.",
+        "when": "The switch node attempt completes. The action is evaluated under the exact WF-AUTHOR-017 rule.",
+        "observe": "Graph status and starts for every case/default branch are counted.",
+        "expect": "The graph records failed and no branch starts.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-017",
+        "assertion_id": "WF-ASSERT-AUTHOR-017"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-018",
+      "title": "WF-AUTHOR-018 \u2014 Parallel topology has at least two branches",
+      "explanation_text": "Parallel topology has at least two branches and one direct join; isolated results arrive in declaration order, and the join preserves non-success statuses by inspecting them and returning sealed propagation errors directly.",
+      "worked_example": "Let branch two finish first and branch one return partial; the join sees branch one first and directly returns Branch.Err, preserving partially_completed.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_merge_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/par-status-order/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two parallel branches complete out of order and the first declared branch is partial.",
+        "when": "The direct join inspects statuses and returns that branch's sealed error.",
+        "observe": "Join order and propagated graph status are captured.",
+        "expect": "Declaration order is retained and partially_completed is preserved without collapse to failed.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-018",
+        "assertion_id": "WF-ASSERT-AUTHOR-018"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-019",
+      "title": "WF-AUTHOR-019 \u2014 Parallel branches that can mutate require exactly",
+      "explanation_text": "Parallel branches that can mutate require exactly one independence assertion, followed at runtime by proof that every normalized mutation scope is disjoint; authorization and approval still apply.",
+      "worked_example": "Use IndependentEffects with writes to acme/a and acme/b, then verify both proceed only after separate authorization and approval; changing both to acme/a denies the group.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/par-independent-effects/disjoint-events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/par-independent-effects/overlap-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An asserted parallel mutation group resolves two operations to the same normalized scope.",
+        "when": "The pre-effect independence proof runs. The action is evaluated under the exact WF-AUTHOR-019 rule.",
+        "observe": "Scope comparisons and operation-start events are recorded. The evidence is retained for evaluating WF-AUTHOR-019 directly.",
+        "expect": "The group is denied and no mutation starts.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-019",
+        "assertion_id": "WF-ASSERT-AUTHOR-019"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-020",
+      "title": "WF-AUTHOR-020 \u2014 ForEach uses direct selector item body key",
+      "explanation_text": "ForEach uses direct selector, item body, key, and join handlers; selection is deterministic and bounded, while all stable nonempty scalar keys are validated before any item work.",
+      "worked_example": "Select [a,b] but return an empty key for b; key validation fails and neither a nor b starts even though a's key is valid.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/foreach-key-preflight/input.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/foreach-key-preflight/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A bounded selector returns two items and the second item has an empty key.",
+        "when": "The runtime precomputes all item keys. The action is evaluated under the exact WF-AUTHOR-020 rule.",
+        "observe": "Validation result and item-start event count are captured.",
+        "expect": "Validation fails before either item starts. The result preserves the safety boundary described by WF-AUTHOR-020.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-020",
+        "assertion_id": "WF-ASSERT-AUTHOR-020"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-021",
+      "title": "WF-AUTHOR-021 \u2014 Each fan-out item receives isolated base state",
+      "explanation_text": "Each fan-out item receives isolated base state and immutable item context; joins follow selector index, and the only valid chain is ForEach, Key, optional IndependentEffects, then Join.",
+      "worked_example": "Finish items in reverse order and confirm the join still receives selector indices 0 then 1; a Join-before-Key fixture fails compilation.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/foreach-order/expected.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/foreach-order/invalid-chain.go"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Three read-only items complete in reverse selector order.",
+        "when": "The fan-out join executes. The action is evaluated under the exact WF-AUTHOR-021 rule.",
+        "observe": "Completion timestamps and join branch indices are compared.",
+        "expect": "Join order remains selector order and item states are isolated.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-021",
+        "assertion_id": "WF-ASSERT-AUTHOR-021"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-022",
+      "title": "WF-AUTHOR-022 \u2014 Repeat runs its body once before testing",
+      "explanation_text": "Repeat runs its body once before testing a direct pure predicate; true repeats, false exits, and any body non-success or predicate error propagates without an extra predicate call.",
+      "worked_example": "Make the second body attempt fail after the first predicate returned true; the predicate call count stays one and failure propagates.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/repeat-semantics/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A repeat body succeeds once, then fails on its second execution.",
+        "when": "The runtime evaluates continuation. The action is evaluated under the exact WF-AUTHOR-022 rule.",
+        "observe": "Body and predicate invocation counts plus terminal status are recorded.",
+        "expect": "The predicate is not called after the failing body and the failure propagates.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-022",
+        "assertion_id": "WF-ASSERT-AUTHOR-022"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-023",
+      "title": "WF-AUTHOR-023 \u2014 Repeat has exactly one static maximum from",
+      "explanation_text": "Repeat has exactly one static maximum from 1 through 256; asking for another iteration after that many completed bodies ends with budget_exhausted, and a smaller remaining transition budget wins.",
+      "worked_example": "Use Max(2) and a predicate that always returns true; after two completed bodies the next request fails with budget_exhausted.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/repeat-max/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/repeat-max/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A repeat has Max(2) and its predicate remains true.",
+        "when": "The predicate requests a third body execution. The action is evaluated under the exact WF-AUTHOR-023 rule.",
+        "observe": "Completed body count and terminal failure are captured.",
+        "expect": "No third body starts and the graph records budget_exhausted.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-023",
+        "assertion_id": "WF-ASSERT-AUTHOR-023"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-024",
+      "title": "WF-AUTHOR-024 \u2014 A child call starts with a direct",
+      "explanation_text": "A child call starts with a direct pure typed mapper whose conventional name identifies the call node, ends with one direct pure merger, and names a generated exact-major compatible child reference.",
+      "worked_example": "Remove Merge from GatherEvidence and replace evidenceSearch.V1 with a helper-selected reference; checking reports the incomplete call and dynamic child selection.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/call-shape/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A call has a direct mapper but no merger and obtains its child reference from a helper.",
+        "when": "The call chain and child binding are checked.",
+        "observe": "Mapper identity, merge count, and child reference origin are captured.",
+        "expect": "Compilation rejects both defects and emits no call node.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-024",
+        "assertion_id": "WF-ASSERT-AUTHOR-024"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-025",
+      "title": "WF-AUTHOR-025 \u2014 Mapped child input is validated before start",
+      "explanation_text": "Mapped child input is validated before start, only child success validates output and invokes merge, and every other terminal status propagates without exposing child-private execution data.",
+      "worked_example": "Return outcome_unknown from evidence-search; MergeEvidence is not invoked, the parent sees outcome_unknown, and the child's checkpoint and retries remain inaccessible.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_gather_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/call-outcomes/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A child graph terminates outcome_unknown after durable attempts.",
+        "when": "Control returns through the parent call boundary. The action is evaluated under the exact WF-AUTHOR-025 rule.",
+        "observe": "Merge count, parent status, and values crossing the boundary are recorded.",
+        "expect": "Merge is skipped, outcome_unknown propagates unchanged, and no child-private value crosses the contract.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-025",
+        "assertion_id": "WF-ASSERT-AUTHOR-025"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-026",
+      "title": "WF-AUTHOR-026 \u2014 An approval handler directly produces one safe",
+      "explanation_text": "An approval handler directly produces one safe summary, bounded preview, and positive finite expiry; the runtime evaluates and commits that request once, then resumes from the committed record.",
+      "worked_example": "Crash after committing the ReviewChange workflow-approval request and then resume; the handler call count remains one, and the decision refers to the original summary, preview digest, and expiry.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/approval-once/node_review_change.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/approval-once/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "An approval request is durably committed before process death.",
+        "when": "The run resumes and receives a decision. The action is evaluated under the exact WF-AUTHOR-026 rule.",
+        "observe": "Approval-handler calls and request identities are compared across attempts.",
+        "expect": "The handler ran once and resume uses the exact committed request.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-026",
+        "assertion_id": "WF-ASSERT-AUTHOR-026"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-027",
+      "title": "WF-AUTHOR-027 \u2014 Approval leaves state unchanged when granted rejection",
+      "explanation_text": "Approval leaves state unchanged when granted; rejection, expiry, or cancellation ends the node with its matching structured failure, and workflow approval never replaces later tool authorization or approval.",
+      "worked_example": "Approve a ReviewChange workflow node before reaching issues/create; the approval node leaves state unchanged, and the later write still performs its own authorization and operation-approval check.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/approval-does-not-authorize/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/approval-does-not-authorize/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A workflow approval is granted before a separately protected write.",
+        "when": "Execution leaves the approval node and reaches the tool operation.",
+        "observe": "State digests and later authorization/approval decisions are traced.",
+        "expect": "Approval preserves state and the write still passes its own security boundaries.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-027",
+        "assertion_id": "WF-ASSERT-AUTHOR-027"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-028",
+      "title": "WF-AUTHOR-028 \u2014 A finish handler is direct deterministic and",
+      "explanation_text": "A finish handler is direct, deterministic, and effect-free; it returns validated success output, explicit empty, explicit structured failure, or a redacted bug for any other error, with no successor route.",
+      "worked_example": "Exercise four finish returns: valid output, flow.Empty, flow.Fail, and errors.New; terminal statuses become succeeded, empty, failed, and failed with bug respectively.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/finish-outcomes/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_summarize.go"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Four otherwise identical finish handlers use each documented return form.",
+        "when": "Each handler completes. The action is evaluated under the exact WF-AUTHOR-028 rule.",
+        "observe": "Output presence, failure kind, terminal status, and successor count are recorded.",
+        "expect": "Each form maps to its defined terminal result and no successor is scheduled.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-028",
+        "assertion_id": "WF-ASSERT-AUTHOR-028"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-029",
+      "title": "WF-AUTHOR-029 \u2014 Finish returns only the versioned public Output",
+      "explanation_text": "Finish returns only the versioned public Output value and safe artifact references; private state and runtime-native objects cannot leak directly or through retained aliases.",
+      "worked_example": "Add a checkpoint store and pointer to mutable private State inside Output; public contract and alias analysis reject both. The recorded result makes the WF-AUTHOR-029 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/contract.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/private-finish-output/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Output embeds a runtime store and aliases a private mutable state object.",
+        "when": "Public contract and return-value analysis run. The action is evaluated under the exact WF-AUTHOR-029 rule.",
+        "observe": "Forbidden field paths and alias diagnostics are captured.",
+        "expect": "Compilation rejects both leaks before output schema generation.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-029",
+        "assertion_id": "WF-ASSERT-AUTHOR-029"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-030",
+      "title": "WF-AUTHOR-030 \u2014 One transition is charged when an executable",
+      "explanation_text": "One transition is charged when an executable node attempt durably enters running; actual node roles, retries, child attempts, and fan-out items count, while generated input mapping and topology bookkeeping do not.",
+      "worked_example": "Run a graph with generated initialization, node, two fan-out items, join, and finish; transition count is five, with no charge for mapping, fork, edges, or builders.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/transition-accounting/expected-events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/transition-accounting/expected-budget.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A graph uses generated input mapping and executes one node, two items, one join, and one finish.",
+        "when": "All attempts are durably accepted into running. The action is evaluated under the exact WF-AUTHOR-030 rule.",
+        "observe": "Manifest executable nodes, running events, and transition budget charges are compared.",
+        "expect": "Exactly five transitions are charged and topology-only operations add none.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-030",
+        "assertion_id": "WF-ASSERT-AUTHOR-030"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-031",
+      "title": "WF-AUTHOR-031 \u2014 Waiting and resuming the same approval attempt",
+      "explanation_text": "Waiting and resuming the same approval attempt does not consume another transition, while a genuine retry does; the sole field name for this budget is transitions.",
+      "worked_example": "Pause and resume one approval, then retry a later node; budget decreases once for the approval and twice for the two node attempts, and config key steps is rejected.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/approval-transition-accounting/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "One approval waits and resumes, followed by a node that retries once.",
+        "when": "Transition accounting is projected. The action is evaluated under the exact WF-AUTHOR-031 rule.",
+        "observe": "Attempt identities and budget charges are matched. The evidence is retained for evaluating WF-AUTHOR-031 directly.",
+        "expect": "The approval carries one charge and the two node attempts carry two additional charges.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-031",
+        "assertion_id": "WF-ASSERT-AUTHOR-031"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-032",
+      "title": "WF-AUTHOR-032 \u2014 A tool declaration directly orders Run one",
+      "explanation_text": "A tool declaration directly orders Run, one or more scopes, optional additional effects, one retry choice, and any allowed preview; its Tool comment supplies purpose and semantics while path supplies major version.",
+      "worked_example": "Move Scope after Idempotency and omit Preview from a Communicate tool; checking reports option order and required preview, while the comment remains the only descriptive source.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-constructor-shape/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A communicate tool reorders its options and has no preview.",
+        "when": "The direct constructor chain is parsed. The action is evaluated under the exact WF-AUTHOR-032 rule.",
+        "observe": "Option positions, preview count, and comment metadata are captured.",
+        "expect": "Compilation rejects both structural defects without reordering options automatically.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-032",
+        "assertion_id": "WF-ASSERT-AUTHOR-032"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-033",
+      "title": "WF-AUTHOR-033 \u2014 A tool's possible statuses come from reachable",
+      "explanation_text": "A tool's possible statuses come from reachable outcome and reconciliation constructors; failure is always included, and mutating or communicating tools conservatively include unknown.",
+      "worked_example": "Analyze a write fixture whose handler directly returns only OK; its public contract still includes failed for runtime boundaries and unknown because external completion can outlive local certainty.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-outcome-analysis/write-ok-only.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-outcome-analysis/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A write tool has statically reachable OK and Fail constructors.",
+        "when": "Closed-world possible-outcome analysis runs. The action is evaluated under the exact WF-AUTHOR-033 rule.",
+        "observe": "Reachable constructors, effect class, and emitted status set are compared.",
+        "expect": "The set includes ok, failed, and unknown in canonical order.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-033",
+        "assertion_id": "WF-ASSERT-AUTHOR-033"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-034",
+      "title": "WF-AUTHOR-034 \u2014 Each constructor supplies its base effects Also",
+      "explanation_text": "Each constructor supplies its base effects, Also adds applicable non-pure effects, destroy always adds write, and serialization emits the complete canonical effect order.",
+      "worked_example": "Declare tool.Communicate with Also(write) and observe [write, communicate]; adding destroy produces [write, communicate, destroy] automatically, while attempting Also(pure) is rejected.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/effect-construction/expected.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/effect-construction/invalid.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool adds pure through Also to a communicate constructor.",
+        "when": "The compiler resolves its full effect set. The action is evaluated under the exact WF-AUTHOR-034 rule.",
+        "observe": "Base, additional, and canonical effects are recorded. The evidence is retained for evaluating WF-AUTHOR-034 directly.",
+        "expect": "Compilation rejects the impossible mixed pure effect set.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-034",
+        "assertion_id": "WF-ASSERT-AUTHOR-034"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-035",
+      "title": "WF-AUTHOR-035 \u2014 Every tool has one or more direct",
+      "explanation_text": "Every tool has one or more direct static scope templates whose placeholders name required scalar inputs; duplicate templates are removed in source order and normalized expansions precede all security and concurrency checks.",
+      "worked_example": "Repeat the same issues scope twice and expand repository; manifest keeps one template, while authorization and approval receive its single normalized expansion.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/scope-template-canonicalization/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A tool declares the same valid scope template twice.",
+        "when": "Compilation canonicalizes templates and runtime expands input. The action is evaluated under the exact WF-AUTHOR-035 rule.",
+        "observe": "Manifest templates and values entering authorization, approval, and effect start are compared.",
+        "expect": "One source-ordered template remains and every boundary uses one normalized scope.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-035",
+        "assertion_id": "WF-ASSERT-AUTHOR-035"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-036",
+      "title": "WF-AUTHOR-036 \u2014 Reads default to safe retry mutating or",
+      "explanation_text": "Reads default to safe retry, mutating or communicating tools default to no automatic retry, and such a tool can select one direct idempotency, reconciliation, or no-retry strategy; pure tools select none.",
+      "worked_example": "Compile search/code with no retry option and observe safe_retry, then compile issues/create with none and observe never_auto_retry; adding a retry option to Pure fails.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/retry-defaults/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A read and a write tool omit explicit retry options.",
+        "when": "Their manifest records are generated. The action is evaluated under the exact WF-AUTHOR-036 rule.",
+        "observe": "Resolved retry policies are compared with effects. The evidence is retained for evaluating WF-AUTHOR-036 directly.",
+        "expect": "Read resolves safe_retry and write resolves never_auto_retry. The result preserves the safety boundary described by WF-AUTHOR-036.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-036",
+        "assertion_id": "WF-ASSERT-AUTHOR-036"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-037",
+      "title": "WF-AUTHOR-037 \u2014 A preview is a direct deterministic bounded",
+      "explanation_text": "A preview is a direct deterministic bounded redacted transformation with no external capabilities; destroy and communicate require it, write and read may use it, and pure cannot. It runs after durable intent and before approval. A write without one uses only the fixed safe metadata object, and preview failure prevents approval and effect start.",
+      "worked_example": "Make a destroy preview return invalid oversized data and observe intent followed by failure but no approval or effect. For a write without a preview, observe exactly tool_id, effects, normalized_scopes, and input_digest in the approval preview, with no copied input values.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/preview-failure/preview.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/preview-failure/expected-events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/write-default-preview/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An authorized destroy operation has a preview that violates its bounded contract.",
+        "when": "The runtime runs and validates preview after committing intent.",
+        "observe": "Intent, preview, approval, adapter-context, and effect-start events are traced.",
+        "expect": "The attempt fails after intent with no approval request or effect invocation.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-037",
+        "assertion_id": "WF-ASSERT-AUTHOR-037"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-038",
+      "title": "WF-AUTHOR-038 \u2014 tool Call is the only graph invocation",
+      "explanation_text": "tool.Call is the only graph invocation path: it validates input, verifies Uses, normalizes scopes, authorizes, obtains approval where needed, and follows the durable operation protocol.",
+      "worked_example": "Replace tool.Call with a direct issuescreate.Run call; analysis rejects the bypass before it can skip declaration, authorization, approval, or durability.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/node_create_issue.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/direct-tool-run/node_create.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph node invokes a tool's Run function directly.",
+        "when": "Tool call-boundary analysis runs. The action is evaluated under the exact WF-AUTHOR-038 rule.",
+        "observe": "Invocation target and missing runtime boundaries are reported.",
+        "expect": "Compilation rejects the direct call and emits no tool operation node for it.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-038",
+        "assertion_id": "WF-ASSERT-AUTHOR-038"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-039",
+      "title": "WF-AUTHOR-039 \u2014 Tool and core functions return typed data",
+      "explanation_text": "Tool and core functions return typed data only; they cannot decide or modify caller routes, edges, fan-out, successors, or any other compiled topology.",
+      "worked_example": "Have app/core return a flow.Route and let tool output inject a successor name; closed-world dataflow analysis rejects both control channels.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-core-topology/app/core/route.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-core-topology/app/tools/sample/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A core helper returns a runtime route chosen from input.",
+        "when": "Compiler dataflow checks topology influence. The action is evaluated under the exact WF-AUTHOR-039 rule.",
+        "observe": "Return types and caller control use are traced.",
+        "expect": "The helper is rejected because only compiled graph logic can interpret results into routes.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-039",
+        "assertion_id": "WF-ASSERT-AUTHOR-039"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-040",
+      "title": "WF-AUTHOR-040 \u2014 Outcome constructors enforce fixed combinations of status",
+      "explanation_text": "Outcome constructors enforce fixed combinations of status, output, failure, and already committed safe artifact references; unknown cannot be automatically retried and invalid combinations never commit.",
+      "worked_example": "Build Partial without usable output and Unknown with output; validation rejects both before operation completion, while the golden partial fixture has both output and failure.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/tool-outcome-search.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/outcome-constructor-invalid/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool constructs an invalid partial result lacking output.",
+        "when": "The runtime validates outcome shape at the operation boundary.",
+        "observe": "Operation-result commits and successor scheduling are inspected. The evidence is retained for evaluating WF-AUTHOR-040 directly.",
+        "expect": "No invalid outcome commits and no successor is scheduled from it.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-040",
+        "assertion_id": "WF-ASSERT-AUTHOR-040"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-041",
+      "title": "WF-AUTHOR-041 \u2014 Only closed constructors create Outcome its accessors",
+      "explanation_text": "Only closed constructors create Outcome; its accessors expose output for ok/partial, failure for partial/failed/unknown, and a sealed propagation error for every status except ok, so callers inspect status when empty or partial differ.",
+      "worked_example": "Call accessors on all five golden outcome variants and compare the boolean presence matrix and Err status with the documented table.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/outcome-accessors/vectors.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/tool-outcome-docs.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "One valid outcome exists for each of the five statuses.",
+        "when": "Output, Failure, Err, and Status are read. The action is evaluated under the exact WF-AUTHOR-041 rule.",
+        "observe": "Presence booleans and preserved structured statuses are recorded.",
+        "expect": "The accessor matrix matches each status and Err is nil only for ok.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-041",
+        "assertion_id": "WF-ASSERT-AUTHOR-041"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-042",
+      "title": "WF-AUTHOR-042 \u2014 Structured failures use bounded stable codes closed",
+      "explanation_text": "Structured failures use bounded stable codes, closed kinds, redacted safe messages, constrained details, one immutable acyclic cause chain, and retryability consistent with policy and kind.",
+      "worked_example": "Create a failure with lowercase code, 33 details, a cyclic cause, and a secret-looking stack trace; validation reports every bound and commits none of it.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/failure.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/failure-validation/invalid.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A failure record has an invalid code, excessive details, and a cause cycle.",
+        "when": "Failure construction validates its closed schema. The action is evaluated under the exact WF-AUTHOR-042 rule.",
+        "observe": "Field diagnostics and persisted failure data are inspected.",
+        "expect": "Construction fails before persistence and no unsafe payload is emitted.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-042",
+        "assertion_id": "WF-ASSERT-AUTHOR-042"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-043",
+      "title": "WF-AUTHOR-043 \u2014 A reconciliation handler is a direct read-only",
+      "explanation_text": "A reconciliation handler is a direct read-only check over stable operation evidence; it reports completed, proven absent, or still unknown and cannot perform or retry the mutation itself.",
+      "worked_example": "A fake adapter reconciliation attempts CreateIssue while checking status; capability analysis rejects the mutation call, while a read-only lookup returning Absent passes.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/reconcile-read-only/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/reconcile-read-only/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A reconcile handler invokes the proposed mutation again.",
+        "when": "Effect and call analysis inspects the handler. The action is evaluated under the exact WF-AUTHOR-043 rule.",
+        "observe": "Reachable adapter methods and declared reconciliation result are captured.",
+        "expect": "Compilation rejects reconciliation that performs or retries the effect.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-043",
+        "assertion_id": "WF-ASSERT-AUTHOR-043"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-044",
+      "title": "WF-AUTHOR-044 \u2014 Reconciled carries an authoritative known non-unknown outcome",
+      "explanation_text": "Reconciled carries an authoritative known non-unknown outcome, Absent permits later retry only under policy and budget, and ReconcileUnknown retains uncertainty with a structured failure; evidence commits before scheduling.",
+      "worked_example": "Return Absent with no retry budget and observe no retry; return Reconciled(ok) and observe completion; return ReconcileUnknown and observe outcome_unknown.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/reconcile-results/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Reconciliation proves the operation absent but the retry budget is exhausted.",
+        "when": "The result and evidence commit and the scheduler decides next work.",
+        "observe": "Commit order, retry count, and terminal status are recorded.",
+        "expect": "The evidence commits first and no retry is scheduled without remaining budget.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-044",
+        "assertion_id": "WF-ASSERT-AUTHOR-044"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-045",
+      "title": "WF-AUTHOR-045 \u2014 Static source forms stay direct and inspectable",
+      "explanation_text": "Static source forms stay direct and inspectable: computed topology, stored builders, raw dynamic values, closures, maps, nonliteral semantic scalars, reordered declarations, bad comments, incomplete chains, and hidden constructors are rejected.",
+      "worked_example": "A negative fixture puts Switch in a helper, stores it, uses a map-derived case key, and omits Tool semantics; checking reports each independent static-form violation.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/static-rejection-matrix/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/static-rejection-matrix/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "One package contains a helper-hidden switch, stored builder, map-derived key, and incomplete declaration comment.",
+        "when": "The complete static rejection matrix runs. The action is evaluated under the exact WF-AUTHOR-045 rule.",
+        "observe": "Diagnostics are matched to each source range. The evidence is retained for evaluating WF-AUTHOR-045 directly.",
+        "expect": "Every invalid construct is reported and no definition is generated.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-045",
+        "assertion_id": "WF-ASSERT-AUTHOR-045"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-046",
+      "title": "WF-AUTHOR-046 \u2014 Semantically incomplete or unsafe declarations fail before",
+      "explanation_text": "Semantically incomplete or unsafe declarations fail before generation, covering type mismatches, category conflicts, unfinished control chains, effectful fan-out without independence, missing keys or bounds, misplaced finish, undeclared bindings, invalid effects, previews, retries, and fabricated outcomes.",
+      "worked_example": "A table-driven fixture includes one minimal source mutation for every listed invalid semantic form and expects a distinct diagnostic per mutation.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/semantic-rejection-matrix/cases.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/semantic-rejection-matrix/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Each invalid semantic form is compiled independently against an otherwise valid graph or tool.",
+        "when": "Type, category, chain, binding, and effect validation run.",
+        "observe": "Case-specific diagnostics and generation status are collected. The evidence is retained for evaluating WF-AUTHOR-046 directly.",
+        "expect": "Every case fails for its targeted reason and emits no partial executable artifact.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-046",
+        "assertion_id": "WF-ASSERT-AUTHOR-046"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-047",
+      "title": "WF-AUTHOR-047 \u2014 Public data-transfer objects contain only versioned contract",
+      "explanation_text": "Public data-transfer objects contain only versioned contract data and stable IDs; execution contexts, outcomes, builders, references, stores, registries, checkpoints, clients, functions, and similar runtime values stay internal.",
+      "worked_example": "Add tool.Context, GraphRef, and func() fields to StartRun output; contract analysis rejects all three before process-boundary schema emission. The recorded result makes the WF-AUTHOR-047 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/public-runtime-types/contract.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.output.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A public DTO includes a tool context, generated reference, and function.",
+        "when": "Public contract analysis traverses all fields. The action is evaluated under the exact WF-AUTHOR-047 rule.",
+        "observe": "Forbidden type paths and schema generation are inspected.",
+        "expect": "Every runtime-native field is rejected and no public schema is emitted.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-047",
+        "assertion_id": "WF-ASSERT-AUTHOR-047"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-048",
+      "title": "WF-AUTHOR-048 \u2014 Compilation sees the whole application-directed call graph",
+      "explanation_text": "Compilation sees the whole application-directed call graph: graph and tool code can use proven-pure core helpers, but core and tools cannot depend upward on graphs or generated internals or control caller routing; uncertainty fails closed.",
+      "worked_example": "Have app/core import internal/wayfoundrygen through an interface indirection; if analysis cannot prove the edge harmless, compilation rejects the package.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/closed-world-dependencies/app/core/indirect.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/closed-world-dependencies/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A core helper reaches generated runtime internals through an interface call whose target is not provable.",
+        "when": "Closed-world dependency and control-flow analysis runs. The action is evaluated under the exact WF-AUTHOR-048 rule.",
+        "observe": "Unresolved call edges and imports are reported. The evidence is retained for evaluating WF-AUTHOR-048 directly.",
+        "expect": "Compilation fails closed instead of assuming the upward dependency is safe.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-048",
+        "assertion_id": "WF-ASSERT-AUTHOR-048"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-049",
+      "title": "WF-AUTHOR-049 \u2014 Every graph and tool manifest record has",
+      "explanation_text": "Every graph and tool manifest record has exactly five public-contract fields, each derived from path, normalized comment, closed-world outcomes, and fixed outcome behavior with canonical status ordering.",
+      "worked_example": "Compare resolve-issue public_contract with its source and fixed table; adding a sixth field or behavior for an impossible status makes schema/semantic validation fail.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/public-contract-shape/invalid.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest public_contract adds custom_notes and behavior for an outcome not in possible_outcomes.",
+        "when": "Manifest schema and semantic validation run. The action is evaluated under the exact WF-AUTHOR-049 rule.",
+        "observe": "Object properties and status-to-behavior correspondence are captured. The evidence is retained for evaluating WF-AUTHOR-049 directly.",
+        "expect": "The extra field and impossible behavior are rejected.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-049",
+        "assertion_id": "WF-ASSERT-AUTHOR-049"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-050",
+      "title": "WF-AUTHOR-050 \u2014 The compiler lowers direct builder chains to",
+      "explanation_text": "The compiler lowers direct builder chains to a complete manifest and assigns executable-node ordinals by one defined depth-first declaration-order walk, while topology-only helpers and generated mapping receive none.",
+      "worked_example": "Compile the issue-triage graphs twice with formatting changes; topology and node ordinals remain stable while source coordinates update to the new locations, and reusing one executable handler in two positions is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/topology-ordinals/expected.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/topology-ordinals/reused-handler.go"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A nested topology contains sequence, switch, parallel branches, join, and finish with unique executable handlers.",
+        "when": "The compiler walks it in defined declaration order.",
+        "observe": "Node ordinals and topology-only handler metadata are enumerated.",
+        "expect": "Executable occurrences receive contiguous deterministic ordinals and topology-only helpers receive none.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-050",
+        "assertion_id": "WF-ASSERT-AUTHOR-050"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-051",
+      "title": "WF-AUTHOR-051 \u2014 Generated graph and tool references bind identity",
+      "explanation_text": "Generated graph and tool references bind identity, major, Go contract types, contract identities and digests, definition digest, and category or effect metadata; applications can only pass them to approved APIs.",
+      "worked_example": "Swap search/code and search/docs generated refs in a typed call and attempt a struct-literal ref; type/digest checks reject the mismatch and fabrication.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/bindings/tools/search/code/v1/binding.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/reference-integrity/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Application code fabricates a tool reference with copied ID but different contract digest.",
+        "when": "Compilation and registry assembly validate the reference. The action is evaluated under the exact WF-AUTHOR-051 rule.",
+        "observe": "Bound metadata and accept-work status are captured. The evidence is retained for evaluating WF-AUTHOR-051 directly.",
+        "expect": "The fabricated reference cannot be constructed or accepted.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-051",
+        "assertion_id": "WF-ASSERT-AUTHOR-051"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-052",
+      "title": "WF-AUTHOR-052 \u2014 Application model work uses one generic Structured",
+      "explanation_text": "Application model work uses one generic Structured call with the current NodeContext, one nonempty statically declared profile, and explicit concrete bounded view and response structs.",
+      "worked_example": "Change RankEvidence to pass tool.Context, a computed profile name, and map[string]any response; checking reports all three boundary violations.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/model-structured-shape/node_rank.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A model call uses a computed profile and arbitrary map response type.",
+        "when": "Model invocation syntax and types are analyzed. The action is evaluated under the exact WF-AUTHOR-052 rule.",
+        "observe": "Context capability, profile source, and generic types are reported.",
+        "expect": "Compilation rejects the call before provider binding generation.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-052",
+        "assertion_id": "WF-ASSERT-AUTHOR-052"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-053",
+      "title": "WF-AUTHOR-053 \u2014 A model node contains one direct Structured",
+      "explanation_text": "A model node contains one direct Structured call and no other tool, child, artifact write, clock, randomness, or model call, keeping each costly or nondeterministic action visible as its own node.",
+      "worked_example": "Add a second Structured call and ctx.Now to RankEvidence; compilation reports both and directs the extra work into separate nodes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/model-node-single-call/node_rank.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "One named model node invokes two profiles and reads the clock.",
+        "when": "Reachable calls inside the handler are classified. The action is evaluated under the exact WF-AUTHOR-053 rule.",
+        "observe": "Model-call count and forbidden capabilities are captured. The evidence is retained for evaluating WF-AUTHOR-053 directly.",
+        "expect": "The node is rejected and neither call appears in the generated topology.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-053",
+        "assertion_id": "WF-ASSERT-AUTHOR-053"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-054",
+      "title": "WF-AUTHOR-054 \u2014 The compiler finds a model prompt from",
+      "explanation_text": "The compiler finds a model prompt from the handler's conventional node name, validates every variable against one bounded view field, and does not accept source-supplied paths, inline prompts, provider facts, credentials, or unbounded values.",
+      "worked_example": "RankEvidence resolves prompt_rank_evidence.md.tmpl automatically; passing a different path and exposing an unbounded Raw field both fail. The recorded result makes the WF-AUTHOR-054 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/model-prompt-derivation/invalid.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A model node attempts to supply its prompt path and the template references an unbounded view field.",
+        "when": "Prompt derivation and variable bounds are checked. The action is evaluated under the exact WF-AUTHOR-054 rule.",
+        "observe": "Derived path, supplied argument, and variable schema are inspected.",
+        "expect": "Compilation rejects both the path override and unbounded variable.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-054",
+        "assertion_id": "WF-ASSERT-AUTHOR-054"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-055",
+      "title": "WF-AUTHOR-055 \u2014 The response type generates the exact provider-output",
+      "explanation_text": "The response type generates the exact provider-output schema; only a fully valid structured response becomes the typed value, while invalid or missing data returns one structured failure and no partial decoding.",
+      "worked_example": "Return RankedEvidence JSON missing items and containing a valid confidence; validation returns a failure and exposes no half-filled response object.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/evidence-search.rank-evidence-response.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/model-response-validation/invalid-response.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Provider structured JSON omits a required response field.",
+        "when": "The runtime validates and decodes it against the generated O schema.",
+        "observe": "Failure kind and presence of a returned typed value are recorded.",
+        "expect": "A validation or dependency failure is returned with no partial O value.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-055",
+        "assertion_id": "WF-ASSERT-AUTHOR-055"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-056",
+      "title": "WF-AUTHOR-056 \u2014 The runtime owns profile resolution budgets prompt",
+      "explanation_text": "The runtime owns profile resolution, budgets, prompt/schema evidence, redaction, retry, usage, and observations through one assembled provider per referenced key. Application nodes never call provider SDKs or receive credentials, and model output cannot widen bindings, policy, approval, effects, or topology.",
+      "worked_example": "Import a provider SDK directly in RankEvidence and load its API key; static analysis rejects both, while generated bootstrap supplies one configured provider binding. A schema-valid response requesting a new write edge remains data and cannot change the compiled graph.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/modelproviders/configured_provider/provider.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/direct-provider-sdk/node_rank.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/model-output-no-widen/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph node imports a provider client and reads its credential.",
+        "when": "Dependency and secret-boundary analysis run. The action is evaluated under the exact WF-AUTHOR-056 rule.",
+        "observe": "Direct SDK calls, credential flow, and generated provider bindings are inspected.",
+        "expect": "Compilation rejects the node before work can bypass the runtime provider boundary.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-056",
+        "assertion_id": "WF-ASSERT-AUTHOR-056"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-057",
+      "title": "WF-AUTHOR-057 \u2014 A model node's manifest and events carry",
+      "explanation_text": "A model node's manifest and events carry enough closed identity and digest evidence to explain each call and provider attempt without storing prompt or response bodies by default.",
+      "worked_example": "Trace RankEvidence from manifest prompt source/digests to its model.started/completed pair and confirm profile, provider, schemas, parameters, call ID, attempt, usage, latency, and outcome align.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/model-evidence-crosscheck/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A compiled model node completes one provider attempt without content capture.",
+        "when": "Manifest and event evidence are cross-validated. The action is evaluated under the exact WF-AUTHOR-057 rule.",
+        "observe": "All identities, digests, attempt fields, usage, latency, outcome, and content fields are compared.",
+        "expect": "Closed evidence matches across records and no full prompt or response body is present.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-057",
+        "assertion_id": "WF-ASSERT-AUTHOR-057"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-058",
+      "title": "WF-AUTHOR-058 \u2014 An explicit Init can occur once only",
+      "explanation_text": "An explicit Init can occur once, only as the first item of the outermost sequence; its direct conventional handler maps validated public Input into complete State under ordinary validation and failure behavior.",
+      "worked_example": "Place flow.Init after Validate or inside a switch; both fixtures fail position analysis, while first-position Initialize yields its conventional node ID.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/init-position/valid.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/init-position/invalid.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An explicit Init appears inside a switch branch rather than first in the outer sequence.",
+        "when": "Topology placement is checked. The action is evaluated under the exact WF-AUTHOR-058 rule.",
+        "observe": "Init occurrence and enclosing construct are reported. The evidence is retained for evaluating WF-AUTHOR-058 directly.",
+        "expect": "Compilation rejects the misplaced initializer. The result preserves the safety boundary described by WF-AUTHOR-058.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-058",
+        "assertion_id": "WF-ASSERT-AUTHOR-058"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-059",
+      "title": "WF-AUTHOR-059 \u2014 Generated initialization is allowed only when every",
+      "explanation_text": "Generated initialization is allowed only when every Input field maps by identical JSON name, schema, and requiredness to one State field and every remaining State field has a schema-valid empty value or is optional.",
+      "worked_example": "The issue-triage Input fields map exactly into State; renaming state.request_id to request_key or adding a required field whose zero value is invalid makes the proof fail and requires explicit Init.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/contract.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/generated-init-proof/invalid-contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "State renames one required Input field and adds another required field whose zero value is invalid.",
+        "when": "Generated initialization proof compares contract schemas. The action is evaluated under the exact WF-AUTHOR-059 rule.",
+        "observe": "Field mappings and remaining-field validation are captured. The evidence is retained for evaluating WF-AUTHOR-059 directly.",
+        "expect": "No generated mapping is produced and compilation requests explicit Init.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-059",
+        "assertion_id": "WF-ASSERT-AUTHOR-059"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-060",
+      "title": "WF-AUTHOR-060 \u2014 A proven generated initializer is a digest-covered",
+      "explanation_text": "A proven generated initializer is a digest-covered contract mapping, not an executable node or transition; registry and inspection expose exact copies and zeros without conversion, renaming, dropped input, user calls, or reflection.",
+      "worked_example": "Inspect the generated issue-triage field map and transition count; changing one mapped field changes definition digest, while mapping itself has no node ordinal or transition.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/generated-init-inspection/registry-fragment.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/generated-init-inspection/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Input and State satisfy the exact generated-mapping proof.",
+        "when": "Compilation, inspection, and one run occur. The action is evaluated under the exact WF-AUTHOR-060 rule.",
+        "observe": "Registry mapping, digest, node ordinals, reflection calls, and transitions are captured.",
+        "expect": "The exact map is inspectable and digest-covered, with no executable node, transition, reflection, or user-code call.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-060",
+        "assertion_id": "WF-ASSERT-AUTHOR-060"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-061",
+      "title": "WF-AUTHOR-061 \u2014 Public Input exists only at initialization after",
+      "explanation_text": "Public Input exists only at initialization; after initial State commits, ordinary nodes see State, children receive mapper-produced input, and recovery restores committed State without rerunning a completed initializer.",
+      "worked_example": "Crash after Initialize commits but before the first ordinary node; resume starts from that checkpoint and Initialize call count remains one.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/init-recovery/checkpoint.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/init-recovery/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "An explicit initializer completed and committed State before process death.",
+        "when": "The run resumes. The action is evaluated under the exact WF-AUTHOR-061 rule.",
+        "observe": "Initializer attempts, restored state digest, and next-node start are recorded.",
+        "expect": "Committed State is restored and the completed initializer is not invoked again.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-061",
+        "assertion_id": "WF-ASSERT-AUTHOR-061"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-062",
+      "title": "WF-AUTHOR-062 \u2014 Artifact role sensitivity media type and read",
+      "explanation_text": "Artifact role, sensitivity, media type, and read size are direct bounded literals; roles follow lower-snake syntax, bytes require media type, reads fit remaining budget, and JSON values are schema-supported and bounded.",
+      "worked_example": "Call CommitBytes with empty media type and ReadBytes above remaining budget; static/runtime validation rejects each before adapter access. The recorded result makes the WF-AUTHOR-062 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-argument-bounds/node_commit.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-argument-bounds/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An artifact byte commit omits media type and a read requests more than its remaining byte budget.",
+        "when": "Artifact arguments are validated. The action is evaluated under the exact WF-AUTHOR-062 rule.",
+        "observe": "Adapter calls and field diagnostics are captured. The evidence is retained for evaluating WF-AUTHOR-062 directly.",
+        "expect": "Both calls fail validation and the artifact adapter is not invoked.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-062",
+        "assertion_id": "WF-ASSERT-AUTHOR-062"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-063",
+      "title": "WF-AUTHOR-063 \u2014 Artifact commit canonicalizes and hashes content writes",
+      "explanation_text": "Artifact commit canonicalizes and hashes content, writes and verifies bytes through the adapter, then commits an immutable positive version before returning a reference; failure or unresolved ambiguity cannot invent visibility.",
+      "worked_example": "Inject a crash after adapter write but before metadata commit; the node receives no reference and recovery reconciles the private write before any visible ArtifactRef appears.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-commit-boundaries/expected-events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Artifact bytes reach the adapter but metadata/version commit does not complete.",
+        "when": "The process dies and the run recovers. The action is evaluated under the exact WF-AUTHOR-063 rule.",
+        "observe": "Adapter evidence, committed versions, returned references, and state/events are inspected.",
+        "expect": "No reference is visible before reconciliation and durable version commit.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-063",
+        "assertion_id": "WF-ASSERT-AUTHOR-063"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-064",
+      "title": "WF-AUTHOR-064 \u2014 ArtifactRef is an immutable locator-free public value",
+      "explanation_text": "ArtifactRef is an immutable locator-free public value with only documented metadata accessors; versions are positive and numeric version/size values stay within interoperable JSON integer bounds.",
+      "worked_example": "Application code cannot construct Ref or set a locator field. If an artifact commit would require version zero or a byte size above 9007199254740991, the runtime fails the commit and returns no reference.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-ref-bounds/invalid-construction.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-ref-bounds/oversized-commit.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An artifact adapter reports a committed object whose byte size exceeds the interoperable JSON integer bound.",
+        "when": "The runtime verifies the commit before creating its public reference.",
+        "observe": "Commit status, version and size checks, returned references, and serialized public fields are inspected.",
+        "expect": "The commit fails, no reference is returned, and no private locator enters public data.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-064",
+        "assertion_id": "WF-ASSERT-AUTHOR-064"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-065",
+      "title": "WF-AUTHOR-065 \u2014 An artifact read authorizes the exact identity",
+      "explanation_text": "An artifact read authorizes the exact identity/version/digest, resolves location privately, enforces sensitivity and size, verifies bytes and digest, then decodes; any failure returns no partial value.",
+      "worked_example": "Read a reference whose stored bytes have the wrong digest; adapter bytes are discarded and ReadJSON returns only a structured failure.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-read-verification/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Authorized artifact metadata points to bytes whose digest does not match the reference.",
+        "when": "ReadJSON retrieves and verifies the content. The action is evaluated under the exact WF-AUTHOR-065 rule.",
+        "observe": "Authorization tuple, byte count, digest comparison, decode call, and returned value are recorded.",
+        "expect": "Verification fails before decoding and no partial value is returned.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-065",
+        "assertion_id": "WF-ASSERT-AUTHOR-065"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-066",
+      "title": "WF-AUTHOR-066 \u2014 Artifact APIs are available only to ordinary",
+      "explanation_text": "Artifact APIs are available only to ordinary named graph nodes through an unforgeable NodeContext; commits become explicit artifact nodes, while tools, routers, joins, initialization, finish, topology, prompts, and core have no artifact capability.",
+      "worked_example": "Call CommitJSON from a Pure tool and from a finish handler; both are rejected, while CommitSummary in its named node is source-mapped, budgeted, and observed as artifact work.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_commit_summary.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-capability-boundary/invalid.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool handler and a finish handler each attempt an artifact commit.",
+        "when": "Capability and reachable-call analysis run. The action is evaluated under the exact WF-AUTHOR-066 rule.",
+        "observe": "Invoker types and manifest node kinds are inspected.",
+        "expect": "Both calls are rejected and no hidden artifact node is generated.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-066",
+        "assertion_id": "WF-ASSERT-AUTHOR-066"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-067",
+      "title": "WF-AUTHOR-067 \u2014 A tool outcome can attach only references",
+      "explanation_text": "A tool outcome can attach only references that already committed, and artifact capture cannot expose secrets, private storage locations, unrestricted model bodies, or data outside declared sensitivity and retention.",
+      "worked_example": "Attach an uncommitted reference containing a signed URL to a tool outcome; outcome validation rejects the reference before commit, while a previously committed locator-free reference under the declared retention policy is accepted.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-artifact-attachment/valid.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/tool-artifact-attachment/invalid.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool outcome attaches an uncommitted artifact reference with a signed storage URL.",
+        "when": "WithArtifacts validates commit evidence and public metadata. The action is evaluated under the exact WF-AUTHOR-067 rule.",
+        "observe": "Artifact version record, locator fields, and operation-result commit are inspected.",
+        "expect": "The attachment fails and the unsafe outcome does not commit.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-067",
+        "assertion_id": "WF-ASSERT-AUTHOR-067"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-068",
+      "title": "WF-AUTHOR-068 \u2014 L1 memory local L2 filesystem and production",
+      "explanation_text": "L1 memory, local L2 filesystem, and production L2 object storage share one commit/read contract and locator-free reference; L1 has no storage secrets and loses bytes with process, while L2 adapter details stay trusted and private.",
+      "worked_example": "Commit identical content under each backend and compare public refs, then restart L1 and L2: L1 bytes are gone while L2 bytes remain readable without exposing locator configuration.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/artifact-backend-parity/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The same canonical artifact is committed using local filesystem and object-store adapters.",
+        "when": "Each process restarts and reads its reference. The action is evaluated under the exact WF-AUTHOR-068 rule.",
+        "observe": "Public fields, locator leakage, and recovered bytes are compared.",
+        "expect": "Both L2 backends honor the same public contract and recover bytes without exposing private locators.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-068",
+        "assertion_id": "WF-ASSERT-AUTHOR-068"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-069",
+      "title": "WF-AUTHOR-069 \u2014 Every non-pure tool owns one exported Adapter",
+      "explanation_text": "Every non-pure tool owns one exported Adapter interface in adapter.go and obtains it only through its typed tool context; generated assembly binds the matching implementation without init registration, while pure tools have no adapter.",
+      "worked_example": "Inspect issues/create Adapter and acquisition, then add adapter.go to a Pure fixture; the effectful tool binds once and the pure fixture fails structure checks.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/pure-adapter/adapter.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A Pure tool declares and acquires an Adapter interface.",
+        "when": "Tool structure and capability use are checked. The action is evaluated under the exact WF-AUTHOR-069 rule.",
+        "observe": "Adapter files, acquisition calls, and generated bindings are inspected.",
+        "expect": "Compilation rejects the pure tool and generates no adapter binding for it.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-069",
+        "assertion_id": "WF-ASSERT-AUTHOR-069"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-070",
+      "title": "WF-AUTHOR-070 \u2014 An adapter method receives tool context and",
+      "explanation_text": "An adapter method receives tool context and application-owned input, keeps provider clients, credentials, endpoints, and native values behind the interface, and returns application data plus a safe AdapterError rather than graph/runtime control objects.",
+      "worked_example": "Change Create adapter to accept Registry and return a raw provider error and route; interface validation reports every leaked dependency and result.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/adapter-boundary/adapter.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An adapter method accepts a runtime registry and returns a raw provider error plus route.",
+        "when": "Application adapter interfaces are analyzed. The action is evaluated under the exact WF-AUTHOR-070 rule.",
+        "observe": "Parameter and return types are enumerated. The evidence is retained for evaluating WF-AUTHOR-070 directly.",
+        "expect": "The interface is rejected before generated binding or invocation.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-070",
+        "assertion_id": "WF-ASSERT-AUTHOR-070"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-071",
+      "title": "WF-AUTHOR-071 \u2014 AdapterError distinguishes only proven not performed from",
+      "explanation_text": "AdapterError distinguishes only proven not performed from externally uncertain completion; uncertainty is unavailable to pure/read tools, provider details stay restricted, and Run visibly maps results into direct closed outcome constructors.",
+      "worked_example": "Return outcome_unknown from a read adapter and wrap it in a helper-produced Outcome; checking rejects both invalid certainty and hidden outcome mapping.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/adapter-error-certainty/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/adapter-error-certainty/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A read adapter reports outcome_unknown and Run maps it through an unapproved helper.",
+        "when": "Certainty/effect compatibility and outcome dataflow are analyzed.",
+        "observe": "AdapterError certainty and visible constructors are recorded. The evidence is retained for evaluating WF-AUTHOR-071 directly.",
+        "expect": "Compilation rejects both the invalid uncertainty and non-closed mapping.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-071",
+        "assertion_id": "WF-ASSERT-AUTHOR-071"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-072",
+      "title": "WF-AUTHOR-072 \u2014 Secret resolution accepts only validated secret references",
+      "explanation_text": "Secret resolution accepts only validated secret references and returns fresh caller-owned nonempty bytes or an error. It cannot rewrite configuration or return providers, endpoints, or locators; the runtime copies only for client construction, never serializes or logs the bytes, promptly overwrites temporary slices, and redacts resolver panics.",
+      "worked_example": "One invalid resolver implementation attempts to return an endpoint object and fails interface checking. A conforming-signature resolver that panics with secret text causes a redacted startup dependency failure, temporary bytes are cleared, and no work is accepted.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/secret-resolver-boundary/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "SecretResolver panics while resolving a syntactically valid secret reference.",
+        "when": "Trusted assembly requests credentials. The action is evaluated under the exact WF-AUTHOR-072 rule.",
+        "observe": "Startup failure, logs, serialized configuration, temporary byte handling, and work acceptance are inspected.",
+        "expect": "Assembly fails with a redacted dependency error and no secret or work escapes.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-072",
+        "assertion_id": "WF-ASSERT-AUTHOR-072"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-073",
+      "title": "WF-AUTHOR-073 \u2014 Storage opening supports only the fixed L1",
+      "explanation_text": "Storage opening supports only the fixed L1 memory pair and two exact L2 pairs, uses no discovery or ambient credential defaults, and returns an opaque value that cannot cross into application definitions or records.",
+      "worked_example": "Request L2 sqlite/object and place the opened Store in State; pair validation and contract analysis reject both the unsupported combination and runtime object leak.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/storage-open-pairs/config.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/storage-open-pairs/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Configuration selects a mixed sqlite/object pair. This setup stays within the application profile covered by WF-AUTHOR-073.",
+        "when": "storage.Open validates the fully resolved profile. The action is evaluated under the exact WF-AUTHOR-073 rule.",
+        "observe": "Selected adapters, package scans, ambient credential reads, and opened handles are traced.",
+        "expect": "The pair is rejected before opening, with no scanning or ambient credential lookup.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-073",
+        "assertion_id": "WF-ASSERT-AUTHOR-073"
+      }
+    },
+    {
+      "id": "WF-AUTHOR-074",
+      "title": "WF-AUTHOR-074 \u2014 L1 never resolves storage secrets L2 validates",
+      "explanation_text": "L1 never resolves storage secrets; L2 validates redacted configuration first, resolves only selected references once in a fixed order, reuses repeated values only within assembly, and closes partial backends on any invalid or unavailable secret.",
+      "worked_example": "Configure all PostgreSQL and object-storage secret slots, with the object secret-access key unavailable; resolution follows the documented order and stops there before any backend opens or any run is accepted.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/storage-secret-order/config.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/author/storage-secret-order/expected-trace.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Valid L2 production configuration has one unavailable selected object-storage secret after database secrets resolve.",
+        "when": "Trusted storage assembly resolves all selected references before opening storage.",
+        "observe": "Resolution sequence, resolver call count, backend open calls, temporary-value cleanup, and run acceptance are captured.",
+        "expect": "The sequence stops at the unavailable secret, no backend opens, protected temporary values are cleared, and no work is accepted.",
+        "id": "WF-SCENARIO-EVIDENCE-AUTHOR-074",
+        "assertion_id": "WF-ASSERT-AUTHOR-074"
+      }
+    }
+  ]
+}

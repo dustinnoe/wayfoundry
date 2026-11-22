@@ -1,0 +1,215 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-SECURITY",
+  "public_page": "docs/operate/effects-and-approvals.md",
+  "records": [
+    {
+      "id": "WF-SECURITY-001",
+      "title": "WF-SECURITY-001 \u2014 Authorization matches a complete closed tuple authenticated",
+      "explanation_text": "Authorization matches a complete closed tuple: authenticated principal identity and class, graph, tool, all effects and normalized scopes, environment, action, and current policy digest. Missing dimensions and wildcards never broaden a grant.",
+      "worked_example": "Ada's invoke grant for create-issue in development does not authorize approval, production, or an additional communicate effect. Every concrete field must match.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/authorization-tuple.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A grant matches principal and tool but omits the requested environment dimension.",
+        "when": "Authorization evaluates a production write before the effect begins.",
+        "observe": "The closed grant does not exactly match every required decision field.",
+        "expect": "Authorization denies the operation with no wildcard fallback.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-001",
+        "assertion_id": "WF-ASSERT-SECURITY-001"
+      }
+    },
+    {
+      "id": "WF-SECURITY-002",
+      "title": "WF-SECURITY-002 \u2014 Policy failure always denies The resolved policy",
+      "explanation_text": "Policy failure always denies. The resolved policy has globally unique rule identities and a canonical digest over validated, non-secret content, so decisions can name exactly what authorized them.",
+      "worked_example": "If policies.yaml cannot be loaded, issue creation remains denied. Two rules sharing an ID are rejected before their policy digest is accepted.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/policies-config.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Policy storage is unavailable when a write authorization is requested.",
+        "when": "The runtime attempts to resolve the current validated policy and digest.",
+        "observe": "No trustworthy policy information is available for a closed decision.",
+        "expect": "The write is denied and no permissive default is applied.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-002",
+        "assertion_id": "WF-ASSERT-SECURITY-002"
+      }
+    },
+    {
+      "id": "WF-SECURITY-003",
+      "title": "WF-SECURITY-003 \u2014 Every tool authorization leaves a complete audit",
+      "explanation_text": "Every tool authorization leaves a complete audit fact with decision inputs, policy digest, matched rule or default denial, approval context, and safe reason. An allowed decision always names the grant that allowed it.",
+      "worked_example": "The issue-creation authorization event records Ada's class, action, environment, effects, scopes, policy digest, approval ID, and matched grant before effect execution.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-data.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An allowed authorization event sets matched grant rule ID to null.",
+        "when": "The event discriminator validates the allowed decision payload.",
+        "observe": "The record claims permission without identifying any grant that matched.",
+        "expect": "The event is rejected as an invalid authorization audit fact.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-003",
+        "assertion_id": "WF-ASSERT-SECURITY-003"
+      }
+    },
+    {
+      "id": "WF-SECURITY-004",
+      "title": "WF-SECURITY-004 \u2014 Secrets enter execution only through opaque context",
+      "explanation_text": "Secrets enter execution only through opaque context references and remain outside every author-visible, persisted, logged, prompted, approved, or visualized value. Normal tool contracts never become secret transport.",
+      "worked_example": "The configured provider receives a secret reference through bootstrap, while the prompt, manifest, event journal, ArtifactRef, and viewer contain no resolved credential bytes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/models.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool result includes a resolved provider API key in a diagnostic field.",
+        "when": "The result reaches the tool contract and observation boundary.",
+        "observe": "Resolved secret material is present in an ordinary application value.",
+        "expect": "The boundary rejects the result without publishing, persisting, logging, or repeating the key.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-004",
+        "assertion_id": "WF-ASSERT-SECURITY-004"
+      }
+    },
+    {
+      "id": "WF-SECURITY-005",
+      "title": "WF-SECURITY-005 \u2014 Sensitive log and event fields are removed",
+      "explanation_text": "Sensitive log and event fields are removed before bytes leave memory for storage or transport. Deleting them later cannot undo exposure to a sink, replica, or listener.",
+      "worked_example": "The approval event is redacted before its canonical journal bytes are committed. A pipeline that writes raw arguments and scrubs them afterward fails the boundary.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/pre-persistence-redaction.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A logger persists raw effect arguments before a background redaction pass.",
+        "when": "Security validation observes the first persistence and transport boundary.",
+        "observe": "Sensitive bytes become available before any redaction is applied.",
+        "expect": "The logging path fails security conformance despite later deletion.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-005",
+        "assertion_id": "WF-ASSERT-SECURITY-005"
+      }
+    },
+    {
+      "id": "WF-SECURITY-006",
+      "title": "WF-SECURITY-006 \u2014 Approval confirms a human or trusted decision",
+      "explanation_text": "Approval confirms a human or trusted decision about one proposal; authorization independently checks current policy. When both apply, neither result can stand in for the other.",
+      "worked_example": "Ada approves issue creation, but a policy change removes her invoke grant before execution. Fresh authorization denies the effect despite the valid approval.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A valid approval exists but current policy denies the concrete write operation.",
+        "when": "The runtime reauthorizes immediately before starting the effect.",
+        "observe": "Approval passes while the independent policy decision is denied.",
+        "expect": "The effect does not start and authorization denial is recorded.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-006",
+        "assertion_id": "WF-ASSERT-SECURITY-006"
+      }
+    },
+    {
+      "id": "WF-SECURITY-007",
+      "title": "WF-SECURITY-007 \u2014 Static checks catch accidental boundary violations in",
+      "explanation_text": "Static checks catch accidental boundary violations in trusted application code; they do not contain malicious Go. Running untrusted authors requires a separate process, operating-system, or infrastructure isolation boundary.",
+      "worked_example": "The compiler rejects a direct HTTP import in a graph package, but that analyzer is not advertised as protection against deliberately hostile native code.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/APPLICATION_CONVENTIONS.md"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/untrusted-code-isolation-claim.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A deployment executes untrusted graph code with only static analyzer enforcement.",
+        "when": "Its capability statement claims hostile-code containment during formal release review.",
+        "observe": "No external isolation boundary constrains the native process at runtime.",
+        "expect": "The containment claim is rejected as unsupported by conformance evidence.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-007",
+        "assertion_id": "WF-ASSERT-SECURITY-007"
+      }
+    },
+    {
+      "id": "WF-SECURITY-008",
+      "title": "WF-SECURITY-008 \u2014 Harness internals may maintain execution records and",
+      "explanation_text": "Harness internals may maintain execution records and run-owned evidence, but they cannot become hidden domain-effect channels. Shared mutations, publishing, deletion, and communication always pass through a declared category-compatible tool.",
+      "worked_example": "Checkpoint storage may save node state, but it cannot update the authoritative issue tracker. Creating an issue remains an explicit write tool operation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/harness-effect-bypass.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A checkpoint adapter writes a status directly into the shared issue database.",
+        "when": "Architecture enforcement classifies the adapter's external side effect.",
+        "observe": "Harness persistence has become an undeclared authoritative domain mutation route.",
+        "expect": "The implementation is rejected until the mutation uses a declared write tool.",
+        "id": "WF-SCENARIO-EVIDENCE-SECURITY-008",
+        "assertion_id": "WF-ASSERT-SECURITY-008"
+      }
+    }
+  ]
+}

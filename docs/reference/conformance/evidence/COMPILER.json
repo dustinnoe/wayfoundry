@@ -1,0 +1,357 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-COMPILER",
+  "public_page": "docs/build/application-layout.md",
+  "records": [
+    {
+      "id": "WF-COMPILER-001",
+      "title": "WF-COMPILER-001 \u2014 Compilation reads Go syntax and type information",
+      "explanation_text": "Compilation reads Go syntax and type information statically, so application initialization and handler code cannot run merely because a developer asks for a manifest.",
+      "worked_example": "Put panic(\"executed\") in an invalid init function and compile; the compiler reports forbidden init syntax and completes without observing the panic or creating its sentinel file.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/no-execution/app/tasks/sample/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/no-execution/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Application code would panic and write a sentinel if executed.",
+        "when": "wayfoundry compile parses and type-checks the repository. The action is evaluated under the exact WF-COMPILER-001 rule.",
+        "observe": "Process result, diagnostics, and sentinel path are inspected.",
+        "expect": "Static diagnostics are produced and the sentinel remains absent, proving application code did not run.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-001",
+        "assertion_id": "WF-ASSERT-COMPILER-001"
+      }
+    },
+    {
+      "id": "WF-COMPILER-002",
+      "title": "WF-COMPILER-002 \u2014 The compiler examines every semantic directory confirms",
+      "explanation_text": "The compiler examines every semantic directory, confirms its required files, type-checks it, accepts only approved declarations, and combines the result into one in-memory definition model.",
+      "worked_example": "Add a valid context, a task missing contract.go, and a tool with a Go type error; one compile reports both invalid packages and includes only the valid context in its provisional model, with no output committed.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/full-semantic-scan"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Different semantic directories contain a missing required file and a type error.",
+        "when": "A complete repository compilation runs. The action is evaluated under the exact WF-COMPILER-002 rule.",
+        "observe": "Visited directories, diagnostics, and write plan are captured.",
+        "expect": "Both defects are reported in one canonical set and generation does not proceed from a partial model.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-002",
+        "assertion_id": "WF-ASSERT-COMPILER-002"
+      }
+    },
+    {
+      "id": "WF-COMPILER-003",
+      "title": "WF-COMPILER-003 \u2014 Before writing output the compiler validates the",
+      "explanation_text": "Before writing output, the compiler validates the whole graph and contract system: reachability, identities, category rules, bounds, routes, joins, mappings, declarations, effects, limits, prompts, and schemas.",
+      "worked_example": "Use a fixture with one unreachable node, an unbounded Repeat, a Switch without default, and an undeclared model; compilation reports all four before any registry file changes.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/pre-generation-validation/app/tasks/invalid/v1"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/pre-generation-validation/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph independently violates reachability, loop bounds, route completeness, and model declaration.",
+        "when": "Semantic validation runs before generation. The action is evaluated under the exact WF-COMPILER-003 rule.",
+        "observe": "The complete diagnostic set and generated-directory digest are captured.",
+        "expect": "Every defect is reported and the generated directory remains byte-for-byte unchanged.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-003",
+        "assertion_id": "WF-ASSERT-COMPILER-003"
+      }
+    },
+    {
+      "id": "WF-COMPILER-004",
+      "title": "WF-COMPILER-004 \u2014 Semantic application directories cannot hide definitions in",
+      "explanation_text": "Semantic application directories cannot hide definitions in dynamic calls, reflection, initialization order, blank-import registration, function-valued topology, or mutable globals. This keeps the WF-COMPILER-004 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Construct topology through reflect.Call, register it from init via a blank import, and store it in a mutable function variable; static checking identifies each forbidden mechanism.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/dynamic-mechanisms/app/tasks/sample/v1"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph package uses reflection, blank-import registration, init, and a mutable topology function.",
+        "when": "The compiler analyzes declarations, imports, and calls. The action is evaluated under the exact WF-COMPILER-004 rule.",
+        "observe": "One source-located diagnostic per mechanism is captured. The evidence is retained for evaluating WF-COMPILER-004 directly.",
+        "expect": "No dynamic registration path contributes to the definition model.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-004",
+        "assertion_id": "WF-ASSERT-COMPILER-004"
+      }
+    },
+    {
+      "id": "WF-COMPILER-005",
+      "title": "WF-COMPILER-005 \u2014 Package and call-graph analysis enforces dependency direction",
+      "explanation_text": "Package and call-graph analysis enforces dependency direction and blocks direct effect routes, including indirect violations through helpers; graphs reach tools and peers only through generated bindings.",
+      "worked_example": "Have a graph import an internal adapter through a local helper and another graph implementation directly; the compiler follows both edges and rejects them, while an app/core pure import remains accepted.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/forbidden-dependencies"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph's local helper reaches a concrete adapter and a sibling graph package.",
+        "when": "Package and call graphs are proven against allowed layers.",
+        "observe": "The full dependency paths are included in diagnostics.",
+        "expect": "Both forbidden edges fail even though the direct graph function did not import them itself.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-005",
+        "assertion_id": "WF-ASSERT-COMPILER-005"
+      }
+    },
+    {
+      "id": "WF-COMPILER-006",
+      "title": "WF-COMPILER-006 \u2014 Diagnostics have a platform-independent order based on",
+      "explanation_text": "Diagnostics have a platform-independent order based on normalized path, byte offset, requirement ID, and message, so the same invalid repository yields the same set everywhere.",
+      "worked_example": "Compile a five-error fixture on Windows and Linux; serialize diagnostics as JSON and compare bytes after path normalization, obtaining identical ordered arrays.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/diagnostic-order/source"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/diagnostic-order/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "One repository has errors deliberately arranged out of lexical discovery order.",
+        "when": "Supported operating-system runners compile it. The action is evaluated under the exact WF-COMPILER-006 rule.",
+        "observe": "Machine-readable diagnostic arrays are compared byte-for-byte. The evidence is retained for evaluating WF-COMPILER-006 directly.",
+        "expect": "Both arrays match the canonical path-offset-requirement-message order. The result preserves the safety boundary described by WF-COMPILER-006.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-006",
+        "assertion_id": "WF-ASSERT-COMPILER-006"
+      }
+    },
+    {
+      "id": "WF-COMPILER-007",
+      "title": "WF-COMPILER-007 \u2014 Warnings do not alter definition identity but",
+      "explanation_text": "Warnings do not alter definition identity, but release mode promotes warnings in semantic application code to blocking errors. This keeps the WF-COMPILER-007 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Add a semantic deprecation warning without changing topology; ordinary compile keeps the previous definition digest, while wayfoundry check --release fails at that warning.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/warning-digest"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two semantically equivalent sources differ only by a compiler warning trigger.",
+        "when": "Both are compiled normally and the warned source is release-checked.",
+        "observe": "Definition digests and release result are compared. The evidence is retained for evaluating WF-COMPILER-007 directly.",
+        "expect": "Normal digests match, while release checking reports the warning as an error.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-007",
+        "assertion_id": "WF-ASSERT-COMPILER-007"
+      }
+    },
+    {
+      "id": "WF-COMPILER-008",
+      "title": "WF-COMPILER-008 \u2014 Compilation is offline and resolves only the",
+      "explanation_text": "Compilation is offline and resolves only the locked Go module graph; an absent module or generated dependency is a reproducible local failure, never an implicit download.",
+      "worked_example": "Remove one module from the local cache, disable network access, and compile with go.sum locked; the command reports the exact unavailable module without a network attempt.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/offline-locked-modules/go.mod"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/offline-locked-modules/go.sum"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/offline-locked-modules/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "The locked graph references a dependency absent from the isolated module cache.",
+        "when": "Compilation runs with network calls monitored. The action is evaluated under the exact WF-COMPILER-008 rule.",
+        "observe": "The dependency diagnostic and network trace are captured.",
+        "expect": "Compilation fails deterministically and the network trace remains empty.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-008",
+        "assertion_id": "WF-ASSERT-COMPILER-008"
+      }
+    },
+    {
+      "id": "WF-COMPILER-009",
+      "title": "WF-COMPILER-009 \u2014 Digest input normalizes source encoding and line",
+      "explanation_text": "Digest input normalizes source encoding and line endings; formatting and ordinary comments are nonsemantic, while required documentation and literal contents still contribute.",
+      "worked_example": "Compile gofmt output versus oddly spaced line-feed (LF) and carriage-return line-feed (CRLF) variants with an extra ordinary comment; semantic digests match. Edit the required Graph purpose or a string literal and the digest changes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/source-normalization"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Source variants differ by encoding-normalizable layout, ordinary comments, required documentation, and literals.",
+        "when": "Canonical semantic digests are computed. The action is evaluated under the exact WF-COMPILER-009 rule.",
+        "observe": "Each variant's digest is compared with the baseline.",
+        "expect": "Only required-description and literal edits alter semantic identity.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-009",
+        "assertion_id": "WF-ASSERT-COMPILER-009"
+      }
+    },
+    {
+      "id": "WF-COMPILER-010",
+      "title": "WF-COMPILER-010 \u2014 The definition digest represents the complete executable",
+      "explanation_text": "The definition digest represents the complete executable definition\u2014semantic model, schemas, prompts, finite limits, bindings, policy, and relevant configuration\u2014not incidental file metadata.",
+      "worked_example": "Touch source timestamps and compile, then change the transition limit and compile again; timestamp-only output retains the digest, while the limit edit changes it.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/definition-digest-inputs"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "One revision changes only mtimes and another changes a resolved finite limit.",
+        "when": "Definition digests are recomputed. The action is evaluated under the exact WF-COMPILER-010 rule.",
+        "observe": "Digest and canonical model differences are inspected. The evidence is retained for evaluating WF-COMPILER-010 directly.",
+        "expect": "Mtimes have no effect; the semantic limit change produces a new digest.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-010",
+        "assertion_id": "WF-ASSERT-COMPILER-010"
+      }
+    },
+    {
+      "id": "WF-COMPILER-011",
+      "title": "WF-COMPILER-011 \u2014 source digest covers canonical semantic Go files",
+      "explanation_text": "source_digest covers canonical semantic Go files only, prompt_digest covers normalized prompts, and definition_digest includes both semantic domains while excluding generated output.",
+      "worked_example": "Edit only prompt_rank_evidence: source_digest stays fixed while prompt_digest and definition_digest change. Edit registry.gen.go: none of those source identities change.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/digest-separation"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Separate revisions change only a prompt and only generated output.",
+        "when": "All three definition-related digests are calculated. The action is evaluated under the exact WF-COMPILER-011 rule.",
+        "observe": "Digest changes are asserted by input domain. The evidence is retained for evaluating WF-COMPILER-011 directly.",
+        "expect": "The prompt revision affects prompt and definition digests only; generated output affects none of them.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-011",
+        "assertion_id": "WF-ASSERT-COMPILER-011"
+      }
+    },
+    {
+      "id": "WF-COMPILER-012",
+      "title": "WF-COMPILER-012 \u2014 Generated startup code carries source and definition",
+      "explanation_text": "Generated startup code carries source and definition digests and refuses to assemble a manifest whose embedded values disagree. This keeps the WF-COMPILER-012 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Start with the issue-triage registry and manifest, then replace manifest definition_digest with zeros; registry startup reports the mismatch before accepting a run.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/startup-digest-mismatch/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Generated code embeds valid digests but the loaded manifest has a tampered definition digest.",
+        "when": "Trusted bootstrap assembles the registry. The action is evaluated under the exact WF-COMPILER-012 rule.",
+        "observe": "Digest assertion and accept-work calls are traced. The evidence is retained for evaluating WF-COMPILER-012 directly.",
+        "expect": "Startup fails at digest comparison and accepts no work.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-012",
+        "assertion_id": "WF-ASSERT-COMPILER-012"
+      }
+    },
+    {
+      "id": "WF-COMPILER-013",
+      "title": "WF-COMPILER-013 \u2014 Core and tools cannot control graph routing",
+      "explanation_text": "Core and tools cannot control graph routing or depend upward on graphs or generated runtime internals; when static analysis cannot prove that boundary, compilation stops.",
+      "worked_example": "Have app/core/decision return a handler symbol selected from input and import internal/wayfoundrygen; call-graph analysis rejects both topology influence and upward dependency, while returning a typed Decision value passes.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/topology-boundary/app/core/decision/decision.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/compiler/topology-boundary/app/tasks/sample/v1/node_decide.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A core function imports generated runtime code and returns a caller successor.",
+        "when": "Dependency direction and return-value influence are proven. The action is evaluated under the exact WF-COMPILER-013 rule.",
+        "observe": "The upward import and topology dataflow are reported.",
+        "expect": "Compilation fails rather than trusting an unprovable topology boundary.",
+        "id": "WF-SCENARIO-EVIDENCE-COMPILER-013",
+        "assertion_id": "WF-ASSERT-COMPILER-013"
+      }
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+site_name: Wayfoundry
+site_description: Convention-first Go runtime specification for durable, inspectable workflow graphs
+docs_dir: docs
+site_dir: site
+strict: true
+use_directory_urls: true
+
+theme:
+  variant: modern
+  font: false
+  features:
+    - navigation.sections
+    - navigation.path
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra:
+  # Zensical's theme bundle processes Mermaid fences as soon as it loads. Load
+  # the vendored global first so the bundle never falls back to its CDN URL.
+  polyfills:
+    - assets/vendor/mermaid/mermaid-12.3.0.min.js
+
+extra_css:
+  - assets/stylesheets/extra.css
+
+validation:
+  invalid_links: true
+  invalid_link_anchors: true
+
+nav:
+  - Home: index.md
+  - Learn:
+      - What is Wayfoundry?: learn/what-is-wayfoundry.md
+      - Graphs: learn/graphs.md
+      - The life of a run: learn/lifecycle.md
+  - Build:
+      - Application layout: build/application-layout.md
+      - Your first graph: build/first-graph.md
+      - Your first tool: build/first-tool.md
+      - Graph authoring: build/graph-authoring.md
+      - Tool authoring: build/tool-authoring.md
+      - Configuration: build/configuration.md
+      - Runtime API: build/runtime-api.md
+      - Inspection: build/inspection.md
+      - Conformance: build/conformance.md
+  - Operate:
+      - Effects and approvals: operate/effects-and-approvals.md
+      - Recovery: operate/recovery.md
+      - Observability and visualization: operate/observability-and-visualization.md
+      - Run viewer: operate/run-viewer.md
+  - Complete example:
+      - Issue triage: examples/issue-triage/index.md
+  - Reference:
+      - Runtime specification: reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md
+      - Authoring API: reference/specification/AUTHORING_API.md
+      - Core compatibility matrix: reference/specification/CORE_COMPATIBILITY_MATRIX.md
+      - Application conventions: reference/specification/APPLICATION_CONVENTIONS.md
+      - Manifest, events, and inspection: reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md
+      - Persistence and recovery: reference/specification/PERSISTENCE_AND_RECOVERY.md
+      - Glossary: reference/GLOSSARY.md
+      - Schemas: reference/schemas/index.md
+      - Conformance:
+          - Overview: reference/conformance/index.md
+          - Requirement coverage: reference/conformance/COVERAGE_MATRIX.md
+          - Requirement assertions: reference/conformance/REQUIREMENT_CASES.md
+          - Scenario matrix: reference/conformance/CONFORMANCE_MATRIX.md
+          - Public documentation teach-back: reference/conformance/TEACHBACK_REVIEW.md
+      - Documentation standard: reference/DOCUMENTATION_STANDARD.md
+  - Decisions:
+      - Rails lessons for Wayfoundry: decisions/0001-rails-lessons-for-wayfoundry.md
+      - Documentation tooling: decisions/0002-documentation-tooling.md

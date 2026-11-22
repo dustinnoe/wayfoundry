@@ -1,0 +1,81 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-CORE",
+  "public_page": "docs/learn/what-is-wayfoundry.md",
+  "records": [
+    {
+      "id": "WF-CORE-001",
+      "title": "WF-CORE-001 \u2014 Every compiled application pins both the declared",
+      "explanation_text": "Every compiled application pins both the declared core architecture version and its exact source commit. The pair identifies the precise harness obligations behind the runtime profile.",
+      "worked_example": "The issue-triage manifest records core version 1.0.0 and commit 66aeb8342ca2aa459479de80969793dfd946c2e0. A different commit cannot reuse that compatibility record.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest records core version 1.0.0 but omits its source commit.",
+        "when": "Startup validates the application's pinned architecture identity.",
+        "observe": "The declared version does not identify the exact normative source revision.",
+        "expect": "The build is rejected before any workflow runs.",
+        "id": "WF-SCENARIO-EVIDENCE-CORE-001",
+        "assertion_id": "WF-ASSERT-CORE-001"
+      }
+    },
+    {
+      "id": "WF-CORE-002",
+      "title": "WF-CORE-002 \u2014 The pinned core architecture wins when profile",
+      "explanation_text": "The pinned core architecture wins when profile text conflicts, unless Wayfoundry explicitly records a narrower variation. A hidden divergence is a conformance failure rather than an implementation choice.",
+      "worked_example": "If an adapter behavior contradicts a core requirement and no Wayfoundry narrowing names that difference, the core rule governs the implementation and its tests.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/CORE_COMPATIBILITY_MATRIX.md"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/unrecorded-core-variation.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An implementation changes a core-required status meaning without recording a profile variation.",
+        "when": "The core compatibility matrix checks the runtime behavior.",
+        "observe": "The behavior conflicts with the pinned core and has no explicit narrowing.",
+        "expect": "Conformance fails and the altered meaning is not accepted.",
+        "id": "WF-SCENARIO-EVIDENCE-CORE-002",
+        "assertion_id": "WF-ASSERT-CORE-002"
+      }
+    },
+    {
+      "id": "WF-CORE-003",
+      "title": "WF-CORE-003 \u2014 Compilation produces a traceability report for every",
+      "explanation_text": "Compilation produces a traceability report for every normative core obligation. Each row names the Wayfoundry requirement, scenario or test, and any explicit narrowing or unclaimed option.",
+      "worked_example": "The core recovery obligation maps to Wayfoundry recovery requirements and named failure scenarios rather than a broad statement that persistence is supported.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/CORE_COMPATIBILITY_MATRIX.md"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/core-traceability-report.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A generated traceability report leaves one normative core obligation unmapped.",
+        "when": "Release checking compares the report with the pinned core inventory.",
+        "observe": "No Wayfoundry requirement, test, narrowing, or optional exclusion explains the obligation.",
+        "expect": "The release fails traceability checking until the row is completed.",
+        "id": "WF-SCENARIO-EVIDENCE-CORE-003",
+        "assertion_id": "WF-ASSERT-CORE-003"
+      }
+    }
+  ]
+}

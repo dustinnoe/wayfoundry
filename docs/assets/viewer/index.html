@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Inspect a Wayfoundry graph manifest and recorded run.">
+    <title>Wayfoundry Run Viewer</title>
+    <link rel="stylesheet" href="viewer.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to run details</a>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Wayfoundry 0.1 design fixture</p>
+        <h1>Run viewer</h1>
+      </div>
+      <a class="docs-link" href="../../index.html">Documentation</a>
+    </header>
+
+    <main id="main" class="shell">
+      <section class="intro" aria-labelledby="run-title">
+        <div>
+          <p class="eyebrow">Issue-triage example</p>
+          <h2 id="run-title">Loading recorded run</h2>
+          <p id="run-description" class="lede">Reading the canonical manifest, event journal, and run projection.</p>
+        </div>
+        <div id="run-status" class="status-badge status-loading" aria-live="polite">Loading</div>
+      </section>
+
+      <section class="summary-grid" aria-label="Run summary">
+        <article><span>Current graph</span><strong id="summary-graph">—</strong></article>
+        <article><span>Current work</span><strong id="summary-current">—</strong></article>
+        <article><span>Events</span><strong id="summary-events">—</strong></article>
+        <article><span>Definition</span><strong id="summary-definition">—</strong></article>
+      </section>
+
+      <section class="ledger-grid" aria-label="Recorded run facts">
+        <article><span>Visited nodes</span><strong id="ledger-visited">—</strong><small>completed or attempted</small></article>
+        <article><span>Pending work</span><strong id="ledger-pending">—</strong><small>ready, running, or waiting</small></article>
+        <article><span>Approvals</span><strong id="ledger-approvals">—</strong><small id="ledger-approval-note">recorded decisions</small></article>
+        <article><span>Attempts</span><strong id="ledger-attempts">—</strong><small>run / node</small></article>
+        <article><span>Failures</span><strong id="ledger-failures">—</strong><small id="ledger-failure-note">recorded in this journal</small></article>
+        <article><span>Artifacts</span><strong id="ledger-artifacts">—</strong><small>durable references</small></article>
+      </section>
+
+      <section class="workspace">
+        <div class="graph-panel panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">What can happen</p>
+              <h2>Graph topology</h2>
+            </div>
+            <label class="select-label" for="graph-select">
+              Graph
+              <select id="graph-select" disabled></select>
+            </label>
+          </div>
+          <div class="legend" aria-label="Node status legend">
+            <span><i class="legend-dot status-succeeded"></i>Visited</span>
+            <span><i class="legend-dot status-running"></i>Current</span>
+            <span><i class="legend-dot status-waiting_approval"></i>Approval</span>
+            <span><i class="legend-dot status-pending"></i>Not reached</span>
+            <span><i class="legend-dot status-failed"></i>Failed</span>
+            <span><i class="legend-dot status-partially_completed"></i>Partially completed</span>
+          </div>
+          <div id="graph-canvas" class="graph-canvas" role="group" aria-label="Interactive workflow graph">
+            <p class="loading-copy">Building graph view…</p>
+          </div>
+        </div>
+
+        <aside class="detail-panel panel" aria-labelledby="detail-title">
+          <p class="eyebrow">Selected step</p>
+          <h2 id="detail-title">Choose a node</h2>
+          <dl id="node-details" class="detail-list">
+            <div><dt>Status</dt><dd>—</dd></div>
+            <div><dt>Kind</dt><dd>—</dd></div>
+            <div><dt>Source</dt><dd>—</dd></div>
+          </dl>
+          <p id="node-note" class="detail-note">Select a node to see how static source identity connects to the recorded run.</p>
+        </aside>
+      </section>
+
+      <section class="timeline-panel panel" aria-labelledby="timeline-title">
+        <div class="panel-heading timeline-heading">
+          <div>
+            <p class="eyebrow">What happened</p>
+            <h2 id="timeline-title">Event timeline</h2>
+          </div>
+          <div id="event-filters" class="filter-group" aria-label="Filter events">
+            <button type="button" class="active" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="graph" aria-pressed="false">Graphs</button>
+            <button type="button" data-filter="tool" aria-pressed="false">Tools</button>
+            <button type="button" data-filter="approval" aria-pressed="false">Approvals</button>
+            <button type="button" data-filter="failure" aria-pressed="false">Failures</button>
+            <button type="button" data-filter="recovery" aria-pressed="false">Recovery</button>
+          </div>
+        </div>
+        <ol id="timeline" class="timeline" aria-live="polite"></ol>
+      </section>
+
+      <section id="error-panel" class="error-panel" hidden>
+        <h2>The fixture could not be loaded</h2>
+        <p id="error-message"></p>
+        <p>Serve this repository with <code>zensical serve</code>; browsers usually block fixture loading from a direct <code>file://</code> URL.</p>
+      </section>
+    </main>
+
+    <footer>
+      This viewer reads versioned JSON fixtures. It never executes application source.
+    </footer>
+    <script src="viewer.js"></script>
+  </body>
+</html>

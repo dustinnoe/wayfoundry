@@ -1,0 +1,24 @@
+{
+  "schema_version": "0.1.0-draft",
+  "resume_id": "01a1fea0-e640-7501-8000-000000000001",
+  "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+  "checkpoint_id": "01a1fe9f-1180-7601-8000-000000000001",
+  "approval_id": "01a1fe9f-1180-7401-8000-000000000001",
+  "expected_sequence": 64,
+  "requested_at": "2026-11-21T15:01:00Z",
+  "principal": {
+    "principal_id": "user:alice@example.com",
+    "principal_class": "issue_triage_approver",
+    "authentication_method": "oidc",
+    "assurance": "high"
+  },
+  "command": {
+    "kind": "approval_decision",
+    "decision": "approved"
+  },
+  "result": {
+    "status": "accepted",
+    "recorded_at": "2026-11-21T15:01:00.1Z",
+    "new_attempt_id": "01a1fea0-e640-7004-8000-000000000001"
+  }
+}

@@ -1,0 +1,990 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-MANIFEST",
+  "public_page": "docs/operate/observability-and-visualization.md",
+  "records": [
+    {
+      "id": "WF-MANIFEST-001",
+      "title": "WF-MANIFEST-001 \u2014 The compiled manifest is the single machine-readable",
+      "explanation_text": "The compiled manifest is the single machine-readable account of what an application can run. Runtime components read identities, graph shape, contracts, bindings, effects, limits, and source locations from that record instead of rebuilding meaning from Go files.",
+      "worked_example": "The issue-triage manifest lets the viewer and scheduler resolve the orchestrator, its child graphs, declared tools, limits, and source links from one JSON document. Neither consumer opens graph.go to discover those facts.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "The checked-in issue-triage manifest and its matching generated registry are available.",
+        "when": "A loader assembles executable definitions without reading application source files.",
+        "observe": "Every required identity, topology, contract, binding, effect, limit, and source mapping resolves from the manifest.",
+        "expect": "Assembly succeeds and no semantic field is inferred from Go source.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-001",
+        "assertion_id": "WF-ASSERT-MANIFEST-001"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-002",
+      "title": "WF-MANIFEST-002 \u2014 Every public JSON record uses one documented",
+      "explanation_text": "Every public JSON record uses one documented character encoding and one published schema generation. That gives implementations in different languages the same structural contract for manifests, events, contracts, and inspection output.",
+      "worked_example": "Validate the golden manifest, event journal, graph contract, and inspection projection as UTF-8 against their published draft 2020-12 schemas; a malformed UTF-8 variant of each fails before semantic processing.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.input.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-envelope.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/run-projection.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-002-8",
+          "text": "validate malformed UTF-8 variants of manifest, event, contract, and inspection JSON -> each decode fails before schema semantics"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Manifest, event, contract, and inspection byte streams each have a variant containing an invalid UTF-8 continuation byte.",
+        "when": "Each public JSON boundary decodes and validates its document against the published schema generation.",
+        "observe": "Every malformed variant fails decoding before the document can be treated as JSON, while each golden control validates.",
+        "expect": "All four public record families enforce UTF-8 and their runtime-versioned draft 2020-12 schemas.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-002",
+        "assertion_id": "WF-ASSERT-MANIFEST-002"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-003",
+      "title": "WF-MANIFEST-003 \u2014 Strict decoding rejects JSON forms that different",
+      "explanation_text": "Strict decoding rejects JSON forms that different parsers could interpret differently. Duplicate keys, unsafe numbers, invalid Unicode, and undeclared properties cannot cross a closed schema boundary.",
+      "worked_example": "Mutate the golden manifest with a duplicate graphs key, malformed UTF-8, NaN, an out-of-range integer, a lone surrogate, and an undeclared deployment_host field; each variant is rejected before any partial manifest is accepted.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/ambiguous-json.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Separate manifest variants contain duplicate keys, invalid UTF-8, a non-finite number, integer overflow, a lone surrogate, or an unknown closed-schema field.",
+        "when": "The strict JSON decoder and closed manifest schema validate every variant.",
+        "observe": "Each prohibited representation receives a deterministic rejection before field values enter a manifest model.",
+        "expect": "No ambiguous, unrepresentable, or undeclared value is accepted as a partial manifest.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-003",
+        "assertion_id": "WF-ASSERT-MANIFEST-003"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-004",
+      "title": "WF-MANIFEST-004 \u2014 Digests use one canonical JSON representation and",
+      "explanation_text": "Digests use one canonical JSON representation and only integers that remain exact across interoperable JSON implementations. Unsafe integers are rejected, never rounded, and SHA-256 values use one lowercase textual form.",
+      "worked_example": "The golden manifest's counters remain below 9007199254740991 and its digests use sha256 followed by 64 lowercase hexadecimal characters. A transition limit of 9007199254740992 is rejected before hashing.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/unsafe-integer.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest limit contains the integer 9007199254740992 before canonical hashing.",
+        "when": "The producer validates the canonical JSON input domain.",
+        "observe": "The integer exceeds the shared interoperable maximum by one.",
+        "expect": "Hashing is refused and no rounded digest is emitted.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-004",
+        "assertion_id": "WF-ASSERT-MANIFEST-004"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-005",
+      "title": "WF-MANIFEST-005 \u2014 Lists that express execution order preserve author",
+      "explanation_text": "Lists that express execution order preserve author order, while lists that represent sets use a stable sort and prohibit duplicates. Readers can therefore tell whether position carries meaning without guessing.",
+      "worked_example": "Parallel branch entries in issue triage stay in declaration order, while graph, tool, and contract indexes are sorted by identity. Duplicating one declared tool is invalid rather than harmless redundancy.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest repeats one tool identity in a set-like declaration array.",
+        "when": "Canonical manifest validation checks ordering and uniqueness rules.",
+        "observe": "Two array positions resolve to the same canonical tool identity.",
+        "expect": "Validation rejects the duplicate instead of silently removing or retaining it.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-005",
+        "assertion_id": "WF-ASSERT-MANIFEST-005"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-006",
+      "title": "WF-MANIFEST-006 \u2014 Timestamps have one UTC spelling for stable",
+      "explanation_text": "Timestamps have one UTC spelling for stable interchange, but time values never decide causality. Event sequence and explicit causal references carry ordering even when clocks tie or move backward.",
+      "worked_example": "Golden events use Z timestamps, and their sequence remains authoritative even if a later sequence is given an earlier occurred_at value in a mutation case.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/noncanonical-timestamp.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An event timestamp uses a numeric offset and trailing fractional zeroes.",
+        "when": "The canonical timestamp validator checks the event envelope.",
+        "observe": "The instant is valid but its textual representation is not canonical UTC.",
+        "expect": "Validation rejects the spelling and never uses it for causal ordering.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-006",
+        "assertion_id": "WF-ASSERT-MANIFEST-006"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-007",
+      "title": "WF-MANIFEST-007 \u2014 Every schema-governed record names its schema version",
+      "explanation_text": "Every schema-governed record names its schema version. Readers fail closed on a major version they do not understand and on undeclared fields outside an explicit extension point.",
+      "worked_example": "Changing the golden manifest schema_version to 1.0.0 causes an unsupported-major error, while adding an undeclared field to 0.1.0-draft fails unless that schema names its location as an extension point.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/unsupported-major.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A reader supporting draft major zero receives one manifest declaring major one and another draft manifest with a field outside every declared extension location.",
+        "when": "The reader checks schema compatibility and closed-field rules before interpreting semantic fields.",
+        "observe": "One document has an unsupported major and the other has an undeclared property.",
+        "expect": "The reader rejects both whole manifests rather than applying best-effort parsing.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-007",
+        "assertion_id": "WF-ASSERT-MANIFEST-007"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-008",
+      "title": "WF-MANIFEST-008 \u2014 The draft manifest root is closed and",
+      "explanation_text": "The draft manifest root is closed and complete: each named root member appears once, and no deployment-specific extras are accepted. That keeps a manifest portable and unambiguous.",
+      "worked_example": "Removing contracts from the golden manifest or adding region at the root both fail validation, even when the remaining graph records are otherwise usable.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/root-shape-invalid.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest omits contracts and adds an undeclared region root property.",
+        "when": "The closed root schema validates the complete document.",
+        "observe": "One required member is absent and one forbidden member is present.",
+        "expect": "Validation reports both shape violations and accepts no manifest.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-008",
+        "assertion_id": "WF-ASSERT-MANIFEST-008"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-009",
+      "title": "WF-MANIFEST-009 \u2014 The three definition indexes use identity order",
+      "explanation_text": "The three definition indexes use identity order, not discovery or filesystem order. Recompiling the same application therefore emits byte-stable graph, tool, and contract arrays.",
+      "worked_example": "The issue-triage graphs, tools, and contracts appear in ascending Unicode identity order. Reversing the tools array produces a structurally valid-looking but noncanonical manifest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest contains all expected tools but lists them in descending identity order.",
+        "when": "Canonical manifest validation checks the ordered definition indexes.",
+        "observe": "Adjacent tool identifiers violate ascending Unicode code-point order.",
+        "expect": "The noncanonical manifest is rejected rather than reordered by the reader.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-009",
+        "assertion_id": "WF-ASSERT-MANIFEST-009"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-010",
+      "title": "WF-MANIFEST-010 \u2014 A build identifier names immutable release metadata",
+      "explanation_text": "A build identifier names immutable release metadata without pretending to be a content digest. Its constrained syntax remains portable while the release record pins the compiler, Go toolchain, modules, registry, schemas, and capabilities.",
+      "worked_example": "The golden manifest carries a stable build ID that resolves to one release record. Reusing that ID after changing the generated registry digest creates a release-integrity conflict.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/build-metadata-mismatch.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Two release records reuse one build identifier with different registry digests.",
+        "when": "Startup resolves the manifest build pin against immutable release metadata.",
+        "observe": "The same identifier names two incompatible generated application builds.",
+        "expect": "Startup fails compatibility validation before accepting any run.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-010",
+        "assertion_id": "WF-ASSERT-MANIFEST-010"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-011",
+      "title": "WF-MANIFEST-011 \u2014 A manifest describes a portable build so",
+      "explanation_text": "A manifest describes a portable build, so it excludes secrets, machine identities, absolute paths, timestamps, and other environment-specific values. Deployment data stays in resolved configuration and private adapter state.",
+      "worked_example": "The golden manifest uses repository-relative source paths and contains no endpoint credential or workstation path. Adding C:\\Users\\Ada\\app as a source path is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/volatile-value.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A generated manifest embeds an absolute workstation path and a secret token.",
+        "when": "Release validation scans every manifest field before publication.",
+        "observe": "The document contains host-specific and credential-bearing values outside configuration.",
+        "expect": "Publication fails and diagnostics redact the secret value.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-011",
+        "assertion_id": "WF-ASSERT-MANIFEST-011"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-012",
+      "title": "WF-MANIFEST-012 \u2014 Source locations use normalized repository-relative paths with",
+      "explanation_text": "Source locations use normalized repository-relative paths with forward slashes and no traversal segments. A source link can be resolved inside the checkout without exposing a host filesystem.",
+      "worked_example": "The issue-triage graph source is recorded beneath app/orchestrators with slash separators. Replacing it with ../outside/graph.go fails path validation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A source-map entry contains a parent traversal segment before graph.go.",
+        "when": "The manifest validator resolves repository-relative source locations inside the repository.",
+        "observe": "Normalizing the path would escape the application source tree.",
+        "expect": "Validation rejects the location and creates no clickable source link.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-012",
+        "assertion_id": "WF-ASSERT-MANIFEST-012"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-013",
+      "title": "WF-MANIFEST-013 \u2014 Source spans use one-based line and Unicode-scalar",
+      "explanation_text": "Source spans use one-based line and Unicode-scalar columns, with the end just after the selected text. Line-feed (LF) normalization makes the same span point to the same declaration across platforms.",
+      "worked_example": "The graph declaration span in the golden manifest selects the complete topology declaration. A mutation that changes start_line to zero is rejected before a viewer opens it.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph source span reports line zero and an inclusive end column.",
+        "when": "The source-map validator checks coordinates against normalized source text.",
+        "observe": "The coordinates cannot represent the specified one-based exclusive-end range.",
+        "expect": "The source entry is rejected instead of being silently shifted.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-013",
+        "assertion_id": "WF-ASSERT-MANIFEST-013"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-014",
+      "title": "WF-MANIFEST-014 \u2014 Graph and tool source locations must match",
+      "explanation_text": "Graph and tool source locations must match their conventional definition directories. The path itself confirms category, name, version, and whether the file is graph.go or tool.go.",
+      "worked_example": "Issue triage points to app/orchestrators/issue_triage/v1/graph.go and search code points to app/tools/search/code/v1/tool.go. Swapping those locations fails validation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool record points to an orchestrator graph.go source path.",
+        "when": "Manifest validation compares definition identity with the conventional path shape.",
+        "observe": "The source category and defining filename disagree with the tool identity.",
+        "expect": "The compiler output is rejected as an invalid source mapping.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-014",
+        "assertion_id": "WF-ASSERT-MANIFEST-014"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-015",
+      "title": "WF-MANIFEST-015 \u2014 A source-location digest protects the entire normalized",
+      "explanation_text": "A source-location digest protects the entire normalized file, not only the highlighted declaration. Changes elsewhere in that file remain visible even when its selected range does not move.",
+      "worked_example": "Editing an adjacent graph comment while preserving the Graph declaration span changes the graph.go file digest in the manifest source map.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A source file changes outside the stored declaration range after compilation.",
+        "when": "Inspection verifies the manifest source digest against the complete normalized file.",
+        "observe": "The highlighted range matches but the complete-file digest differs.",
+        "expect": "The source link is marked stale rather than treated as verified.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-015",
+        "assertion_id": "WF-ASSERT-MANIFEST-015"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-016",
+      "title": "WF-MANIFEST-016 \u2014 Recursive topology is the executable graph model",
+      "explanation_text": "Recursive topology is the executable graph model, including combinator nesting and declaration order. Flat edges help display the graph but cannot replace the structure that says where a branch, join, loop, or handler belongs.",
+      "worked_example": "The issue-triage manifest retains its sequence, calls, parallel region, switch, and finish structure. A compiler that emits only edges loses the parallel join boundary and is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph record contains nodes and edges but omits its recursive parallel topology.",
+        "when": "The loader validates the graph as an executable definition.",
+        "observe": "The join and branch ownership cannot be recovered from the authoritative structure.",
+        "expect": "The loader rejects the graph instead of inferring combinators from edges.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-016",
+        "assertion_id": "WF-ASSERT-MANIFEST-016"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-017",
+      "title": "WF-MANIFEST-017 \u2014 Node and edge tables are deterministic views",
+      "explanation_text": "Node and edge tables are deterministic views of topology, with closed kinds and fields for model, subgraph, tool, routing, and join behavior. Route keys remain branch labels rather than being confused with execution outcomes.",
+      "worked_example": "The golden decision router's selected branch carries `on: route` plus its literal route_key and its fallback carries `on: default`; a separate empty-outcome vector carries `on: empty` with no route key. Every record is regenerated from recursive topology.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-017-2",
+          "text": "manifest edge-projection vector with empty outcome -> on=empty, no route_key, and exact agreement with recursive topology"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A derived route edge stores its branch key in the on field as empty.",
+        "when": "The compiler compares edge projection records with recursive topology.",
+        "observe": "The projected condition changes a route choice into a graph outcome.",
+        "expect": "Compilation rejects the inconsistent edge rather than visualizing false semantics.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-017",
+        "assertion_id": "WF-ASSERT-MANIFEST-017"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-018",
+      "title": "WF-MANIFEST-018 \u2014 Each graph record contains enough information to",
+      "explanation_text": "Each graph record contains enough information to execute, validate category rules, and visualize every combinator without opening Go source. Any disagreement between topology and its derived indexes is a corrupt definition.",
+      "worked_example": "The viewer loads the golden graph entirely from manifest.json. If a derived edge targets a node different from the matching topology branch, semantic validation stops before display or execution.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/assets/viewer/viewer.js"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest topology routes to CreateIssue while its derived edge routes to Noop.",
+        "when": "The loader cross-checks all topology projections before assembly.",
+        "observe": "The authoritative branch and the convenience edge disagree on their target.",
+        "expect": "The graph is rejected and neither projection is guessed to be correct.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-018",
+        "assertion_id": "WF-ASSERT-MANIFEST-018"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-019",
+      "title": "WF-MANIFEST-019 \u2014 Every graph carries finite numeric limits for",
+      "explanation_text": "Every graph carries finite numeric limits for duration, transitions, model calls, tool calls, retries, and concurrency. Other size ceilings stay pinned in resolved configuration and the run, so no limit silently means unlimited.",
+      "worked_example": "Issue triage declares all six graph limits in its manifest. Removing concurrency does not inherit infinity; it makes the graph record invalid.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph limit object omits concurrency while retaining the other five integers.",
+        "when": "The manifest schema validates the closed limits object.",
+        "observe": "One required finite execution bound is missing from the graph.",
+        "expect": "Validation rejects the graph rather than assuming unlimited concurrency.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-019",
+        "assertion_id": "WF-ASSERT-MANIFEST-019"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-020",
+      "title": "WF-MANIFEST-020 \u2014 Recovery policy is compiler output fixed by",
+      "explanation_text": "Recovery policy is compiler output fixed by durability profile, not another author choice. L1 uses none with restart_only; L2 uses node_boundaries with pinned_definition, including effect, durable-wait, and successor boundaries.",
+      "worked_example": "The L2 issue-triage graph records node_boundaries and pinned_definition. Changing either value or pairing none with pinned_definition makes the manifest invalid before startup.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An L2 graph manifest contains none with pinned_definition instead of its fixed pair.",
+        "when": "Profile conformance validates the compiler-resolved recovery fields before startup.",
+        "observe": "The pair conflicts with the graph's selected L2 durability profile.",
+        "expect": "The manifest and L2 claim are rejected before the application accepts work.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-020",
+        "assertion_id": "WF-ASSERT-MANIFEST-020"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-021",
+      "title": "WF-MANIFEST-021 \u2014 Tool effects come from a five-value vocabulary",
+      "explanation_text": "Tool effects come from a five-value vocabulary. Destruction always also records a write because deleting or irreversibly changing external data is a specialized mutation, not a separate harmless category.",
+      "worked_example": "The issue creation tool declares write. A hypothetical deletion tool emitted with destroy alone fails effect validation; its canonical list must contain write followed by destroy.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/destroy-effect-order.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool record declares destroy as its only external effect.",
+        "when": "Manifest validation checks the closed effect vocabulary and combinations.",
+        "observe": "The destructive action lacks its required write classification.",
+        "expect": "The tool record is rejected until write and destroy appear canonically.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-021",
+        "assertion_id": "WF-ASSERT-MANIFEST-021"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-022",
+      "title": "WF-MANIFEST-022 \u2014 The manifest records a conservative approval default",
+      "explanation_text": "The manifest records a conservative approval default, not permission to act. Runtime policy can add approval and can waive it only through the bounded trusted-policy rule.",
+      "worked_example": "The issue creation tool is compiled with approval_required true. Even if a record were false, an operator policy could still require approval for the current principal and resource.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A tool manifest allows no compile-time approval but runtime policy requires one.",
+        "when": "Authorization evaluates the concrete principal, resource, action, and operation.",
+        "observe": "Runtime policy narrows the manifest default and creates a pending approval.",
+        "expect": "Execution waits for approval because the manifest never grants authorization.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-022",
+        "assertion_id": "WF-ASSERT-MANIFEST-022"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-023",
+      "title": "WF-MANIFEST-023 \u2014 Resource scopes describe templates such as issue",
+      "explanation_text": "Resource scopes describe templates such as issue/{issue_id}, preserving placeholders without embedding a run's actual resource values. Concrete authorization data belongs to an operation record, not the reusable definition.",
+      "worked_example": "The create-issue tool manifest preserves `issues:{repository}` exactly. A run using repository `acme/widgets` keeps that concrete value in private operation authorization evidence, never in the reusable manifest scope template.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-023-3",
+          "text": "operation authorization vector with repository=acme/widgets -> manifest remains issues:{repository} and private operation record holds normalized runtime scope"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A compiled resource scope contains `issues:acme/widgets` instead of the declared `issues:{repository}` template.",
+        "when": "The manifest validator compares the scope with its static tool declaration.",
+        "observe": "A runtime resource value has replaced the named placeholder in a reusable definition record.",
+        "expect": "Compilation rejects the scope and emits no run-specific manifest.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-023",
+        "assertion_id": "WF-ASSERT-MANIFEST-023"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-024",
+      "title": "WF-MANIFEST-024 \u2014 Retry behavior is one closed strategy backed",
+      "explanation_text": "Retry behavior is one closed strategy, backed by the matching source declaration. The tool digest covers the contract and effect semantics that matter to an operation while excluding display and source-location noise.",
+      "worked_example": "The create-issue tool uses its declared idempotency strategy and has a digest derived from identity, contracts, effects, scopes, approval, and retry policy. Editing only its description leaves that tool digest unchanged.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A write tool selects idempotency_key but its source declaration supplies no key function.",
+        "when": "The compiler verifies retry policy against the typed tool declaration.",
+        "observe": "The manifest strategy has no source-level replay mechanism behind it.",
+        "expect": "Compilation fails and no misleading tool definition digest is published.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-024",
+        "assertion_id": "WF-ASSERT-MANIFEST-024"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-025",
+      "title": "WF-MANIFEST-025 \u2014 Contract identities preserve the complete owner path",
+      "explanation_text": "Contract identities preserve the complete owner path, category, role, and major version. Two legal owners cannot collide merely because adjacent path words look similar.",
+      "worked_example": "Evidence search input is acme/contract/context/evidence-search/input/v1, while search-code tool input retains tool/search/code as separate owner segments.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A compiler drops context from the evidence-search input contract identity.",
+        "when": "Contract identity validation reconstructs the owner from the graph identifier.",
+        "observe": "The emitted contract path no longer preserves the graph category boundary.",
+        "expect": "Compilation rejects the collision-prone contract identifier during deterministic compilation.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-025",
+        "assertion_id": "WF-ASSERT-MANIFEST-025"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-026",
+      "title": "WF-MANIFEST-026 \u2014 Each contract identity converts to one collision-free",
+      "explanation_text": "Each contract identity converts to one collision-free local Uniform Resource Name (URN) whose schema is bundled with the generated application. Contract resolution never fetches the network, and shared runtime shapes are copied into local definitions before digesting.",
+      "worked_example": "The search-code input contract resolves from its urn:wayfoundry:contract identifier to a checked-in closed schema. All references remain same-document fragments.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/search-code.input.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A generated contract schema contains an HTTPS reference to a shared artifact schema.",
+        "when": "The compiler validates schema self-containment before registry generation.",
+        "observe": "Resolving the contract would require network retrieval outside the application bundle.",
+        "expect": "Compilation fails and the external reference is never fetched.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-026",
+        "assertion_id": "WF-ASSERT-MANIFEST-026"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-027",
+      "title": "WF-MANIFEST-027 \u2014 A contract record pins both a semantic",
+      "explanation_text": "A contract record pins both a semantic version and the digest of its fully resolved canonical schema. Execution verifies that identity before accepting values.",
+      "worked_example": "The golden manifest's contract digest matches the corresponding resolved input schema. Changing a required field without updating the digest is detected at startup.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.input.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A registry schema changes while its manifest contract digest remains old.",
+        "when": "Startup resolves and hashes the complete canonical schema.",
+        "observe": "The computed digest differs from the pinned contract record.",
+        "expect": "Execution is blocked with a contract compatibility failure.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-027",
+        "assertion_id": "WF-ASSERT-MANIFEST-027"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-028",
+      "title": "WF-MANIFEST-028 \u2014 The definition digest represents compiled workflow meaning",
+      "explanation_text": "The definition digest represents compiled workflow meaning: runtime and core pins, identities, graph semantics, contracts, prompts, tools, defaults, and binding policies. It is the semantic compatibility fingerprint.",
+      "worked_example": "Changing issue triage's switch route or model profile binding changes the definition digest even if source filenames and display descriptions stay the same.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/definition-digest-change.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two manifests differ only in one compiled switch route target.",
+        "when": "The compiler hashes each complete canonical definition projection.",
+        "observe": "The semantic projections differ at the route while excluded display fields match.",
+        "expect": "The two manifests receive different definition digests for compatibility decisions.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-028",
+        "assertion_id": "WF-ASSERT-MANIFEST-028"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-029",
+      "title": "WF-MANIFEST-029 \u2014 Definition compatibility excludes display and source-location noise",
+      "explanation_text": "Definition compatibility excludes display and source-location noise, while executable-source and build pins independently catch code changes. Matching semantic digests never prove that executable bytes match.",
+      "worked_example": "Changing a handler body without changing compiled topology can preserve definition_digest, but it changes source_digest and the immutable build ID used by resume checks.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/source-only-change.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A suspended run and new build share definition_digest but differ in source_digest.",
+        "when": "Resume compares every required compatibility pin rather than semantics alone.",
+        "observe": "Compiled meaning matches while executable source and build identity do not.",
+        "expect": "Resume refuses the new build until an explicit tested migration applies.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-029",
+        "assertion_id": "WF-ASSERT-MANIFEST-029"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-030",
+      "title": "WF-MANIFEST-030 \u2014 The source digest hashes normalized semantic Go",
+      "explanation_text": "The source digest hashes normalized semantic Go source together with canonical paths in stable order. Prompts and generated files have separate pins and do not contaminate this source fingerprint.",
+      "worked_example": "Editing a graph handler changes source_digest, while regenerating an equivalent registry or editing a prompt changes another digest instead for that application build.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_receive_issue.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "One semantic Go handler changes while prompts and generated output remain fixed.",
+        "when": "The compiler recomputes sorted path-and-source tuples for the immutable release.",
+        "observe": "Exactly the source projection changes between the two builds.",
+        "expect": "source_digest changes while prompt_digest remains unchanged for that application build.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-030",
+        "assertion_id": "WF-ASSERT-MANIFEST-030"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-031",
+      "title": "WF-MANIFEST-031 \u2014 Digest fields never include themselves avoiding an",
+      "explanation_text": "Digest fields never include themselves, avoiding an impossible recursive hash. The build pipeline assigns build identity outside both semantic and source hash projections.",
+      "worked_example": "Recomputing the golden manifest omits definition_digest from the definition projection and source_digest from the source projection, then restores their computed values.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/nonrecursive-digests.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A manifest contains existing definition and source digest fields.",
+        "when": "The compiler recomputes both canonical hash projections for the current build.",
+        "observe": "Each projection omits its own output field and the build identifier.",
+        "expect": "Recomputation reaches stable digest values without recursive input.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-031",
+        "assertion_id": "WF-ASSERT-MANIFEST-031"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-032",
+      "title": "WF-MANIFEST-032 \u2014 A deterministic explanation command identifies which canonical",
+      "explanation_text": "A deterministic explanation command identifies which canonical semantic fields changed between two manifests. Teams can review compatibility changes without comparing unstable presentation data.",
+      "worked_example": "Comparing a manifest before and after lowering concurrency reports the limits.concurrency projection path and does not report unchanged source ranges.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-032-1",
+          "text": "wayfoundry manifest diff before.json after.json --format json -> {\"changed_fields\":[\"graphs[acme/orchestrator/issue-triage/v1].limits.concurrency\"]}"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two manifests differ only in the issue-triage concurrency limit.",
+        "when": "The deterministic manifest explanation command compares their canonical projections.",
+        "observe": "The output names the exact concurrency field and no excluded display fields.",
+        "expect": "Repeated comparisons emit byte-identical machine-readable change output across separate runs.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-032",
+        "assertion_id": "WF-ASSERT-MANIFEST-032"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-033",
+      "title": "WF-MANIFEST-033 \u2014 The parallel-groups table is a derived layout",
+      "explanation_text": "The parallel-groups table is a derived layout aid with stable generated identities, declaration-ordered branch entries, the exact join, and an explicit effect mode. Empty graphs still carry an empty array.",
+      "worked_example": "Evidence search exposes its code and docs branch entries in declaration order, one join node, and pure_or_read mode. The viewer uses this record without inventing a group from edge geometry.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A parallel-group projection reverses branch entries relative to recursive topology.",
+        "when": "Manifest validation compares the derived group with its matching parallel combinator.",
+        "observe": "The convenience projection changes semantic declaration order for parallel branches.",
+        "expect": "The manifest is rejected instead of allowing the viewer to guess.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-033",
+        "assertion_id": "WF-ASSERT-MANIFEST-033"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-034",
+      "title": "WF-MANIFEST-034 \u2014 Prompt digesting uses normalized prompt bytes and",
+      "explanation_text": "Prompt digesting uses normalized prompt bytes and canonical paths in stable order. Applications with no prompts share one well-defined empty-sequence digest.",
+      "worked_example": "Editing prompt_rank_evidence.md.tmpl changes prompt_digest while preserving source_digest; compiling a separate application with no prompts yields the specified digest of the empty canonical prompt sequence.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-034-3",
+          "text": "no-prompt application digest vector -> SHA-256 of the empty canonical prompt sequence"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Only one normalized model prompt changes between application builds.",
+        "when": "The compiler hashes sorted canonical prompt path and byte pairs.",
+        "observe": "The prompt projection changes while semantic Go source remains identical.",
+        "expect": "prompt_digest changes while source_digest remains unchanged. The result preserves the safety boundary described by WF-MANIFEST-034.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-034",
+        "assertion_id": "WF-ASSERT-MANIFEST-034"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-035",
+      "title": "WF-MANIFEST-035 \u2014 The configuration digest pins the fully resolved",
+      "explanation_text": "The configuration digest pins the fully resolved behavior after schema validation and secret redaction. Policy and model bindings affect it, but secret material never enters the hash or manifest.",
+      "worked_example": "Changing the configured model binding changes configuration_digest. Rotating the underlying credential behind the same secret reference does not expose credential bytes in the projection.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/application.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two resolved configurations select different model bindings with identical secret references.",
+        "when": "Startup canonicalizes and hashes the validated redacted configuration.",
+        "observe": "The binding digest differs while no resolved secret bytes are present.",
+        "expect": "configuration_digest changes and contains no resolved secret material.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-035",
+        "assertion_id": "WF-ASSERT-MANIFEST-035"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-036",
+      "title": "WF-MANIFEST-036 \u2014 A graph's public contract carries its major",
+      "explanation_text": "A graph's public contract carries its major version, purpose, semantics, reachable outcomes, and fixed meaning for each outcome. The short graph description derives only from purpose, keeping display text and contract meaning consistent.",
+      "worked_example": "Issue triage lists only outcomes the compiler can reach in canonical order and derives its description from the adjacent Graph comment's purpose sentence.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph description disagrees with its public contract purpose.",
+        "when": "The compiler verifies derived manifest presentation fields against public contract metadata.",
+        "observe": "Two manifest fields claim different public purposes for one graph.",
+        "expect": "Compilation rejects the record instead of preserving duplicate authority.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-036",
+        "assertion_id": "WF-ASSERT-MANIFEST-036"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-037",
+      "title": "WF-MANIFEST-037 \u2014 Every reachable graph outcome has exactly one",
+      "explanation_text": "Every reachable graph outcome has exactly one bounded standard meaning, and no unreachable outcome receives a behavior entry. Applications cannot redefine success, empty, failure, partial completion, or uncertainty.",
+      "worked_example": "The evidence-search context can return succeeded and failed, so outcome_behavior contains those two exact standard meanings only. Adding a custom entry for unreachable empty is invalid.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph behavior map adds empty while possible_outcomes omits empty.",
+        "when": "Manifest validation compares outcome keys with compiler-resolved possibilities.",
+        "observe": "The behavior map claims meaning for an unreachable graph result.",
+        "expect": "Validation rejects the extra behavior property from the closed contract record.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-037",
+        "assertion_id": "WF-ASSERT-MANIFEST-037"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-038",
+      "title": "WF-MANIFEST-038 \u2014 Tool public contracts mirror graph contract discipline",
+      "explanation_text": "Tool public contracts mirror graph contract discipline with tool-specific outcomes. Compiler analysis must conservatively include every reachable constructor and uncertainty introduced by an external-effect crash window.",
+      "worked_example": "The write tool's public contract includes unknown because the external commit can outlive a lost acknowledgement. Removing unknown understates a reachable result.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A write tool can cross an ambiguous crash window but omits unknown.",
+        "when": "Static outcome analysis compares reachable constructors and effect uncertainty.",
+        "observe": "The declared contract cannot represent one reachable external result.",
+        "expect": "Compilation rejects the incomplete tool public contract before registry output.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-038",
+        "assertion_id": "WF-ASSERT-MANIFEST-038"
+      }
+    },
+    {
+      "id": "WF-MANIFEST-039",
+      "title": "WF-MANIFEST-039 \u2014 Tool effects are complete unique and canonically",
+      "explanation_text": "Tool effects are complete, unique, and canonically ordered everywhere they appear. Pure stands alone; destroy includes write; communication may accompany other external effects.",
+      "worked_example": "A tool that writes and communicates is emitted as write, communicate in canonical order. communicate, write or pure, read both fail validation.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/manifest/effect-order-and-combinations.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool lists communicate before write and also duplicates communicate.",
+        "when": "The compiler validates completeness, uniqueness, and canonical effect order.",
+        "observe": "The effect list is both out of order and non-unique.",
+        "expect": "Compilation fails rather than normalizing an ambiguous authored declaration.",
+        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-039",
+        "assertion_id": "WF-ASSERT-MANIFEST-039"
+      }
+    }
+  ]
+}

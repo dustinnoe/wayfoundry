@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wayfoundry:contract:acme:context:evidence-search:state:v1",
+  "title": "Evidence search context graph state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repository", "problem", "query", "code", "docs", "merged", "ranked"],
+  "properties": {
+    "repository": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,126})?$" },
+    "problem": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "query": { "type": "string", "maxLength": 500 },
+    "code": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/evidence" } },
+    "docs": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/evidence" } },
+    "merged": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/evidence" } },
+    "ranked": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/evidence" } }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "path", "summary", "line", "rank"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "rank": { "type": "integer", "minimum": 0, "maximum": 32 }
+      }
+    }
+  }
+}

@@ -1,0 +1,365 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-TOOL",
+  "public_page": "docs/build/tool-authoring.md",
+  "records": [
+    {
+      "id": "WF-TOOL-001",
+      "title": "WF-TOOL-001 \u2014 Every tool starts from one of five",
+      "explanation_text": "Every tool starts from one of five effect constructors\u2014pure, read, write, communicate, or destroy\u2014so effect class is explicit and closed to ad hoc additions.",
+      "worked_example": "Declare tool.Cache for search/code; checking rejects the unknown constructor, while tool.Read in the golden example produces the read effect.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/unknown-constructor/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool declaration uses a sixth effect constructor named Cache.",
+        "when": "The compiler parses the closed tool declaration grammar.",
+        "observe": "Constructor diagnostic and manifest tool entries are inspected.",
+        "expect": "The unsupported constructor is rejected and no effect is inferred from its name.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-001",
+        "assertion_id": "WF-ASSERT-TOOL-001"
+      }
+    },
+    {
+      "id": "WF-TOOL-002",
+      "title": "WF-TOOL-002 \u2014 The five profile effects have stable wire",
+      "explanation_text": "The five profile effects have stable wire names, with communicate retaining the full external-communication meaning and destroy retaining destructive meaning plus write.",
+      "worked_example": "Compile a destroy fixture and inspect effects [write, destroy]; a manifest containing destroy alone fails compatibility validation. The recorded result makes the WF-TOOL-002 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/effect-wire-mapping/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A serialized destroy tool lists only destroy and omits write.",
+        "when": "Core/profile effect compatibility is validated. The action is evaluated under the exact WF-TOOL-002 rule.",
+        "observe": "The complete effect set and core mapping are captured.",
+        "expect": "The record is rejected because destructive behavior cannot be represented without write.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-002",
+        "assertion_id": "WF-ASSERT-TOOL-002"
+      }
+    },
+    {
+      "id": "WF-TOOL-003",
+      "title": "WF-TOOL-003 \u2014 A tool handler has one typed context",
+      "explanation_text": "A tool handler has one typed context/input-to-outcome signature, and runtime containment turns a panic into a safe bug failure rather than leaking stack data or crashing the worker.",
+      "worked_example": "Make search/code panic with a token in its message; invocation returns a redacted bug failure and the worker continues accepting work.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/panic-containment/expected-outcome.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A correctly typed tool handler panics with secret-like text.",
+        "when": "The runtime invokes it through the tool boundary.",
+        "observe": "Process liveness, outcome kind, safe message, and persisted telemetry are inspected.",
+        "expect": "A redacted bug failure is returned, no secret appears, and the process remains alive.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-003",
+        "assertion_id": "WF-ASSERT-TOOL-003"
+      }
+    },
+    {
+      "id": "WF-TOOL-004",
+      "title": "WF-TOOL-004 \u2014 Every tool declares at least one literal",
+      "explanation_text": "Every tool declares at least one literal resource template; input values expand into one normalized canonical scope before policy or concurrency decisions, and later components cannot reinterpret it.",
+      "worked_example": "Expand github:repository/{repository}/issues with repository acme/widgets and obtain github:repository/acme/widgets/issues; an alternate percent-decoding comparison is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/scope-normalization/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A create-issue input supplies the required repository scalar.",
+        "when": "Scope expansion, normalization, authorization, and disjointness comparison run.",
+        "observe": "The value passed to each boundary is recorded.",
+        "expect": "Every boundary receives the same canonical normalized scope with no second decoding.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-004",
+        "assertion_id": "WF-ASSERT-TOOL-004"
+      }
+    },
+    {
+      "id": "WF-TOOL-005",
+      "title": "WF-TOOL-005 \u2014 Tool results use exactly five statuses with",
+      "explanation_text": "Tool results use exactly five statuses with fixed output/failure shapes; unknown is never automatically retried, and safe retry applies only to pure or read work.",
+      "worked_example": "Construct partial without a failure and unknown with output; both fail validation, while the checked-in partial search outcome contains usable output plus one structured failure.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/tool-outcome-search.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/outcome-shapes/invalid.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool returns unknown with output and marks it automatically retryable.",
+        "when": "The operation outcome is validated before commit. The action is evaluated under the exact WF-TOOL-005 rule.",
+        "observe": "Shape and retry-policy diagnostics are captured. The evidence is retained for evaluating WF-TOOL-005 directly.",
+        "expect": "The outcome is rejected and no automatic retry is scheduled.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-005",
+        "assertion_id": "WF-ASSERT-TOOL-005"
+      }
+    },
+    {
+      "id": "WF-TOOL-006",
+      "title": "WF-TOOL-006 \u2014 Control flow consumes typed failures and committed",
+      "explanation_text": "Control flow consumes typed failures and committed artifact references from tool outcomes, never messages scraped from logs. This keeps the WF-TOOL-006 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Return a structured SEARCH_TIMEOUT failure and a report ArtifactRef; the graph reads outcome fields while deleting the related log line has no effect.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/failure.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/no-log-control/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A tool emits a typed failure and artifact reference while logging an unrelated message.",
+        "when": "The graph interprets the committed outcome. The action is evaluated under the exact WF-TOOL-006 rule.",
+        "observe": "Control inputs and log reads are traced. The evidence is retained for evaluating WF-TOOL-006 directly.",
+        "expect": "Only structured outcome data affects execution and no log parser is invoked.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-006",
+        "assertion_id": "WF-ASSERT-TOOL-006"
+      }
+    },
+    {
+      "id": "WF-TOOL-007",
+      "title": "WF-TOOL-007 \u2014 A graph can invoke only generated tool",
+      "explanation_text": "A graph can invoke only generated tool references declared in Uses and repeated in its manifest; any disagreement closes the invocation path.",
+      "worked_example": "Call issues/create from a node after removing it from flow.Uses; compilation rejects the call. Tamper a loaded manifest to omit it and runtime assembly also fails closed.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/undeclared-reference/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Source invokes a generated tool reference absent from the graph declaration set.",
+        "when": "Static binding validation runs. The action is evaluated under the exact WF-TOOL-007 rule.",
+        "observe": "Uses entries, call site, and manifest bindings are compared.",
+        "expect": "Compilation rejects the undeclared invocation and emits no runnable binding.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-007",
+        "assertion_id": "WF-ASSERT-TOOL-007"
+      }
+    },
+    {
+      "id": "WF-TOOL-008",
+      "title": "WF-TOOL-008 \u2014 Pure work has no observable dependency or",
+      "explanation_text": "Pure work has no observable dependency or effect, while read work can observe an external system but cannot change it; claiming either label for mutation is a security defect.",
+      "worked_example": "A tool declared Read calls an adapter method named UpdateIssue and emits a remote mutation trace; conformance analysis flags effect misclassification.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/misclassified-read/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/misclassified-read/adapter.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/misclassified-read/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A read tool's reachable adapter operation changes a remote issue.",
+        "when": "Static checks and the conformance adapter trace its behavior.",
+        "observe": "Declared effects and observed external actions are compared.",
+        "expect": "The tool fails conformance as a security-relevant misclassification.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-008",
+        "assertion_id": "WF-ASSERT-TOOL-008"
+      }
+    },
+    {
+      "id": "WF-TOOL-009",
+      "title": "WF-TOOL-009 \u2014 Writes communications and destructive operations pause for",
+      "explanation_text": "Writes, communications, and destructive operations pause for approval unless trusted policy grants a narrowly bounded waiver tied to tool, principal class, scope, environment, and expiry.",
+      "worked_example": "Invoke issues/create without a matching waiver and observe waiting_approval; a grant missing its finite validity interval does not bypass the wait.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/approval-default/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An authorized write has no exact valid approval-waiver rule.",
+        "when": "The operation reaches its approval boundary. The action is evaluated under the exact WF-TOOL-009 rule.",
+        "observe": "Run status, approval request, policy match, and effect-start count are recorded.",
+        "expect": "The run waits for approval and the external effect has not started.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-009",
+        "assertion_id": "WF-ASSERT-TOOL-009"
+      }
+    },
+    {
+      "id": "WF-TOOL-010",
+      "title": "WF-TOOL-010 \u2014 Destructive work always presents a bounded preview",
+      "explanation_text": "Destructive work always presents a bounded preview or explicit targets before approval, and policy cannot authorize an unlimited wildcard resource.",
+      "worked_example": "Declare records/delete without Preview and pair it with scope *; compilation and policy validation report the missing preview and unbounded scope.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/destroy-preview-and-scope/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/destroy-preview-and-scope/policies.yaml"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A destroy tool lacks a preview and its proposed waiver uses a wildcard scope.",
+        "when": "Tool and policy definitions are validated. The action is evaluated under the exact WF-TOOL-010 rule.",
+        "observe": "Preview and scope diagnostics are collected. The evidence is retained for evaluating WF-TOOL-010 directly.",
+        "expect": "Neither the tool nor the unbounded grant is accepted.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-010",
+        "assertion_id": "WF-ASSERT-TOOL-010"
+      }
+    },
+    {
+      "id": "WF-TOOL-011",
+      "title": "WF-TOOL-011 \u2014 Every non-pure tool call is a durable",
+      "explanation_text": "Every non-pure tool call is a durable logical operation with a stable operation identifier and, when declared, a stable idempotency key across retries and recovery.",
+      "worked_example": "Crash after persisting the create-issue intent and resume; the second attempt carries the same operation ID and idempotency-key digest. The recorded result makes the WF-TOOL-011 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/stable-operation-recovery/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A write operation has a committed intent and the process stops before a definitive completion.",
+        "when": "The run resumes and reconciles or retries under its declaration.",
+        "observe": "Operation and idempotency identities across attempts are compared.",
+        "expect": "Both identities remain stable for the same logical effect.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-011",
+        "assertion_id": "WF-ASSERT-TOOL-011"
+      }
+    },
+    {
+      "id": "WF-TOOL-012",
+      "title": "WF-TOOL-012 \u2014 Retry behavior is one closed policy safe",
+      "explanation_text": "Retry behavior is one closed policy\u2014safe retry, idempotency key, reconciliation, or no automatic retry\u2014and mutation defaults to no automatic retry unless stronger evidence is declared.",
+      "worked_example": "Omit a retry option from issues/create and observe never_auto_retry in the manifest; adding both Idempotency and Reconcile is rejected as ambiguous.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/retry-policy-conflict/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A write tool declares two different retry policies.",
+        "when": "The tool option chain is checked. The action is evaluated under the exact WF-TOOL-012 rule.",
+        "observe": "Resolved retry policy and diagnostics are captured. The evidence is retained for evaluating WF-TOOL-012 directly.",
+        "expect": "Compilation rejects the conflict rather than choosing one policy.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-012",
+        "assertion_id": "WF-ASSERT-TOOL-012"
+      }
+    },
+    {
+      "id": "WF-TOOL-013",
+      "title": "WF-TOOL-013 \u2014 A tool publishes its complete effect set",
+      "explanation_text": "A tool publishes its complete effect set in one canonical order; pure stands alone, destroy includes write, and communicate can coexist with other applicable effects.",
+      "worked_example": "Serialize a communicate-and-write tool as [communicate, write]; schema/semantic validation rejects the reordered set, while [write, communicate] passes. The recorded result makes the WF-TOOL-013 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tool/effect-set-order/vectors.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest effect set is complete but ordered communicate before write.",
+        "when": "The manifest is loaded for authorization and inspection.",
+        "observe": "Canonical ordering validation and work acceptance are recorded.",
+        "expect": "The inconsistent record fails closed before any authorization decision or invocation.",
+        "id": "WF-SCENARIO-EVIDENCE-TOOL-013",
+        "assertion_id": "WF-ASSERT-TOOL-013"
+      }
+    }
+  ]
+}

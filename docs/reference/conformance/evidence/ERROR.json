@@ -1,0 +1,155 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-ERROR",
+  "public_page": "docs/learn/lifecycle.md",
+  "records": [
+    {
+      "id": "WF-ERROR-001",
+      "title": "WF-ERROR-001 \u2014 Graphs end with one of five domain",
+      "explanation_text": "Graphs end with one of five domain outcomes: success, no qualifying result, failure, partial completion, or uncertain external completion. Run cancellation describes pursuit stopping and does not claim prior effects were undone.",
+      "worked_example": "A cancelled run with a possibly committed issue creation ends outcome_unknown, while a search finding nothing can end empty without a failure.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/cancelled-effect-outcome.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Cancellation occurs after a write starts and before its completion is known.",
+        "when": "The runtime selects the terminal graph outcome and run reason.",
+        "observe": "Stopping further work does not establish whether the external write occurred.",
+        "expect": "The graph records outcome_unknown rather than treating cancellation as rollback.",
+        "id": "WF-SCENARIO-EVIDENCE-ERROR-001",
+        "assertion_id": "WF-ASSERT-ERROR-001"
+      }
+    },
+    {
+      "id": "WF-ERROR-002",
+      "title": "WF-ERROR-002 \u2014 Every failure belongs to one closed kind",
+      "explanation_text": "Every failure belongs to one closed kind shared across tools, graphs, persistence, and public interfaces. Stable categories let policy and clients react without parsing messages.",
+      "worked_example": "An invalid input is validation, a denied grant is authorization, an exhausted counter is budget_exhausted, and a stale build is incompatible_definition.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/failure.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/failure.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A failure record uses unsupported kind network_error in public output.",
+        "when": "The public failure schema validates the closed discriminator.",
+        "observe": "The producer invented a category outside the interoperable failure vocabulary.",
+        "expect": "Validation rejects the failure record before publication at the boundary.",
+        "id": "WF-SCENARIO-EVIDENCE-ERROR-002",
+        "assertion_id": "WF-ASSERT-ERROR-002"
+      }
+    },
+    {
+      "id": "WF-ERROR-003",
+      "title": "WF-ERROR-003 \u2014 A failure carries a stable kind code",
+      "explanation_text": "A failure carries a stable kind, code, safe message, retryability, bounded safe details, and at most one bounded cause chain. Execution identity remains in the containing record so duplicated fields cannot disagree.",
+      "worked_example": "The golden failure names its safe code and retryability while the event envelope identifies the node attempt. The failure does not repeat a conflicting node ID.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/failure.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/failure.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A failure contains a seventeen-entry cause chain and its own conflicting node identity.",
+        "when": "The closed failure schema and semantic validator inspect the value.",
+        "observe": "The cause depth exceeds the bound and duplicates execution ownership inconsistently.",
+        "expect": "Validation rejects the unsafe and contradictory failure at the containing record boundary.",
+        "id": "WF-SCENARIO-EVIDENCE-ERROR-003",
+        "assertion_id": "WF-ASSERT-ERROR-003"
+      }
+    },
+    {
+      "id": "WF-ERROR-004",
+      "title": "WF-ERROR-004 \u2014 Partial completion proves both completed and unmet",
+      "explanation_text": "Partial completion proves both completed and unmet promises. Unknown outcome means an external effect may or may not have happened. Neither state is ordinary success or ordinary failure.",
+      "worked_example": "If an artifact is committed but issue creation fails, the graph can be partially_completed. If issue creation loses acknowledgement, it becomes outcome_unknown instead.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/partial-versus-unknown.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An external write loses acknowledgement after a possible provider commit.",
+        "when": "The runtime maps available evidence to a terminal outcome.",
+        "observe": "No completed response proves success and no evidence proves non-execution.",
+        "expect": "The result remains outcome_unknown rather than failed or succeeded.",
+        "id": "WF-SCENARIO-EVIDENCE-ERROR-004",
+        "assertion_id": "WF-ASSERT-ERROR-004"
+      }
+    },
+    {
+      "id": "WF-ERROR-005",
+      "title": "WF-ERROR-005 \u2014 Only rate limits timeouts and deliberately classified",
+      "explanation_text": "Only rate limits, timeouts, and deliberately classified dependency failures start as transient. A tool or adapter can be more conservative, but broader retries require a tested policy rather than optimism.",
+      "worked_example": "A read timeout can enter retry policy, while validation and authorization failures cannot. An adapter may mark a specific dependency failure permanent.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/failure-retryability.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An adapter marks every permanent failure transient without a tested policy.",
+        "when": "Retry classification validation compares adapter behavior with runtime defaults.",
+        "observe": "The adapter broadens automatic retry beyond permitted failure kinds.",
+        "expect": "Conformance rejects the policy and schedules no unauthorized retry.",
+        "id": "WF-SCENARIO-EVIDENCE-ERROR-005",
+        "assertion_id": "WF-ASSERT-ERROR-005"
+      }
+    },
+    {
+      "id": "WF-ERROR-006",
+      "title": "WF-ERROR-006 \u2014 An unhandled panic is a runtime bug",
+      "explanation_text": "An unhandled panic is a runtime bug. Corrupt persisted data is classified by who owns the broken dependency or definition, while diagnostics retain correlation without exposing unsafe content.",
+      "worked_example": "A panic in a node becomes bug with a safe correlation ID. A checkpoint incompatible with its pinned contract becomes incompatible_definition rather than an arbitrary internal error.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/failure.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/panic-and-corrupt-state.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A handler panics while processing a confidential tool response.",
+        "when": "The runtime converts the panic into a structured failure.",
+        "observe": "The failure kind is bug and diagnostics retain a correlation identity.",
+        "expect": "Unsafe response content is omitted from every emitted or retained diagnostic field.",
+        "id": "WF-SCENARIO-EVIDENCE-ERROR-006",
+        "assertion_id": "WF-ASSERT-ERROR-006"
+      }
+    }
+  ]
+}

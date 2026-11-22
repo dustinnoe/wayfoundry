@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wayfoundry:contract:acme:tool:search:docs:input:v1",
+  "title": "Search documentation tool input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repository", "query", "limit"],
+  "properties": {
+    "repository": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,126})?$" },
+    "query": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 16 }
+  }
+}

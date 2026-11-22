@@ -1,0 +1,233 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-SCHEDULE",
+  "public_page": "docs/learn/lifecycle.md",
+  "records": [
+    {
+      "id": "WF-SCHEDULE-001",
+      "title": "WF-SCHEDULE-001 \u2014 With identical definition input recorded nondeterminism and",
+      "explanation_text": "With identical definition, input, recorded nondeterminism, and external outcomes, scheduling reaches the same logical ready order and traverses the same edges. Worker timing cannot change workflow meaning.",
+      "worked_example": "Randomizing completion order for code and docs searches still commits their logical results and join traversal in the same declared order.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/randomized-completion-order.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two runs receive identical inputs and outcomes but opposite branch completion timing.",
+        "when": "The scheduler folds ready work and commits using logical order.",
+        "observe": "Both histories choose the same edges and logical commit sequence.",
+        "expect": "Canonical scheduling decisions match despite wall-clock timing differences.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-001",
+        "assertion_id": "WF-ASSERT-SCHEDULE-001"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-002",
+      "title": "WF-SCHEDULE-002 \u2014 A structural schedule key locates work by",
+      "explanation_text": "A structural schedule key locates work by graph invocation, topology position, nested iteration coordinates, and attempt number. Typed path ordering prevents concurrent child calls and loops from colliding or depending on clocks and Universally Unique Identifiers (UUIDs).",
+      "worked_example": "Two child calls from different ForEach keys receive distinct invocation paths even at the same call node. Their canonical stable keys determine order before input index.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/structural-schedule-key-order.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Two loop children receive schedule keys that omit their invocation paths.",
+        "when": "The ready queue compares structural coordinates for deterministic ordering.",
+        "observe": "Both children collapse to the same graph call and topology position.",
+        "expect": "Validation rejects the colliding keys before work becomes ready.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-002",
+        "assertion_id": "WF-ASSERT-SCHEDULE-002"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-003",
+      "title": "WF-SCHEDULE-003 \u2014 Independent nodes may run in parallel within",
+      "explanation_text": "Independent nodes may run in parallel within the limit, but siblings that became ready together commit in logical schedule-key order. Fast completion cannot jump ahead in committed history.",
+      "worked_example": "Docs search may finish before code search, yet simultaneous sibling commits follow the declaration-derived key order before the join becomes ready.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/concurrent-sibling-commit-order.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two simultaneously ready read branches complete in reverse logical order.",
+        "when": "The scheduler serializes their result commits at the shared ready boundary.",
+        "observe": "The lower structural schedule key commits before its faster sibling.",
+        "expect": "Journal order follows logical readiness rather than completion timing.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-003",
+        "assertion_id": "WF-ASSERT-SCHEDULE-003"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-004",
+      "title": "WF-SCHEDULE-004 \u2014 A path advances only after its source",
+      "explanation_text": "A path advances only after its source outcome and checkpoint commit succeed atomically. The traversal event names the exact compiled edge, connecting durable state to definition topology.",
+      "worked_example": "After MergeEvidence commits its outcome checkpoint, edge.traversed records the matching manifest edge ID. A checkpoint failure produces no traversal.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A source node finishes but its checkpoint transaction fails.",
+        "when": "The scheduler considers traversing the outgoing succeeded edge.",
+        "observe": "No durable source outcome exists to justify graph advancement.",
+        "expect": "The edge remains untraversed and no successor is scheduled.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-004",
+        "assertion_id": "WF-ASSERT-SCHEDULE-004"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-005",
+      "title": "WF-SCHEDULE-005 \u2014 A join waits for every branch that",
+      "explanation_text": "A join waits for every branch that was not cancelled with its run to settle. Version 0.1 has no join-local early-exit option, so one branch cannot silently stop another.",
+      "worked_example": "Evidence search waits for both code and docs branches before MergeEvidence. One empty result does not silently cancel the other branch.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "One parallel branch succeeds while another remains running.",
+        "when": "The scheduler evaluates readiness of their join node.",
+        "observe": "A non-cancelled branch has not reached any terminal branch outcome.",
+        "expect": "The join remains blocked until the remaining branch settles.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-005",
+        "assertion_id": "WF-ASSERT-SCHEDULE-005"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-006",
+      "title": "WF-SCHEDULE-006 \u2014 Cancellation cooperates with local code and only",
+      "explanation_text": "Cancellation cooperates with local code and only attempts to stop external operations. Any external result learned afterward remains evidence and cannot be erased to make cancellation look cleaner.",
+      "worked_example": "If create-issue reports success after cancellation, the operation ledger retains that completion and terminal projection reflects completed external work permanently in immutable history.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/late-effect-after-cancel.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An external write confirms completion after its run receives cancellation.",
+        "when": "The runtime incorporates the late provider result into durable history.",
+        "observe": "The effect is known to have completed despite stopped future scheduling.",
+        "expect": "The completion remains recorded and is not rewritten as cancelled.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-006",
+        "assertion_id": "WF-ASSERT-SCHEDULE-006"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-007",
+      "title": "WF-SCHEDULE-007 \u2014 Each run is capped by its concurrency",
+      "explanation_text": "Each run is capped by its concurrency budget, preventing one run from occupying extra active slots. The integrated scheduler rotates equal-priority runs so ready work receives a fair opportunity.",
+      "worked_example": "With concurrency two, one large fan-out holds at most two active tasks while another equal-priority run receives scheduler turns and makes progress over time.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/per-run-fairness.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two equal-priority runs each have four ready nodes and concurrency two.",
+        "when": "The integrated scheduler repeatedly assigns available worker slots.",
+        "observe": "Neither run exceeds two active slots and turns alternate across runs.",
+        "expect": "Both runs make progress without one monopolizing the worker pool.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-007",
+        "assertion_id": "WF-ASSERT-SCHEDULE-007"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-008",
+      "title": "WF-SCHEDULE-008 \u2014 Live deadline measurement uses a monotonic clock",
+      "explanation_text": "Live deadline measurement uses a monotonic clock so wall-clock adjustments cannot add or remove runtime. Persisted deadlines also store Coordinated Universal Time (UTC) so another process can recover them.",
+      "worked_example": "A local clock correction does not extend an active fifteen-minute run, while its checkpoint carries a UTC deadline that restart recovery can compare.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/monotonic-deadline.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "The system wall clock moves backward during active execution.",
+        "when": "The scheduler evaluates the in-process deadline and later persists recovery state.",
+        "observe": "Monotonic elapsed time advances while UTC wall time changes discontinuously.",
+        "expect": "Active duration remains correct and persisted state retains a UTC deadline.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-008",
+        "assertion_id": "WF-ASSERT-SCHEDULE-008"
+      }
+    },
+    {
+      "id": "WF-SCHEDULE-009",
+      "title": "WF-SCHEDULE-009 \u2014 Execution stays sequential unless compiled topology explicitly",
+      "explanation_text": "Execution stays sequential unless compiled topology explicitly contains Par or ForEach fan-out. Runtime values, handlers, configuration, tools, models, and plugins cannot create hidden concurrency or rewrite graph shape.",
+      "worked_example": "Issue triage runs sequentially except for its declared parallel searches. A model response requesting three workers cannot cause an undeclared fan-out.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/implicit-concurrency.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A handler attempts to launch concurrent successor nodes outside compiled fan-out topology.",
+        "when": "The scheduler resolves ready work from the canonical manifest.",
+        "observe": "No Par or ForEach structure authorizes the additional successors.",
+        "expect": "The implicit concurrency request is rejected and execution remains sequential.",
+        "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-009",
+        "assertion_id": "WF-ASSERT-SCHEDULE-009"
+      }
+    }
+  ]
+}

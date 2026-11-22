@@ -1,0 +1,239 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-FAULT",
+  "public_page": "docs/operate/recovery.md",
+  "records": [
+    {
+      "id": "WF-FAULT-001",
+      "title": "WF-FAULT-001 \u2014 L2 evidence explores both sides of every",
+      "explanation_text": "L2 evidence explores both sides of every durable boundary in acceptance, node, effect, artifact, approval, checkpoint, and recovery sequences rather than sampling convenient crashes.",
+      "worked_example": "Enumerate every numbered issue-triage boundary and kill the process immediately before and after each one, producing one result row per injection point.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-001-2",
+          "text": "wayfoundry conformance fault --all-durable-boundaries -> matrix with before/after rows for every numbered step"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The conformance harness has enumerated all numbered durable steps across the seven required protocols.",
+        "when": "It terminates the process immediately before and after every step and restarts each store.",
+        "observe": "The published matrix has no missing boundary or one-sided injection point.",
+        "expect": "Every case reaches the specified recovered or safely uncertain state.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-001",
+        "assertion_id": "WF-ASSERT-FAULT-001"
+      }
+    },
+    {
+      "id": "WF-FAULT-002",
+      "title": "WF-FAULT-002 \u2014 Each crash test begins again from actual",
+      "explanation_text": "Each crash test begins again from actual durable files, runs recovery twice, and checks history, state, work, counters, calls, and stable operation and approval identities.",
+      "worked_example": "After killing at approval commit, copy only the database, write-ahead log, and artifacts into a new process, recover twice, and compare all required observations.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-002-4",
+          "text": "fault case approval-after-commit -> double-recovery assertion bundle"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A crash case has produced only its durable database/WAL and artifact files.",
+        "when": "A clean process recovers that input twice. The action is evaluated under the exact WF-FAULT-002 rule.",
+        "observe": "Event sequences, projection, ready work, counters, adapter call count, operation IDs, and approval IDs match expected values after both passes.",
+        "expect": "No hidden in-memory state is needed to pass.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-002",
+        "assertion_id": "WF-ASSERT-FAULT-002"
+      }
+    },
+    {
+      "id": "WF-FAULT-003",
+      "title": "WF-FAULT-003 \u2014 The fault suite covers storage contention and",
+      "explanation_text": "The fault suite covers storage contention and damage, artifact corruption and loss, time and approval expiry, stale ownership, and dependency outage as distinct failure modes.",
+      "worked_example": "Run the named matrix for SQLite busy, rollback, full disk, corruption, WAL replay, short artifact write, digest mismatch, missing object, advanced clock, expiry, stale epoch, and unavailable adapter.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-003-1",
+          "text": "wayfoundry conformance fault --cases sqlite-busy,sqlite-rollback,full-disk,sqlite-corrupt,wal-recovery,artifact-short-write,artifact-hash-mismatch,artifact-missing,clock-advance,approval-expired,owner-stale,adapter-unavailable -> twelve result rows"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The integrated adapter and deterministic clock expose all required injection controls.",
+        "when": "The conformance runner executes each named fault independently.",
+        "observe": "Every case records its injected condition, durable input, recovery result, alerts, and adapter calls.",
+        "expect": "The matrix contains every named fault with its safe expected outcome.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-003",
+        "assertion_id": "WF-ASSERT-FAULT-003"
+      }
+    },
+    {
+      "id": "WF-FAULT-004",
+      "title": "WF-FAULT-004 \u2014 Effect crash tests separately prove each replay",
+      "explanation_text": "Effect crash tests separately prove each replay policy, including the hardest window where the external system committed but the local outcome did not.",
+      "worked_example": "Inject lost acknowledgement after remote success for safe_retry, idempotency_key, reconcile, and never_auto_retry fixtures and compare their distinct next actions. The recorded result makes the WF-FAULT-004 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-004-2",
+          "text": "wayfoundry conformance effect --crash after-remote-success-before-local-commit --policies all -> four policy traces"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Four otherwise equivalent effect fixtures declare the four closed retry policies.",
+        "when": "Each remote action succeeds and the process dies before its local outcome commit.",
+        "observe": "Call counts and outcomes demonstrate read retry, stable-key reuse, reconciliation, and immediate unknown independently.",
+        "expect": "No fixture borrows safety from another policy. The result preserves the safety boundary described by WF-FAULT-004.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-004",
+        "assertion_id": "WF-ASSERT-FAULT-004"
+      }
+    },
+    {
+      "id": "WF-FAULT-005",
+      "title": "WF-FAULT-005 \u2014 A fault test is invalid if it",
+      "explanation_text": "A fault test is invalid if it hides damage by deleting the run, resetting usage, rewriting sequences, repeating known work, or relabeling uncertainty as failure.",
+      "worked_example": "Modify a harness to reset tool_calls_used after restart and show the meta-conformance check rejects the apparent passing result. The recorded result makes the WF-FAULT-005 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-005-3",
+          "text": "corrupt fault result by resetting counter -> evidence_validator rejects forbidden_recovery_shortcut"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A fault result reaches a nominal terminal state only by one of the forbidden cleanup shortcuts.",
+        "when": "Evidence validation reconstructs the journal, counters, calls, and identities.",
+        "observe": "The reported result diverges from retained canonical facts.",
+        "expect": "The case fails conformance even if its final status looks successful.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-005",
+        "assertion_id": "WF-ASSERT-FAULT-005"
+      }
+    },
+    {
+      "id": "WF-FAULT-006",
+      "title": "WF-FAULT-006 \u2014 Recovery is deterministic when the same durable",
+      "explanation_text": "Recovery is deterministic when the same durable bytes yield the same projection and adapter plan, aside from clock and event identities explicitly supplied by the deterministic harness.",
+      "worked_example": "Clone one crashed store twice, inject identical clock and UUID streams, recover both, and byte-compare projections and planned adapter actions.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-006-3",
+          "text": "recover cloned byte-identical stores with fixed sources -> equal projection digest and adapter action list"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Two test stores are byte-identical and receive the same deterministic time and UUID inputs.",
+        "when": "Recovery runs independently on both. The action is evaluated under the exact WF-FAULT-006 rule.",
+        "observe": "Canonical projections and planned external actions are byte-identical after excluding only the explicitly supplied recorded values.",
+        "expect": "No scheduling or completion race changes recovery meaning.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-006",
+        "assertion_id": "WF-ASSERT-FAULT-006"
+      }
+    },
+    {
+      "id": "WF-FAULT-007",
+      "title": "WF-FAULT-007 \u2014 A restored store is not allowed to",
+      "explanation_text": "A restored store is not allowed to schedule until both database integrity and every referenced artifact's bytes match their recorded digests.",
+      "worked_example": "Restore a valid database with one truncated referenced artifact and verify the integrity gate blocks scheduling and reports that artifact.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-007-2",
+          "text": "wayfoundry store verify --before-schedule with truncated artifact -> dependency alert and scheduler disabled"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A backup restore contains all metadata but one referenced artifact has the wrong byte count or digest.",
+        "when": "Pre-scheduling restore verification scans database references and artifact content.",
+        "observe": "The mismatch identifies the artifact ID, version, and expected digest without exposing its locator publicly.",
+        "expect": "Scheduling remains disabled until a complete verified restore is available.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-007",
+        "assertion_id": "WF-ASSERT-FAULT-007"
+      }
+    },
+    {
+      "id": "WF-FAULT-008",
+      "title": "WF-FAULT-008 \u2014 An L2 release publishes its passing fault",
+      "explanation_text": "An L2 release publishes its passing fault matrix for the integrated adapter on every operating system and filesystem class it says it supports.",
+      "worked_example": "Claim Windows New Technology File System (NTFS) and Linux fourth extended filesystem (ext4) support, attach separate complete matrix results for both, and reject a release that supplies only the ext4 run.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-008-1",
+          "text": "wayfoundry check --release --claim L2 --platform windows-ntfs,linux-ext4 -> requires two complete passing fault matrices tied to their tested platform identities"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/CONFORMANCE_MATRIX.md"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Release metadata lists more supported operating-system/filesystem classes than its attached fault results cover.",
+        "when": "Release checking joins claims to matrix identities. The action is evaluated under the exact WF-FAULT-008 rule.",
+        "observe": "At least one supported class has no complete passing integrated-adapter matrix.",
+        "expect": "The L2 release claim is rejected for that advertised support set.",
+        "id": "WF-SCENARIO-EVIDENCE-FAULT-008",
+        "assertion_id": "WF-ASSERT-FAULT-008"
+      }
+    }
+  ]
+}

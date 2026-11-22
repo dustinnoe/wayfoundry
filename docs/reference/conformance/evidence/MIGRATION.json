@@ -1,0 +1,237 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-MIGRATION",
+  "public_page": "docs/operate/recovery.md",
+  "records": [
+    {
+      "id": "WF-MIGRATION-001",
+      "title": "WF-MIGRATION-001 \u2014 Store schemas move forward through numbered versions",
+      "explanation_text": "Store schemas move forward through numbered versions tied to runtime releases; an older runtime neither opens a newer store for work nor silently moves it backward.",
+      "worked_example": "Open schema version 7 with a runtime supporting through 6 and verify startup stops before ownership, recovery, or scheduling. The recorded result makes the WF-MIGRATION-001 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-001-1",
+          "text": "wayfoundry start with store_schema=7 and max_supported=6 -> unsupported_store_schema, no writes"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/checkpoint.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Persistent store metadata reports a schema newer than the installed runtime supports.",
+        "when": "Startup validates store and runtime versions. The action is evaluated under the exact WF-MIGRATION-001 rule.",
+        "observe": "No downgrade migration, owner acquisition, or scheduler action occurs.",
+        "expect": "Startup fails with the newer version preserved. The result preserves the safety boundary described by WF-MIGRATION-001.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-001",
+        "assertion_id": "WF-ASSERT-MIGRATION-001"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-002",
+      "title": "WF-MIGRATION-002 \u2014 A store migration runs alone with scheduling",
+      "explanation_text": "A store migration runs alone with scheduling stopped, leaves start/result evidence, uses a transaction where possible, and has a verified backup before any step that cannot roll back.",
+      "worked_example": "Run a migration containing one SQLite table rebuild after verifying a backup, then inspect exclusive ownership and the migration metadata's recorded start and result without inventing journal event types.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-002-1",
+          "text": "wayfoundry store migrate --to 6 -> verified backup ID, exclusive owner epoch, and persisted migration metadata with start time plus terminal result"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-002-2",
+          "text": "inject scheduler claim during migration -> claim denied"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A store needs an upgrade with a non-transactional step and a verified complete backup exists.",
+        "when": "The sole owner disables scheduling and executes the migration.",
+        "observe": "Transactional work rolls back together, the non-transactional step starts only after backup verification, and metadata records the result.",
+        "expect": "No workflow work runs concurrently with migration. The result preserves the safety boundary described by WF-MIGRATION-002.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-002",
+        "assertion_id": "WF-ASSERT-MIGRATION-002"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-003",
+      "title": "WF-MIGRATION-003 \u2014 Released migration content is identified by digest",
+      "explanation_text": "Released migration content is identified by digest, so changing a script already recorded as applied is detected as tampering or drift at startup.",
+      "worked_example": "Apply migration 0005, change one byte in its installed script, and restart against the store's recorded original digest. The recorded result makes the WF-MIGRATION-003 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-003-1",
+          "text": "store applied migration 0005 digest A, installed digest B -> migration_digest_mismatch"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Store metadata records an applied migration number and digest.",
+        "when": "The installed release presents different bytes under that number.",
+        "observe": "Digest verification fails before recovery or scheduling. The evidence is retained for evaluating WF-MIGRATION-003 directly.",
+        "expect": "Startup refuses the changed migration. The result preserves the safety boundary described by WF-MIGRATION-003.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-003",
+        "assertion_id": "WF-ASSERT-MIGRATION-003"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-004",
+      "title": "WF-MIGRATION-004 \u2014 Store upgrades preserve original event bytes and",
+      "explanation_text": "Store upgrades preserve original event bytes and identities even when a new reader projects them differently, keeping old hashes and audits reproducible.",
+      "worked_example": "Migrate a store to add a reader index, then byte-compare every pre-migration event and verify its event-head digest again. The recorded result makes the WF-MIGRATION-004 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-004-3",
+          "text": "migration audit before/after -> canonical event byte equality and equal event_head_digest"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A migration changes storage layout or a materialized reader view.",
+        "when": "An audit reads records created before migration. The action is evaluated under the exact WF-MIGRATION-004 rule.",
+        "observe": "Original event IDs, sequence numbers, canonical bytes, and digest verification remain available.",
+        "expect": "The migration adds representation without rewriting history. The result preserves the safety boundary described by WF-MIGRATION-004.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-004",
+        "assertion_id": "WF-ASSERT-MIGRATION-004"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-005",
+      "title": "WF-MIGRATION-005 \u2014 Changing a run's definition or state is",
+      "explanation_text": "Changing a run's definition or state is a separate, explicit transformation that names both old and new digests, behaves deterministically, validates the result, and records evidence.",
+      "worked_example": "Transform resolve-issue state from contract digest A to B twice under the same migration and compare identical canonical output before accepting it.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-005-3",
+          "text": "wayfoundry runs migrate RUN --migration add-field-v1 --pretend -> source/destination digests and canonical output digest"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A suspended run has a named source definition/state contract and an installed explicit migration to named destination digests.",
+        "when": "The transformation runs twice and its output is contract-validated.",
+        "observe": "Both runs yield the same canonical state digest and the accepted migration records source, destination, and evidence.",
+        "expect": "Store schema migration alone cannot substitute for this run-specific transformation.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-005",
+        "assertion_id": "WF-ASSERT-MIGRATION-005"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-006",
+      "title": "WF-MIGRATION-006 \u2014 A definition migration leaves any started external",
+      "explanation_text": "A definition migration leaves any started external action's certainty untouched, and changes to an approval binding retire the old approval.",
+      "worked_example": "Migrate a run containing effect.started with no completion and a pending approval whose tool digest changes; verify the operation stays in doubt and the approval becomes superseded.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-006-3",
+          "text": "migrate run with started nonterminal operation plus changed approval binding -> operation status and outcome evidence byte-unchanged; old approval superseded; replacement approval required"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A suspended run has a started operation and a pending approval whose bound definition would change.",
+        "when": "A definition migration is evaluated. The action is evaluated under the exact WF-MIGRATION-006 rule.",
+        "observe": "The operation's status and outcome evidence remain unchanged by migration, and the old approval no longer matches.",
+        "expect": "Migration neither assumes nor changes the external outcome, and a new approval is required for the new binding.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-006",
+        "assertion_id": "WF-ASSERT-MIGRATION-006"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-007",
+      "title": "WF-MIGRATION-007 \u2014 Version 0 1 never sweeps active runs",
+      "explanation_text": "Version 0.1 never sweeps active runs across a major definition boundary automatically; an operator reviews a dry report and chooses a run or bounded set.",
+      "worked_example": "Request a v1-to-v2 migration with --pretend for three suspended run IDs, inspect the impact report, then explicitly target two of them.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-007-1",
+          "text": "wayfoundry runs migrate --from v1 --to v2 --pretend --run-set ids.txt -> no writes plus per-run compatibility report"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-007-2",
+          "text": "wayfoundry runs migrate --report REPORT --runs RUN1,RUN2 -> only two selected runs change"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A migration crosses a major definition version and no explicit run selection follows a pretend report.",
+        "when": "The operator requests automatic migration of all matching runs.",
+        "observe": "The command cannot identify reviewed bounded targets. The evidence is retained for evaluating WF-MIGRATION-007 directly.",
+        "expect": "No run state is changed. The result preserves the safety boundary described by WF-MIGRATION-007.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-007",
+        "assertion_id": "WF-ASSERT-MIGRATION-007"
+      }
+    },
+    {
+      "id": "WF-MIGRATION-008",
+      "title": "WF-MIGRATION-008 \u2014 Recovery from a bad migration uses a",
+      "explanation_text": "Recovery from a bad migration uses a verified backup or another forward migration; it never deletes or reverses already committed run facts.",
+      "worked_example": "Detect a faulty reader index after migration and restore the pre-migration verified store rather than removing migration or event rows from the live history.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-migration-008-1",
+          "text": "wayfoundry store restore --backup VERIFIED_BACKUP -> full integrity report before scheduling"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An applied migration produced an unacceptable store state.",
+        "when": "An operator attempts rollback by deleting events or reversing identifiers in place.",
+        "observe": "History-rewrite operations are unavailable and integrity checks reject the modified store.",
+        "expect": "The supported paths are verified restore or a tested forward repair.",
+        "id": "WF-SCENARIO-EVIDENCE-MIGRATION-008",
+        "assertion_id": "WF-ASSERT-MIGRATION-008"
+      }
+    }
+  ]
+}

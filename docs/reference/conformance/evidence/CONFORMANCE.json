@@ -1,0 +1,248 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-CONFORMANCE",
+  "public_page": "docs/build/conformance.md",
+  "records": [
+    {
+      "id": "WF-CONFORMANCE-001",
+      "title": "WF-CONFORMANCE-001 \u2014 A release declares the exact runtime Go",
+      "explanation_text": "A release declares the exact runtime, Go patch, pinned core, supported data schemas, and durability profiles it actually supports. Consumers do not infer compatibility from a binary name alone.",
+      "worked_example": "The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-draft, Go 1.27 patch level, core version and commit, schema versions, and L1 or L2 claims.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/release-build-info.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A release statement omits its Go patch version and supported event schema.",
+        "when": "Release checking validates required compatibility metadata before public release publication.",
+        "observe": "Consumers cannot reproduce the toolchain or determine event reader support.",
+        "expect": "The release cannot publish a complete conformance claim.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-001",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-001"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-002",
+      "title": "WF-CONFORMANCE-002 \u2014 The conformance suite exercises supported applications and",
+      "explanation_text": "The conformance suite exercises supported applications and deliberate failures across graph shape, category boundaries, contracts, policy, effects, recovery, redaction, inspection, and determinism. A happy-path demo is not sufficient.",
+      "worked_example": "Issue triage is the positive golden application, while mutations cover forbidden Context writes, dangling edges, stale resumes, redaction leaks, and randomized completion order.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A test suite covers successful linear execution but no negative policy or recovery cases.",
+        "when": "Release checking compares tests with the required conformance domains.",
+        "observe": "Several safety and determinism domains have no failure evidence.",
+        "expect": "The incomplete suite cannot establish runtime conformance for the release.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-002",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-002"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-003",
+      "title": "WF-CONFORMANCE-003 \u2014 Compiling identical normalized source and configuration in",
+      "explanation_text": "Compiling identical normalized source and configuration in independent clean environments yields identical canonical manifest bytes and definition digest. Local discovery order and machine state cannot affect output.",
+      "worked_example": "Two clean compilations of the issue-triage source compare manifest.json byte for byte and obtain the same definition digest despite different temporary directories.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/independent-compilation.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two isolated builders receive identical normalized source and resolved configuration.",
+        "when": "Each runs compilation with no shared generated output.",
+        "observe": "Canonical manifest bytes and semantic definition projections are identical.",
+        "expect": "Both builders emit the same manifest and definition digest.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-003",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-003"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-004",
+      "title": "WF-CONFORMANCE-004 \u2014 Durability evidence injects failure at every named",
+      "explanation_text": "Durability evidence injects failure at every named commit and crash boundary, not only a few representative points. Recovery behavior must remain correct at each boundary the persistence design exposes.",
+      "worked_example": "The suite kills the process before and after intent append, event commit, checkpoint commit, ready-work update, effect start, and acknowledgement handling.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/durable-boundary-fault-matrix.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A release claims L2 but never injects death after effect intent commit.",
+        "when": "Durability review maps tests to every specified durable boundary.",
+        "observe": "One crash window has no evidence for duplicate or uncertainty handling.",
+        "expect": "The L2 claim fails until that boundary is tested.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-004",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-004"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-005",
+      "title": "WF-CONFORMANCE-005 \u2014 A build runs only artifacts compatible with",
+      "explanation_text": "A build runs only artifacts compatible with its schema readers, runtime profile, core commit, generated registry, and resolved contracts. Any unsupported or mismatched pin stops before execution.",
+      "worked_example": "Changing the golden manifest contract digest while leaving the registry schema unchanged causes startup refusal, even when the graph topology still parses.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/unsupported-build-pin.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest contract digest differs from the generated registry's resolved schema digest.",
+        "when": "Startup validates all immutable compatibility pins before beginning workflow execution.",
+        "observe": "The executable registry and manifest describe different contract bytes.",
+        "expect": "The build refuses to run the incompatible manifest at application startup.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-005",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-005"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-006",
+      "title": "WF-CONFORMANCE-006 \u2014 Minor runtime releases may learn backward-compatible readers",
+      "explanation_text": "Minor runtime releases may learn backward-compatible readers and optional capabilities, but existing manifest, event, checkpoint, approval, and operation bytes keep their original meaning and cannot be silently reinterpreted.",
+      "worked_example": "A minor reader may accept a new optional extension location. It cannot change approval.decided from a final decision into a provisional request.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/minor-release-semantics.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A minor release assigns a new meaning to an existing checkpoint field.",
+        "when": "Compatibility tests replay an older persisted checkpoint under minor-version compatibility rules.",
+        "observe": "The same stored bytes produce behavior different from the original runtime.",
+        "expect": "The release is rejected as a silent semantic reinterpretation.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-006",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-006"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-007",
+      "title": "WF-CONFORMANCE-007 \u2014 Generated Go and schemas are committed build",
+      "explanation_text": "Generated Go and schemas are committed build artifacts. The check command regenerates in memory and fails on any difference, preventing stale source-derived output from reaching release.",
+      "worked_example": "Editing graph.go without updating registry.gen.go makes wayfoundry check fail and print the stale generated paths without rewriting them.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/conformance.md#evidence-vector-wf-conformance-007-2",
+          "text": "wayfoundry check --release -> exit 4 when committed generated output is stale"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Graph source changes while committed registry and schemas remain unchanged.",
+        "when": "Release checking regenerates all output in memory for the pending release.",
+        "observe": "The deterministic generated bytes differ from committed build artifacts.",
+        "expect": "The command fails without modifying the working tree.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-007",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-007"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-008",
+      "title": "WF-CONFORMANCE-008 \u2014 Each deployed instance publishes what its configured",
+      "explanation_text": "Each deployed instance publishes what its configured stores and adapters actually provide, with exact profile, durability, bindings, digests, toolchain, and unsupported capabilities. Framework potential is not a deployment claim.",
+      "worked_example": "A local L1 deployment names memory stores and its exact generated binding keys; it cannot advertise PostgreSQL recovery merely because the runtime has an adapter package.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/deployment-capability-statement.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An L1 instance advertises L2 recovery based only on linked framework code.",
+        "when": "A client compares capabilities with the configured topology and adapter receipts.",
+        "observe": "The deployed memory stores cannot provide the claimed restart durability.",
+        "expect": "The capability statement is rejected as an inaccurate deployment claim.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-008",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-008"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-009",
+      "title": "WF-CONFORMANCE-009 \u2014 A safety or durability claim points to",
+      "explanation_text": "A safety or durability claim points to immutable test results, fault cases, build provenance, schema and manifest versions, configuration digest, adapter topology, and environment class. Material changes require fresh evidence.",
+      "worked_example": "Replacing SQLite with PostgreSQL invalidates the previous L2 evidence bundle until the same boundary and fault scenarios pass on the new adapter topology.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/conformance-evidence-bundle.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A deployment changes its metadata adapter but reuses the prior durability claim.",
+        "when": "Claim verification compares immutable provenance and adapter topology.",
+        "observe": "The tested persistence path differs materially from the deployed path.",
+        "expect": "The claim expires until new fault evidence is produced.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-009",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-009"
+      }
+    },
+    {
+      "id": "WF-CONFORMANCE-010",
+      "title": "WF-CONFORMANCE-010 \u2014 Changes to contracts capabilities effects policy replay",
+      "explanation_text": "Changes to contracts, capabilities, effects, policy, replay, recovery, or terminal behavior carry focused tests for every affected allowed and denied path and relevant outcome or crash window. Release checking treats missing tests as an incomplete change.",
+      "worked_example": "Adding reconciliation to create-issue includes contract tests, authorization allow and deny cases, success, failure, unknown, retry, and death-after-commit scenarios before the changed runtime is released.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/change-impact-test-plan.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A write-tool retry change adds success tests but no unknown or crash-window cases.",
+        "when": "Release checking evaluates tests against the affected behavior inventory.",
+        "observe": "The changed replay rule lacks evidence for its highest-risk outcomes.",
+        "expect": "Release checking fails until all applicable paths are covered.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFORMANCE-010",
+        "assertion_id": "WF-ASSERT-CONFORMANCE-010"
+      }
+    }
+  ]
+}

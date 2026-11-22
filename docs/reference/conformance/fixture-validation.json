@@ -1,0 +1,16 @@
+{
+  "schema_version": "0.1.0-draft",
+  "fixtures": [
+    { "path": "docs/examples/issue-triage/fixtures/manifest.json", "schema": "graph-manifest.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/events.json", "schema": "event-envelope.schema.json", "mode": "array-items" },
+    { "path": "docs/examples/issue-triage/fixtures/checkpoints.json", "schema": "checkpoint.schema.json", "mode": "array-items" },
+    { "path": "docs/examples/issue-triage/fixtures/run-projection.json", "schema": "run-projection.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/approval-record.json", "schema": "approval-record.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/resume-record.json", "schema": "resume-record.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/artifact-reference.json", "schema": "artifact-reference.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/failure.json", "schema": "failure.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/tool-outcome-search.json", "schema": "tool-outcome.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/tool-outcome-docs.json", "schema": "tool-outcome.schema.json", "mode": "document" },
+    { "path": "docs/examples/issue-triage/fixtures/tool-outcome-create.json", "schema": "tool-outcome.schema.json", "mode": "document" }
+  ]
+}

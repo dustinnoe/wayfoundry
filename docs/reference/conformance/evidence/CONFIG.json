@@ -1,0 +1,311 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-CONFIG",
+  "public_page": "docs/build/configuration.md",
+  "records": [
+    {
+      "id": "WF-CONFIG-001",
+      "title": "WF-CONFIG-001 \u2014 Configuration resolves through one explicit priority order",
+      "explanation_text": "Configuration resolves through one explicit priority order from trusted process input down to versioned defaults. Model and policy documents remain separate typed namespaces rather than colliding with application settings.",
+      "worked_example": "A trusted concurrency flag overrides its allowlisted environment value, which overrides development.yaml, application.yaml, and the runtime default. policies.yaml cannot redefine that application key.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/application.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/config/precedence/process.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "All five precedence layers provide different concurrency values.",
+        "when": "Startup resolves the schema-declared application configuration for complete application startup.",
+        "observe": "The trusted process flag is the highest applicable valid value.",
+        "expect": "The resolved concurrency equals the trusted process flag value.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-001",
+        "assertion_id": "WF-ASSERT-CONFIG-001"
+      }
+    },
+    {
+      "id": "WF-CONFIG-002",
+      "title": "WF-CONFIG-002 \u2014 Environment selection prefers a valid trusted flag",
+      "explanation_text": "Environment selection prefers a valid trusted flag, then the named variable, then development only for local commands. Production must choose explicitly, and only schema-declared flag and variable mappings exist.",
+      "worked_example": "--environment staging beats WAYFOUNDRY_ENV=development. A production service with neither value fails startup instead of quietly using the development default or overlay.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/environment-selection.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A production service starts without an environment flag or WAYFOUNDRY_ENV.",
+        "when": "Bootstrap resolves the selected environment before loading overlays.",
+        "observe": "Only the local-development default remains, which production cannot accept.",
+        "expect": "Startup fails and no development configuration is loaded.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-002",
+        "assertion_id": "WF-ASSERT-CONFIG-002"
+      }
+    },
+    {
+      "id": "WF-CONFIG-003",
+      "title": "WF-CONFIG-003 \u2014 Each YAML document is parsed strictly and",
+      "explanation_text": "Each YAML document is parsed strictly and validated in its own schema before merging, then the merged application validates again before defaults. Typed binding keys come from compiled paths and never select arbitrary implementation code.",
+      "worked_example": "The golden adapter key search/code/v1 resolves a closed connection record. A YAML anchor, duplicate key, free-form implementation field, or wrong value type fails before assembly.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/application.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/config/forbidden-yaml/application.yaml"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "application.yaml uses a merge key to inject an implementation selector.",
+        "when": "Strict YAML parsing and pre-merge schema validation process the document.",
+        "observe": "Both the merge construct and free-form selector violate the closed format.",
+        "expect": "Configuration fails before precedence or defaults are applied.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-003",
+        "assertion_id": "WF-ASSERT-CONFIG-003"
+      }
+    },
+    {
+      "id": "WF-CONFIG-004",
+      "title": "WF-CONFIG-004 \u2014 Sensitive configuration fields accept only opaque secret",
+      "explanation_text": "Sensitive configuration fields accept only opaque secret references. Plain passwords, tokens, and keys are rejected before they can enter resolved configuration, diagnostics, or digests.",
+      "worked_example": "credential: secret://providers/model is accepted during startup, while credential: sk-live-secret fails even when the external service would accept that literal value.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/models.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/models-config.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A model provider credential field contains a literal API key.",
+        "when": "The typed model configuration schema validates sensitive fields.",
+        "observe": "The value is secret material rather than an opaque secret reference.",
+        "expect": "Startup rejects the configuration without echoing the key.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-004",
+        "assertion_id": "WF-ASSERT-CONFIG-004"
+      }
+    },
+    {
+      "id": "WF-CONFIG-005",
+      "title": "WF-CONFIG-005 \u2014 The fully resolved configuration is redacted canonically",
+      "explanation_text": "The fully resolved configuration is redacted, canonically encoded, and hashed. Build and run records keep that digest so later execution can prove which behavior-affecting settings were selected.",
+      "worked_example": "The golden manifest and run pin one configuration digest. Changing a model binding changes the digest, while resolved secret bytes never enter its projection.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/configuration.md#evidence-vector-wf-config-005-2",
+          "text": "accept a run from the manifest's resolved secret-redacted configuration -> build and run records contain the same canonical SHA-256 configuration digest"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A validated model binding changes while its secret reference remains unchanged.",
+        "when": "Startup hashes the complete canonical secret-redacted configuration for the new run.",
+        "observe": "The behavior-affecting binding changes but no secret bytes appear.",
+        "expect": "A new configuration digest is stored with subsequent builds and runs.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-005",
+        "assertion_id": "WF-ASSERT-CONFIG-005"
+      }
+    },
+    {
+      "id": "WF-CONFIG-006",
+      "title": "WF-CONFIG-006 \u2014 An active run keeps the resolved configuration",
+      "explanation_text": "An active run keeps the resolved configuration it started with. Resume uses that exact pin or reports incompatibility; editing deployment files never mutates history in place.",
+      "worked_example": "Lowering concurrency in development.yaml affects new runs. A suspended run with the old configuration digest resumes only with its pinned resolved configuration.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A suspended run pins one configuration digest and startup resolves another.",
+        "when": "Resume compares the checkpoint and current resolved configuration pins.",
+        "observe": "Continuing would change runtime behavior for an existing run.",
+        "expect": "Resume fails compatibility validation unless the pinned resolved configuration is supplied.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-006",
+        "assertion_id": "WF-ASSERT-CONFIG-006"
+      }
+    },
+    {
+      "id": "WF-CONFIG-007",
+      "title": "WF-CONFIG-007 \u2014 Configuration can disable or tighten compiled graphs",
+      "explanation_text": "Configuration can disable or tighten compiled graphs, tools, effects, scopes, models, approvals, and limits. It cannot grant a capability absent from the manifest.",
+      "worked_example": "An environment overlay may lower issue-triage concurrency, and policy may deny create-issue. Neither can add communicate to a read-only tool or authorize an undeclared model profile.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/config/precedence/process.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An environment overlay adds a communicate effect to a compiled read tool.",
+        "when": "Merged configuration is checked against manifest capabilities before runtime startup.",
+        "observe": "The overlay widens the tool beyond its source-declared complete effect set.",
+        "expect": "Startup rejects the widening configuration before any runtime client assembly.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-007",
+        "assertion_id": "WF-ASSERT-CONFIG-007"
+      }
+    },
+    {
+      "id": "WF-CONFIG-008",
+      "title": "WF-CONFIG-008 \u2014 Storage choices are closed by durability L1",
+      "explanation_text": "Storage choices are closed by durability. L1 has an unconfigurable in-memory pair; L2 uses its integrated local pair when omitted or one complete supported local or production pair, never cross-paired plugins.",
+      "worked_example": "L2 without storage resolves SQLite plus filesystem under var/wayfoundry. L1 with any storage field and PostgreSQL paired with filesystem both fail.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/storage-pair-selection.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An L1 application includes a configured SQLite storage block.",
+        "when": "Merged application configuration validates against its selected durability profile before defaults resolve.",
+        "observe": "The process-local profile forbids every authored storage selection.",
+        "expect": "Startup rejects the field and does not open SQLite.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-008",
+        "assertion_id": "WF-ASSERT-CONFIG-008"
+      }
+    },
+    {
+      "id": "WF-CONFIG-009",
+      "title": "WF-CONFIG-009 \u2014 Production storage uses closed typed fields instead",
+      "explanation_text": "Production storage uses closed typed fields instead of connection URIs. TLS, encryption, host, credentials, object prefix, and addressing rules remain individually validated, and object access stays below a nonempty prefix.",
+      "worked_example": "A PostgreSQL record separates host, port, database, username, and secret reference. A signed object URL or bucket-root prefix is rejected.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/storage-locator-fields.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Object storage configuration supplies a signed URL and an empty prefix.",
+        "when": "The closed production storage schema validates locator fields.",
+        "observe": "Credentials are embedded in a URI and access would reach the bucket root.",
+        "expect": "Configuration fails before any object-store connection is attempted.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-009",
+        "assertion_id": "WF-ASSERT-CONFIG-009"
+      }
+    },
+    {
+      "id": "WF-CONFIG-010",
+      "title": "WF-CONFIG-010 \u2014 Startup completely resolves configuration before constructing profile-specific",
+      "explanation_text": "Startup completely resolves configuration before constructing profile-specific stores and typed clients. It verifies only the checks appropriate to L1 or L2, binds every client to its exact build configuration, and exposes none of those internals to graphs.",
+      "worked_example": "L1 builds only process-lifetime memory stores without secret or locator probes. L2 verifies its selected durable pair before assembling generated tool and model bindings.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/configuration.md#evidence-vector-wf-config-010-3",
+          "text": "bootstrap receives an adapter receipt pinned to build B while assembling build A -> startup returns binding_build_mismatch before accepting work"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A tool adapter receipt belongs to a different generated build configuration.",
+        "when": "Bootstrap assembles the registry after durable store checks.",
+        "observe": "The receipt cannot prove binding to the current build and configuration pins.",
+        "expect": "Startup fails before accepting work or exposing any client.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-010",
+        "assertion_id": "WF-ASSERT-CONFIG-010"
+      }
+    },
+    {
+      "id": "WF-CONFIG-011",
+      "title": "WF-CONFIG-011 \u2014 Adapter endpoints are absolute Hypertext Transfer Protocol",
+      "explanation_text": "Adapter endpoints are absolute Hypertext Transfer Protocol Secure (HTTPS) addresses with a validated Domain Name System (DNS) or Internet Protocol version 4 (IPv4) host, optional valid port, and path. Credentials live only in the adjacent secret reference and cannot hide in Uniform Resource Locators (URLs) or ambient provider discovery.",
+      "worked_example": "https://api.example.test/v1 plus credential: secret://issue/token is valid. HTTP, user information, query tokens, fragments, raw IPv6, whitespace, and relative paths fail.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/models-config.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A provider endpoint contains HTTPS user information and a credential query parameter.",
+        "when": "The typed endpoint and credential fields validate during startup.",
+        "observe": "Secret material appears inside a forbidden URL component.",
+        "expect": "Configuration is rejected without attempting provider discovery during application startup.",
+        "id": "WF-SCENARIO-EVIDENCE-CONFIG-011",
+        "assertion_id": "WF-ASSERT-CONFIG-011"
+      }
+    }
+  ]
+}

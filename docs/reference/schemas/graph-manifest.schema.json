@@ -1,0 +1,668 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/graph-manifest.schema.json",
+  "title": "Wayfoundry Application Graph Manifest",
+  "description": "The generated, canonical application definition used for validation, inspection, and visualization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "runtime_spec_version",
+    "core_spec_version",
+    "core_source_commit",
+    "application_id",
+    "definition_digest",
+    "source_digest",
+    "prompt_digest",
+    "configuration_digest",
+    "build_id",
+    "graphs",
+    "tools",
+    "contracts",
+    "requirement_refs"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+    "runtime_spec_version": { "$ref": "common.schema.json#/$defs/semver" },
+    "core_spec_version": { "$ref": "common.schema.json#/$defs/semver" },
+    "core_source_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "application_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+      "maxLength": 63
+    },
+    "definition_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "source_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "prompt_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "configuration_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "build_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
+    },
+    "graphs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/graph" },
+      "minItems": 1
+    },
+    "tools": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tool" }
+    },
+    "contracts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/contract" },
+      "minItems": 1
+    },
+    "requirement_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^WF-(MANIFEST|EVENT|RUN|TOOL|APPROVAL|RECOVERY)-[0-9]{3}$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "start_line", "start_column", "end_line", "end_column", "digest"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_./-]+$",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "start_column": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "end_column": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "digest": { "$ref": "common.schema.json#/$defs/sha256" }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graph_id",
+        "category",
+        "major_version",
+        "public_contract",
+        "description",
+        "source",
+        "input_schema",
+        "state_schema",
+        "output_schema",
+        "entry_node",
+        "terminal_nodes",
+        "topology",
+        "nodes",
+        "edges",
+        "parallel_groups",
+        "declared_graphs",
+        "declared_tools",
+        "declared_models",
+        "limits",
+        "recovery"
+      ],
+      "properties": {
+        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "category": { "$ref": "common.schema.json#/$defs/graph_category" },
+        "major_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "public_contract": { "$ref": "#/$defs/graph_public_contract" },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "source": { "$ref": "#/$defs/source" },
+        "input_schema": { "$ref": "#/$defs/contract_id" },
+        "state_schema": { "$ref": "#/$defs/contract_id" },
+        "output_schema": { "$ref": "#/$defs/contract_id" },
+        "entry_node": { "$ref": "common.schema.json#/$defs/node_id" },
+        "terminal_nodes": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/node_id" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "topology": { "$ref": "#/$defs/topology" },
+        "nodes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/node" },
+          "minItems": 1
+        },
+        "edges": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edge" },
+          "uniqueItems": true
+        },
+        "parallel_groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/parallel_group" },
+          "uniqueItems": true
+        },
+        "declared_graphs": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/graph_id" },
+          "uniqueItems": true
+        },
+        "declared_tools": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/tool_id" },
+          "uniqueItems": true
+        },
+        "declared_models": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+          },
+          "uniqueItems": true
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wall_clock_ms", "transitions", "model_calls", "tool_calls", "retries", "concurrency"],
+          "properties": {
+            "wall_clock_ms": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+            "transitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+            "model_calls": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "tool_calls": { "type": "integer", "minimum": 0, "maximum": 2000 },
+            "retries": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "concurrency": { "type": "integer", "minimum": 1, "maximum": 64 }
+          }
+        },
+        "recovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checkpoint_policy", "resume_policy"],
+          "properties": {
+            "checkpoint_policy": {
+              "enum": ["none", "node_boundaries"]
+            },
+            "resume_policy": {
+              "enum": ["restart_only", "pinned_definition"]
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "checkpoint_policy": { "const": "none" },
+                "resume_policy": { "const": "restart_only" }
+              }
+            },
+            {
+              "properties": {
+                "checkpoint_policy": { "const": "node_boundaries" },
+                "resume_policy": { "const": "pinned_definition" }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "category": { "const": "orchestrator" } },
+            "required": ["category"]
+          },
+          "then": {
+            "properties": { "declared_tools": { "maxItems": 0 } }
+          }
+        }
+      ]
+    },
+    "handler_id": {
+      "$ref": "common.schema.json#/$defs/node_id"
+    },
+    "field_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_field", "state_field"],
+      "properties": {
+        "input_field": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "maxLength": 128
+        },
+        "state_field": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "maxLength": 128
+        }
+      }
+    },
+    "topology": {
+      "oneOf": [
+        { "$ref": "#/$defs/topology_node" },
+        { "$ref": "#/$defs/topology_generated_init" },
+        { "$ref": "#/$defs/topology_explicit_init" },
+        { "$ref": "#/$defs/topology_seq" },
+        { "$ref": "#/$defs/topology_switch" },
+        { "$ref": "#/$defs/topology_par" },
+        { "$ref": "#/$defs/topology_foreach" },
+        { "$ref": "#/$defs/topology_repeat" },
+        { "$ref": "#/$defs/topology_call" },
+        { "$ref": "#/$defs/topology_approve" },
+        { "$ref": "#/$defs/topology_finish" }
+      ]
+    },
+    "topology_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "node"],
+      "properties": {
+        "kind": { "const": "node" },
+        "node": { "$ref": "common.schema.json#/$defs/node_id" }
+      }
+    },
+    "topology_generated_init": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "mode", "mappings"],
+      "properties": {
+        "kind": { "const": "init" },
+        "mode": { "const": "generated" },
+        "mappings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/field_mapping" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "topology_explicit_init": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "mode", "node"],
+      "properties": {
+        "kind": { "const": "init" },
+        "mode": { "const": "explicit" },
+        "node": { "$ref": "common.schema.json#/$defs/node_id" }
+      }
+    },
+    "topology_seq": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "elements"],
+      "properties": {
+        "kind": { "const": "seq" },
+        "elements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/topology" },
+          "minItems": 1
+        }
+      }
+    },
+    "switch_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "branch"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "branch": { "$ref": "#/$defs/topology" }
+      }
+    },
+    "topology_switch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "router", "cases", "default"],
+      "properties": {
+        "kind": { "const": "switch" },
+        "router": { "$ref": "common.schema.json#/$defs/node_id" },
+        "cases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/switch_case" },
+          "minItems": 1
+        },
+        "default": { "$ref": "#/$defs/topology" }
+      }
+    },
+    "topology_par": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "branches", "join", "effect_mode"],
+      "properties": {
+        "kind": { "const": "par" },
+        "branches": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/topology" },
+          "minItems": 2
+        },
+        "join": { "$ref": "common.schema.json#/$defs/node_id" },
+        "effect_mode": { "enum": ["pure_or_read", "declared_independent"] }
+      }
+    },
+    "topology_foreach": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "selector", "item", "key", "join", "effect_mode"],
+      "properties": {
+        "kind": { "const": "foreach" },
+        "selector": { "$ref": "#/$defs/handler_id" },
+        "item": { "$ref": "common.schema.json#/$defs/node_id" },
+        "key": { "$ref": "#/$defs/handler_id" },
+        "join": { "$ref": "common.schema.json#/$defs/node_id" },
+        "effect_mode": { "enum": ["pure_or_read", "declared_independent"] }
+      }
+    },
+    "topology_repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "body", "predicate", "max"],
+      "properties": {
+        "kind": { "const": "repeat" },
+        "body": { "$ref": "#/$defs/topology" },
+        "predicate": { "$ref": "#/$defs/handler_id" },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        }
+      }
+    },
+    "topology_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "mapper", "child", "merge"],
+      "properties": {
+        "kind": { "const": "call" },
+        "mapper": { "$ref": "common.schema.json#/$defs/node_id" },
+        "child": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "merge": { "$ref": "#/$defs/handler_id" }
+      }
+    },
+    "topology_approve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "node"],
+      "properties": {
+        "kind": { "const": "approve" },
+        "node": { "$ref": "common.schema.json#/$defs/node_id" }
+      }
+    },
+    "topology_finish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "node"],
+      "properties": {
+        "kind": { "const": "finish" },
+        "node": { "$ref": "common.schema.json#/$defs/node_id" }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "kind", "description", "source"],
+      "properties": {
+        "node_id": { "$ref": "common.schema.json#/$defs/node_id" },
+        "kind": {
+          "enum": ["deterministic", "model", "subgraph", "tool", "artifact", "router", "join", "approval"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "source": { "$ref": "#/$defs/source" },
+        "uses_graph": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "uses_tool": { "$ref": "common.schema.json#/$defs/tool_id" },
+        "uses_model": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+        },
+        "prompt_source": { "$ref": "#/$defs/source" },
+        "model_view_schema": { "$ref": "#/$defs/contract_id" },
+        "model_response_schema": { "$ref": "#/$defs/contract_id" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kind": { "const": "subgraph" } },
+            "required": ["kind"]
+          },
+          "then": { "required": ["uses_graph"] }
+          ,
+          "else": { "not": { "required": ["uses_graph"] } }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "tool" } },
+            "required": ["kind"]
+          },
+          "then": { "required": ["uses_tool"] }
+          ,
+          "else": { "not": { "required": ["uses_tool"] } }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "model" } },
+            "required": ["kind"]
+          },
+          "then": { "required": ["uses_model", "prompt_source", "model_view_schema", "model_response_schema"] },
+          "else": {
+            "allOf": [
+              { "not": { "required": ["uses_model"] } },
+              { "not": { "required": ["prompt_source"] } },
+              { "not": { "required": ["model_view_schema"] } },
+              { "not": { "required": ["model_response_schema"] } }
+            ]
+          }
+        }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edge_id", "from", "to", "on"],
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*#edge/[a-z0-9][a-z0-9_]*$"
+        },
+        "from": { "$ref": "common.schema.json#/$defs/node_id" },
+        "to": { "$ref": "common.schema.json#/$defs/node_id" },
+        "on": {
+          "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "approved", "route", "default"]
+        },
+        "route_key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "on": { "const": "route" } },
+            "required": ["on"]
+          },
+          "then": { "required": ["route_key"] },
+          "else": { "not": { "required": ["route_key"] } }
+        }
+      ]
+    },
+    "parallel_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group_id", "branch_entry_nodes", "join_node", "effect_mode"],
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*#parallel/[a-z0-9][a-z0-9_]*$"
+        },
+        "branch_entry_nodes": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/node_id" },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "join_node": { "$ref": "common.schema.json#/$defs/node_id" },
+        "effect_mode": { "enum": ["pure_or_read", "declared_independent"] }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_id",
+        "tool_definition_digest",
+        "major_version",
+        "public_contract",
+        "description",
+        "source",
+        "input_schema",
+        "output_schema",
+        "effects",
+        "resource_scopes",
+        "approval_required",
+        "retry_policy"
+      ],
+      "properties": {
+        "tool_id": { "$ref": "common.schema.json#/$defs/tool_id" },
+        "tool_definition_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "major_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "public_contract": { "$ref": "#/$defs/tool_public_contract" },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "source": { "$ref": "#/$defs/source" },
+        "input_schema": { "$ref": "#/$defs/contract_id" },
+        "output_schema": { "$ref": "#/$defs/contract_id" },
+        "effects": {
+          "allOf": [
+            { "$ref": "common.schema.json#/$defs/effects" },
+            {
+              "if": { "contains": { "const": "destroy" } },
+              "then": { "contains": { "const": "write" } }
+            },
+            {
+              "if": { "contains": { "const": "pure" } },
+              "then": { "maxItems": 1 }
+            }
+          ]
+        },
+        "resource_scopes": { "$ref": "common.schema.json#/$defs/resource_scope_templates" },
+        "approval_required": { "type": "boolean" },
+        "retry_policy": {
+          "enum": ["safe_retry", "idempotency_key", "reconcile", "never_auto_retry"]
+        }
+      }
+    },
+    "graph_public_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major_version", "purpose", "semantics", "possible_outcomes", "outcome_behavior"],
+      "properties": {
+        "major_version": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "semantics": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "possible_outcomes": {
+          "type": "array",
+          "items": { "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown"] },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "outcome_behavior": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 2,
+          "properties": {
+            "succeeded": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "empty": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "failed": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "partially_completed": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "outcome_unknown": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          }
+        }
+      }
+    },
+    "tool_public_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major_version", "purpose", "semantics", "possible_outcomes", "outcome_behavior"],
+      "properties": {
+        "major_version": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "semantics": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "possible_outcomes": {
+          "type": "array",
+          "items": { "enum": ["ok", "empty", "partial", "failed", "unknown"] },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "outcome_behavior": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 2,
+          "properties": {
+            "ok": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "empty": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "partial": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "failed": { "type": "string", "minLength": 1, "maxLength": 1024 },
+            "unknown": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          }
+        }
+      }
+    },
+    "contract_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*/contract/(?:(?:orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/(?:(?:input|state|output)|[a-z0-9][a-z0-9_-]*/(?:view|response))|tool/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*/(?:input|output))/v[1-9][0-9]*$"
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_id", "kind", "schema_ref", "version", "digest"],
+      "properties": {
+        "contract_id": { "$ref": "#/$defs/contract_id" },
+        "kind": {
+          "enum": ["graph_input", "graph_state", "graph_output", "tool_input", "tool_output", "model_view", "model_response"]
+        },
+        "schema_ref": {
+          "type": "string",
+          "format": "uri-reference"
+        },
+        "version": { "$ref": "common.schema.json#/$defs/semver" },
+        "digest": { "$ref": "common.schema.json#/$defs/sha256" }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wayfoundry:contract:acme:tool:search:docs:output:v1",
+  "title": "Search documentation tool output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hits"],
+  "properties": {
+    "hits": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/hit" } }
+  },
+  "$defs": {
+    "hit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "summary", "line"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      }
+    }
+  }
+}

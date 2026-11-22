@@ -1,0 +1,242 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-VISUAL",
+  "public_page": "docs/operate/observability-and-visualization.md",
+  "records": [
+    {
+      "id": "WF-VISUAL-001",
+      "title": "WF-VISUAL-001 \u2014 Canonical JavaScript Object Notation JSON is the",
+      "explanation_text": "Canonical JavaScript Object Notation (JSON) is the complete visualization source. Mermaid and the Graphviz DOT language are reproducible views that retain stable identifiers in machine-readable form, so conversion never becomes a second graph definition.",
+      "worked_example": "Render the golden manifest twice as Mermaid and twice as Graphviz DOT; both formats are byte-stable and carry every graph, node, and edge identifier in machine-readable comments or attributes while JSON remains the lossless input.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-001-2",
+          "text": "wayfoundry visualize docs/examples/issue-triage/fixtures/manifest.json --format mermaid|dot -> byte-stable outputs with all stable IDs in comments or attributes"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "One canonical manifest is exported to Mermaid twice on identical tooling.",
+        "when": "The deterministic visualization converter processes the manifest JSON.",
+        "observe": "Both outputs retain identical stable node and edge identifiers.",
+        "expect": "The two derived diagram files are byte-identical across repeated conversions.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-001",
+        "assertion_id": "WF-ASSERT-VISUAL-001"
+      }
+    },
+    {
+      "id": "WF-VISUAL-002",
+      "title": "WF-VISUAL-002 \u2014 Diagrams preserve graph-instance and category boundaries connect",
+      "explanation_text": "Diagrams preserve graph-instance and category boundaries, connect subgraph calls to exact children, and show tool effects, approvals, and joins as semantic shapes. Meaning survives theme or color changes.",
+      "worked_example": "Render an issue-triage run with orchestrator, context, and task instances grouped separately; the subgraph call links to its exact child definition, create-issue carries a write badge, and approval and join nodes retain distinct non-color kinds.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-002-3",
+          "text": "visualization semantic snapshot for issue-triage -> instance/category groups, exact child links, write badge, approval kind, and join kind"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A diagram renders an approval gate as an ordinary deterministic node.",
+        "when": "Semantic visualization validation compares rendered kinds with the manifest.",
+        "observe": "The shape and accessible label hide the node's approval meaning.",
+        "expect": "The visualization fails semantic validation despite having the correct color.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-002",
+        "assertion_id": "WF-ASSERT-VISUAL-002"
+      }
+    },
+    {
+      "id": "WF-VISUAL-003",
+      "title": "WF-VISUAL-003 \u2014 Run overlays have distinct textual or structural",
+      "explanation_text": "Run overlays have distinct textual or structural representations for every operational state, including uncertainty and partial completion. Color enhances those signals but never carries them alone.",
+      "worked_example": "The viewer writes succeeded, waiting approval, skipped, and unknown in node details and adds state-specific markers that remain meaningful in grayscale.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/assets/viewer/viewer.js"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/assets/viewer/viewer.css"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A viewer distinguishes failed and unknown nodes only by red and orange fills.",
+        "when": "Accessibility validation removes color information from the rendered overlay.",
+        "observe": "The two materially different states become indistinguishable to the reader.",
+        "expect": "The viewer fails until text or shape conveys each state.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-003",
+        "assertion_id": "WF-ASSERT-VISUAL-003"
+      }
+    },
+    {
+      "id": "WF-VISUAL-004",
+      "title": "WF-VISUAL-004 \u2014 An edge overlay reports how often and",
+      "explanation_text": "An edge overlay reports how often and when a path was traversed. Current location is the full set of ready, running, and waiting nodes, which can contain several branches at once.",
+      "worked_example": "Project a parallel evidence-search prefix where code and docs are both ready; both appear in the current set, and every traversed edge displays count plus first and last source sequence.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/assets/viewer/viewer.js"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-004-4",
+          "text": "historical parallel-prefix projection -> two current nodes and exact edge traversal count/first/last sequence labels"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A parallel run has two ready branches but the viewer selects one current node.",
+        "when": "The overlay derives current positions from the projection's active sets.",
+        "observe": "One genuinely runnable branch disappears from the current execution display.",
+        "expect": "Semantic validation rejects the single-cursor representation for parallel execution.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-004",
+        "assertion_id": "WF-ASSERT-VISUAL-004"
+      }
+    },
+    {
+      "id": "WF-VISUAL-005",
+      "title": "WF-VISUAL-005 \u2014 A historical diagram folds only the event",
+      "explanation_text": "A historical diagram folds only the event prefix through its labelled sequence. Definition nodes that exist later stay visible as not yet visited rather than disappearing or appearing completed.",
+      "worked_example": "Render issue triage at sequence 20 using only events 1 through 20; issue creation remains visible from the manifest as not yet visited, and the overlay is labelled `as of sequence 20`.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-005-3",
+          "text": "wayfoundry visualize <golden-run-id> --at 20 -> labelled sequence-20 overlay with future definition nodes not-yet-visited"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A historical view at sequence twenty incorporates an event from sequence twenty-one.",
+        "when": "The viewer rebuilds the run overlay for the requested boundary.",
+        "observe": "A future node appears visited before its first allowed event.",
+        "expect": "The view is rejected as an invalid historical projection.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-005",
+        "assertion_id": "WF-ASSERT-VISUAL-005"
+      }
+    },
+    {
+      "id": "WF-VISUAL-006",
+      "title": "WF-VISUAL-006 \u2014 Source links come directly from compiled source",
+      "explanation_text": "Source links come directly from compiled source maps and stay repository-relative. A viewer never reverse-engineers filenames from definition IDs or guesses missing paths.",
+      "worked_example": "Build a source link for issue triage from its recorded repository-relative graph.go range; when the source entry is removed, rendering omits the link instead of deriving a filename from the graph ID.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-006-2",
+          "text": "visualization source-link vector with present then removed source-map entry -> exact recorded link then explicit missing-source state"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A manifest node has no source entry but its identifier resembles a conventional path.",
+        "when": "The viewer attempts to create a source hyperlink.",
+        "observe": "Only an inferred filename is available, not a compiled source mapping.",
+        "expect": "The viewer omits the link and reports missing source metadata.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-006",
+        "assertion_id": "WF-ASSERT-VISUAL-006"
+      }
+    },
+    {
+      "id": "WF-VISUAL-007",
+      "title": "WF-VISUAL-007 \u2014 Visualization starts from the least sensitive view",
+      "explanation_text": "Visualization starts from the least sensitive view. Tooltips and exported diagrams pass through the same authorization and redaction decisions as JSON, so a different format cannot reveal hidden content.",
+      "worked_example": "Render the same approval through authorized inspection JSON, a tooltip, and an exported diagram; when proposal arguments are redacted in JSON, both visual forms omit the same arguments and state the redaction.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-007-2",
+          "text": "visualization authorization vector for approval payload -> JSON, tooltip, and export expose the same authorized field set"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A JSON response redacts an effect argument but the diagram tooltip includes it.",
+        "when": "Visualization authorization compares rendered fields with the authorized inspection view.",
+        "observe": "The alternate format exposes content unavailable through canonical JSON.",
+        "expect": "Rendering fails and the sensitive tooltip is never produced.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-007",
+        "assertion_id": "WF-ASSERT-VISUAL-007"
+      }
+    },
+    {
+      "id": "WF-VISUAL-008",
+      "title": "WF-VISUAL-008 \u2014 Layout is presentation state not workflow meaning",
+      "explanation_text": "Layout is presentation state, not workflow meaning. Coordinates may be cached by definition digest, but moving a node cannot change the canonical manifest or semantic digest.",
+      "worked_example": "Apply two different coordinate maps to the same golden manifest; both renders retain identical manifest bytes and definition digest, and an optional cache stores coordinates only under that digest key.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-008-3",
+          "text": "visualization layout-cache vector with two coordinate maps -> unchanged manifest/digest and cache key equal to definition_digest"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A user rearranges every node in the static graph viewer.",
+        "when": "The viewer saves coordinates for the current definition digest.",
+        "observe": "Only noncanonical presentation cache data changes for the local viewer.",
+        "expect": "Manifest bytes and definition_digest remain exactly unchanged after saving layout.",
+        "id": "WF-SCENARIO-EVIDENCE-VISUAL-008",
+        "assertion_id": "WF-ASSERT-VISUAL-008"
+      }
+    }
+  ]
+}

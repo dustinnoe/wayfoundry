@@ -1,0 +1,172 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-ARTIFACT",
+  "public_page": "docs/operate/observability-and-visualization.md",
+  "records": [
+    {
+      "id": "WF-ARTIFACT-001",
+      "title": "WF-ARTIFACT-001 \u2014 Large binary and durable evidence lives outside",
+      "explanation_text": "Large, binary, and durable evidence lives outside serialized workflow state. State and events carry a small artifact reference that can be authorized and verified independently.",
+      "worked_example": "The issue-triage summary evidence is stored as artifact bytes, while the run projection carries only its ArtifactRef instead of embedding the full binary content.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node attempts to place a two-megabyte binary report directly into state.",
+        "when": "State validation applies the inline and serialized-size limits.",
+        "observe": "The value exceeds the inline threshold and is durable evidence.",
+        "expect": "The write is rejected until bytes are committed as an artifact.",
+        "id": "WF-SCENARIO-EVIDENCE-ARTIFACT-001",
+        "assertion_id": "WF-ASSERT-ARTIFACT-001"
+      }
+    },
+    {
+      "id": "WF-ARTIFACT-002",
+      "title": "WF-ARTIFACT-002 \u2014 A public artifact reference contains stable identity",
+      "explanation_text": "A public artifact reference contains stable identity, version, integrity, media, size, role, and sensitivity metadata\u2014never a credential or storage locator. Application code remains independent of the backing store.",
+      "worked_example": "The golden ArtifactRef includes its digest, byte size, role, and classification but no bucket, key, filesystem path, signed URL, credential, or provider URI.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An ArtifactRef includes a signed object-store URL beside its digest.",
+        "when": "The closed public artifact schema validates the reference.",
+        "observe": "A time-limited credential and provider locator cross the application boundary.",
+        "expect": "Validation rejects the reference and does not expose the URL.",
+        "id": "WF-SCENARIO-EVIDENCE-ARTIFACT-002",
+        "assertion_id": "WF-ASSERT-ARTIFACT-002"
+      }
+    },
+    {
+      "id": "WF-ARTIFACT-003",
+      "title": "WF-ARTIFACT-003 \u2014 Artifact content is completely written and hashed",
+      "explanation_text": "Artifact content is completely written and hashed before any state or event can publish its reference. A visible reference therefore never points at partial or uncommitted bytes.",
+      "worked_example": "The golden event publishes the artifact reference only after the adapter's full byte commit and digest verification boundary has completed successfully and durably.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-artifact-003-3",
+          "text": "artifact commit-order fault vector -> bytes flushed, closed, hashed, and committed before artifact.committed or any state reference"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A transaction attempts to append artifact.committed before byte storage commit succeeds.",
+        "when": "The artifact and journal commit-order guard validates the operation.",
+        "observe": "The proposed public reference has no durable verified content behind it.",
+        "expect": "Event publication is blocked until hashing and byte commit finish.",
+        "id": "WF-SCENARIO-EVIDENCE-ARTIFACT-003",
+        "assertion_id": "WF-ASSERT-ARTIFACT-003"
+      }
+    },
+    {
+      "id": "WF-ARTIFACT-004",
+      "title": "WF-ARTIFACT-004 \u2014 Every artifact read rechecks both expected digest",
+      "explanation_text": "Every artifact read rechecks both expected digest and byte count. A mismatch is treated as a broken dependency and a security signal, not as ordinary missing data.",
+      "worked_example": "Changing one byte under the golden artifact identity causes the recomputed SHA-256 digest to differ even though the ArtifactRef remains unchanged.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/artifacts/tampered-bytes.bin"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Stored artifact bytes no longer match the reference digest after tampering.",
+        "when": "An authorized caller reads the artifact through its adapter.",
+        "observe": "Recomputed digest differs from the immutable expected digest.",
+        "expect": "The read returns dependency failure and emits a security alert.",
+        "id": "WF-SCENARIO-EVIDENCE-ARTIFACT-004",
+        "assertion_id": "WF-ASSERT-ARTIFACT-004"
+      }
+    },
+    {
+      "id": "WF-ARTIFACT-005",
+      "title": "WF-ARTIFACT-005 \u2014 Permission to inspect a run does not",
+      "explanation_text": "Permission to inspect a run does not automatically grant artifact bytes, and artifact retention can expire independently. Inspection returns safe metadata or a clear redacted placeholder in either case.",
+      "worked_example": "An operator sees the golden artifact's role, size, and sensitivity while restricted bytes remain unavailable; after expiry the same slot reports an expired placeholder.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/artifacts/unauthorized-or-expired.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A caller may inspect the run but is unauthorized for confidential artifact bytes.",
+        "when": "Inspection resolves the artifact reference under independent authorization.",
+        "observe": "Safe metadata is permitted while byte content is denied.",
+        "expect": "The response carries a redacted placeholder and no content locator.",
+        "id": "WF-SCENARIO-EVIDENCE-ARTIFACT-005",
+        "assertion_id": "WF-ASSERT-ARTIFACT-005"
+      }
+    },
+    {
+      "id": "WF-ARTIFACT-006",
+      "title": "WF-ARTIFACT-006 \u2014 Only private adapter records connect stable artifact",
+      "explanation_text": "Only private adapter records connect stable artifact identity and digest to physical storage. Resolution happens after authorization and before verified reading; public state never learns that location.",
+      "worked_example": "The golden ArtifactRef remains the same whether bytes live on the local filesystem or in object storage because only the adapter's private mapping changes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/artifacts/private-locator-record.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An event payload adds the object-store bucket and key for an artifact.",
+        "when": "Public event validation checks the locator-free ArtifactRef boundary.",
+        "observe": "Private adapter persistence details have leaked into canonical run history.",
+        "expect": "The event is rejected before the locator can be committed.",
+        "id": "WF-SCENARIO-EVIDENCE-ARTIFACT-006",
+        "assertion_id": "WF-ASSERT-ARTIFACT-006"
+      }
+    }
+  ]
+}

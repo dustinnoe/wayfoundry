@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wayfoundry:contract:acme:context:evidence-search:rank-evidence:view:v1",
+  "title": "Rank evidence model prompt view",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["problem", "evidence"],
+  "properties": {
+    "problem": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "evidence": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/evidence" } }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "path", "summary", "line", "rank"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "rank": { "type": "integer", "minimum": 0, "maximum": 32 }
+      }
+    }
+  }
+}

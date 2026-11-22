@@ -1,0 +1,163 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-CATEGORY",
+  "public_page": "docs/learn/graphs.md",
+  "records": [
+    {
+      "id": "WF-CATEGORY-001",
+      "title": "WF-CATEGORY-001 \u2014 An orchestrator coordinates child graphs and decisions",
+      "explanation_text": "An orchestrator coordinates child graphs and decisions but has no direct tool capability, keeping effects inside bounded task or context definitions.",
+      "worked_example": "Add tool.Call(createIssue.Tool) to the issue-triage orchestrator; category checking reports the direct tool edge and removes no restriction based on flow.Uses.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/orchestrator-tool/node_create.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An orchestrator declares and invokes a write tool.",
+        "when": "Capability analysis follows its node call graph. The action is evaluated under the exact WF-CATEGORY-001 rule.",
+        "observe": "The tool binding and invocation site are reported.",
+        "expect": "Compilation rejects both direct tool use and any tool-effect node in the orchestrator.",
+        "id": "WF-SCENARIO-EVIDENCE-CATEGORY-001",
+        "assertion_id": "WF-ASSERT-CATEGORY-001"
+      }
+    },
+    {
+      "id": "WF-CATEGORY-002",
+      "title": "WF-CATEGORY-002 \u2014 A context graph gathers or transforms information",
+      "explanation_text": "A context graph gathers or transforms information: it can call context children and use pure or read tools, but it cannot call tasks or orchestrators or bind mutating effects.",
+      "worked_example": "Change evidence-search to call resolve-issue and bind issues/create; compilation reports both the task child and write effect as category violations.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/context-write-and-task/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A context graph calls a task and declares a write tool.",
+        "when": "Child and effect capability checks run. The action is evaluated under the exact WF-CATEGORY-002 rule.",
+        "observe": "Both prohibited edges are captured. The evidence is retained for evaluating WF-CATEGORY-002 directly.",
+        "expect": "The graph is rejected before registry generation. The result preserves the safety boundary described by WF-CATEGORY-002.",
+        "id": "WF-SCENARIO-EVIDENCE-CATEGORY-002",
+        "assertion_id": "WF-ASSERT-CATEGORY-002"
+      }
+    },
+    {
+      "id": "WF-CATEGORY-003",
+      "title": "WF-CATEGORY-003 \u2014 A task performs one bounded unit of",
+      "explanation_text": "A task performs one bounded unit of work and can use declared tools or context children; task-to-task and task-to-orchestrator composition are routed through an orchestrator in this version.",
+      "worked_example": "A task fixture that calls evidence-search and its declared issues/create tool passes; adding a direct call to another task is rejected and must instead be coordinated by an orchestrator.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/task-calls-context-and-tool/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/task-calls-task/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A task references another task through flow.Call.",
+        "when": "Category compatibility is checked. The action is evaluated under the exact WF-CATEGORY-003 rule.",
+        "observe": "Caller and child category metadata are inspected. The evidence is retained for evaluating WF-CATEGORY-003 directly.",
+        "expect": "The direct task-to-task call is rejected with guidance to coordinate through an orchestrator.",
+        "id": "WF-SCENARIO-EVIDENCE-CATEGORY-003",
+        "assertion_id": "WF-ASSERT-CATEGORY-003"
+      }
+    },
+    {
+      "id": "WF-CATEGORY-004",
+      "title": "WF-CATEGORY-004 \u2014 Child calls use a generated exact-major reference",
+      "explanation_text": "Child calls use a generated exact-major reference and typed mapper and merger, so runtime data cannot choose an arbitrary definition.",
+      "worked_example": "Replace evidenceSearch.V1 with a string graph ID read from input; checking rejects both dynamic selection and the missing typed contract mapping.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/dynamic-child-id/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A call attempts to select a child from a runtime string.",
+        "when": "Static call binding and type mapping are analyzed.",
+        "observe": "Child reference type and major identity are captured.",
+        "expect": "Compilation fails because no exact generated major reference or typed mapping exists.",
+        "id": "WF-SCENARIO-EVIDENCE-CATEGORY-004",
+        "assertion_id": "WF-ASSERT-CATEGORY-004"
+      }
+    },
+    {
+      "id": "WF-CATEGORY-005",
+      "title": "WF-CATEGORY-005 \u2014 A child shares the parent's remaining resource",
+      "explanation_text": "A child shares the parent's remaining resource envelope and can tighten it, but cannot regain time, calls, transitions, or other budget the parent no longer has.",
+      "worked_example": "Call a child with ten model calls requested when the parent has three remaining; the child resolves to at most three rather than ten.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/child-budget-narrowing/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A parent has three model calls remaining and the child declaration asks for a ceiling of ten.",
+        "when": "The child execution envelope is resolved. The action is evaluated under the exact WF-CATEGORY-005 rule.",
+        "observe": "Parent remainder, child request, and effective child budget are compared.",
+        "expect": "The child receives three model calls and cannot widen the inherited remainder.",
+        "id": "WF-SCENARIO-EVIDENCE-CATEGORY-005",
+        "assertion_id": "WF-ASSERT-CATEGORY-005"
+      }
+    },
+    {
+      "id": "WF-CATEGORY-006",
+      "title": "WF-CATEGORY-006 \u2014 A child terminal failure remains a typed",
+      "explanation_text": "A child terminal failure remains a typed outcome at the call boundary; the parent either handles or propagates it and cannot silently report success.",
+      "worked_example": "Make resolve-issue fail validation; the orchestrator call node records failed and its success merge does not run. The recorded result makes the WF-CATEGORY-006 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/category/child-failure/expected-events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A called child graph terminates with a structured validation failure.",
+        "when": "Control returns to the parent call node. The action is evaluated under the exact WF-CATEGORY-006 rule.",
+        "observe": "Merge invocation, parent route, and terminal statuses are recorded.",
+        "expect": "The success merger is skipped and the failure remains visible to or propagates from the parent.",
+        "id": "WF-SCENARIO-EVIDENCE-CATEGORY-006",
+        "assertion_id": "WF-ASSERT-CATEGORY-006"
+      }
+    }
+  ]
+}

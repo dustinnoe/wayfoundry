@@ -1,0 +1,31 @@
+{
+  "schema_version": "0.1.0-draft",
+  "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+  "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+  "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+  "tool_id": "acme/tool/search/code/v1",
+  "status": "ok",
+  "effects": ["read"],
+  "resource_scopes": ["repository:acme/wayfoundry"],
+  "observed_at": "2026-11-21T15:00:10Z",
+  "output": {
+    "hits": [
+      {
+        "path": "internal/runtime/resume.go",
+        "line": 84,
+        "summary": "State is dereferenced before the compatibility guard."
+      },
+      {
+        "path": "internal/runtime/resume_test.go",
+        "line": 117,
+        "summary": "The nil-state recovery case has no test."
+      }
+    ]
+  },
+  "retry": {
+    "policy": "safe_retry",
+    "attempt": 1,
+    "may_retry_automatically": true
+  },
+  "artifact_refs": []
+}

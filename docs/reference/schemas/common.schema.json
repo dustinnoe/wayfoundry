@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/common.schema.json",
+  "title": "Wayfoundry Common Contract Types",
+  "description": "Shared primitive and enum definitions for Wayfoundry 0.1 draft contracts.",
+  "$defs": {
+    "schema_version": {
+      "const": "0.1.0-draft"
+    },
+    "uuid_v7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{0,8}[1-9])?Z$"
+    },
+    "ijson_uint": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "graph_category": {
+      "enum": ["orchestrator", "task", "context"]
+    },
+    "graph_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*$"
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*#[a-z0-9][a-z0-9_]*$"
+    },
+    "tool_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*/tool/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*$"
+    },
+    "effect": {
+      "enum": ["pure", "read", "write", "communicate", "destroy"]
+    },
+    "effects": {
+      "type": "array",
+      "enum": [
+        ["pure"],
+        ["read"],
+        ["write"],
+        ["communicate"],
+        ["read", "write"],
+        ["read", "communicate"],
+        ["write", "communicate"],
+        ["read", "write", "communicate"],
+        ["write", "destroy"],
+        ["read", "write", "destroy"],
+        ["write", "communicate", "destroy"],
+        ["read", "write", "communicate", "destroy"]
+      ]
+    },
+    "run_status": {
+      "enum": [
+        "queued",
+        "running",
+        "waiting_approval",
+        "suspended",
+        "succeeded",
+        "empty",
+        "failed",
+        "partially_completed",
+        "outcome_unknown",
+        "cancelled"
+      ]
+    },
+    "node_status": {
+      "enum": [
+        "pending",
+        "ready",
+        "running",
+        "waiting_approval",
+        "succeeded",
+        "empty",
+        "failed",
+        "partially_completed",
+        "skipped",
+        "cancelled",
+        "outcome_unknown"
+      ]
+    },
+    "outcome_status": {
+      "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown"]
+    },
+    "tool_outcome_status": {
+      "enum": ["ok", "empty", "partial", "failed", "unknown"]
+    },
+    "approval_status": {
+      "enum": ["pending", "approved", "rejected", "expired", "cancelled", "superseded"]
+    },
+    "graph_status": {
+      "enum": ["running", "waiting_approval", "succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "cancelled"]
+    },
+    "failure_kind": {
+      "enum": [
+        "validation",
+        "authentication",
+        "authorization",
+        "approval_required",
+        "not_found",
+        "conflict",
+        "rate_limited",
+        "timeout",
+        "cancelled",
+        "budget_exhausted",
+        "dependency",
+        "permanent",
+        "bug",
+        "incompatible_definition"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "resource_scope_templates": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "pattern": "^[a-z][a-z0-9_-]{0,63}:(?:[a-z][a-z0-9_.-]{0,63}|\\{[a-z][a-z0-9_]*\\})(?:/(?:[a-z][a-z0-9_.-]{0,63}|\\{[a-z][a-z0-9_]*\\})){0,31}$"
+      },
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueItems": true
+    },
+    "resource_scopes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "allOf": [
+          {
+            "pattern": "^[a-z][a-z0-9_-]{0,63}:(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+(?:/(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+)*$"
+          },
+          {
+            "not": {
+              "pattern": ":(?:\\.|\\.\\.)(?:/|$)|/(?:\\.|\\.\\.)(?:/|$)"
+            }
+          },
+          {
+            "not": {
+              "pattern": "%(?:2[D-F]|3[0-9]|4[1-9A-F]|5[0-9A]|5F|6[1-9A-F]|7[0-9A]|7E)"
+            }
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueItems": true
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": {
+          "enum": ["run", "graph", "node", "edge", "model", "tool", "approval", "effect", "checkpoint", "artifact", "recovery"]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "definition_pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "digest"],
+      "properties": {
+        "id": { "$ref": "#/$defs/graph_id" },
+        "digest": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "principal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["principal_id", "principal_class", "authentication_method", "assurance"],
+      "properties": {
+        "principal_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]*:[A-Za-z0-9][A-Za-z0-9._@-]*$"
+        },
+        "principal_class": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "authentication_method": {
+          "enum": ["oidc", "mtls", "api_key", "workload_identity"]
+        },
+        "assurance": {
+          "enum": ["low", "substantial", "high"]
+        }
+      }
+    }
+  }
+}

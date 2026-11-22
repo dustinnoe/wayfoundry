@@ -1,0 +1,11 @@
+Rank the following evidence for the reported problem.
+
+Problem:
+{{ view.problem }}
+
+Evidence, already ordered deterministically:
+{{#each view.evidence as item}}
+- {{ item.source }} | {{ item.path }}:{{ item.line }} | {{ item.summary }}
+{{/each}}
+
+Return only the validated RankedEvidence response contract.

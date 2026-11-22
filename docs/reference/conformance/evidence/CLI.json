@@ -1,0 +1,151 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-CLI",
+  "public_page": "docs/build/inspection.md",
+  "records": [
+    {
+      "id": "WF-CLI-001",
+      "title": "WF-CLI-001 \u2014 Every command explains itself and read-only commands",
+      "explanation_text": "Every command explains itself, and read-only commands can return undecorated structured JSON. People and automation can use the same executable without scraping terminal formatting.",
+      "worked_example": "wayfoundry inspect --help describes the complete command, while wayfoundry manifest --format json writes only canonical schema-versioned JSON to standard output for automation.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/inspection.md#evidence-vector-wf-cli-001-1",
+          "text": "wayfoundry manifest --format json -> complete canonical schema-versioned manifest on stdout with no American National Standards Institute (ANSI) terminal decoration or diagnostic text; wayfoundry manifest --help -> usage and options"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A read-only manifest command emits terminal color-control codes around its JSON output.",
+        "when": "A conformance client parses standard output as canonical JSON.",
+        "observe": "Terminal decoration makes the byte stream invalid JSON.",
+        "expect": "Command-line-interface conformance fails until decoration is removed from JSON mode.",
+        "id": "WF-SCENARIO-EVIDENCE-CLI-001",
+        "assertion_id": "WF-ASSERT-CLI-001"
+      }
+    },
+    {
+      "id": "WF-CLI-002",
+      "title": "WF-CLI-002 \u2014 Exit codes group outcomes into stable categories",
+      "explanation_text": "Exit codes group outcomes into stable categories for scripts: success, input, policy, compatibility, dependency, run failure, and unexpected internal failure. Commands do not invent per-command numeric meanings.",
+      "worked_example": "An invalid flag exits 2, denied approval exits 3, incompatible resume exits 4, and a waited run ending failed exits 6.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/cli/exit-code-matrix.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A resume command detects a definition compatibility mismatch.",
+        "when": "The command maps its structured failure to process exit status.",
+        "observe": "The failure belongs to compatibility rather than usage or dependency availability.",
+        "expect": "The process exits with code four and preserves structured diagnostics.",
+        "id": "WF-SCENARIO-EVIDENCE-CLI-002",
+        "assertion_id": "WF-ASSERT-CLI-002"
+      }
+    },
+    {
+      "id": "WF-CLI-003",
+      "title": "WF-CLI-003 \u2014 Noninteractive commands never stop to ask a",
+      "explanation_text": "Noninteractive commands never stop to ask a question. Dangerous generation or approval actions require both a named target and explicit confirmation, making unattended automation fail closed.",
+      "worked_example": "Piping input to a destructive command without --yes returns a usage failure immediately; adding --yes and the exact definition target allows evaluation.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/inspection.md#evidence-vector-wf-cli-003-1",
+          "text": "wayfoundry destroy acme/task/resolve-issue/v1 --yes -> exit 0"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Standard input is not a terminal and a destroy command omits --yes.",
+        "when": "The CLI evaluates confirmation before planning destructive work.",
+        "observe": "No interactive confirmation can be safely obtained in this process.",
+        "expect": "The command exits two without prompting or changing files.",
+        "id": "WF-SCENARIO-EVIDENCE-CLI-003",
+        "assertion_id": "WF-ASSERT-CLI-003"
+      }
+    },
+    {
+      "id": "WF-CLI-004",
+      "title": "WF-CLI-004 \u2014 Offline build and inspection commands are deterministic",
+      "explanation_text": "Offline build and inspection commands are deterministic and do not contact external services. Compilation stages the whole generated set beside its destination and replaces it atomically only after success.",
+      "worked_example": "Running compile twice over unchanged issue-triage source emits identical registry, schemas, and manifest. Killing compilation before replacement leaves the prior complete set intact.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/cli/atomic-compile-failure.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Compilation fails after staging a new manifest but before staging all schemas.",
+        "when": "The atomic generated-output transaction aborts before replacing the complete destination set.",
+        "observe": "The destination still contains the complete previous generated set.",
+        "expect": "No mixed old-and-new output becomes visible and no network request occurs.",
+        "id": "WF-SCENARIO-EVIDENCE-CLI-004",
+        "assertion_id": "WF-ASSERT-CLI-004"
+      }
+    },
+    {
+      "id": "WF-CLI-005",
+      "title": "WF-CLI-005 \u2014 Machine output is canonical versioned JSON on",
+      "explanation_text": "Machine output is canonical versioned JSON on standard output, while human diagnostics use standard error. Secret values and approval tokens never appear on either channel.",
+      "worked_example": "A failed approval command writes a safe structured failure to stdout in JSON mode and a redacted diagnostic to stderr; the supplied token is absent from both.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/cli/stdout-stderr-redaction.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A JSON-mode command writes a warning before its JSON on standard output.",
+        "when": "Automation parses stdout and separately captures diagnostics from stderr.",
+        "observe": "The warning corrupts canonical machine output even though no secret leaked.",
+        "expect": "CLI conformance fails until the warning moves to standard error.",
+        "id": "WF-SCENARIO-EVIDENCE-CLI-005",
+        "assertion_id": "WF-ASSERT-CLI-005"
+      }
+    },
+    {
+      "id": "WF-CLI-006",
+      "title": "WF-CLI-006 \u2014 Starting a run returns after acceptance unless",
+      "explanation_text": "Starting a run returns after acceptance unless the caller explicitly waits. Wait mode follows the run to a terminal state and converts every non-success terminal result to the stable run-failure exit category.",
+      "worked_example": "wayfoundry run accepts issue triage and exits 0 while work continues. With --wait, a terminal failed or outcome_unknown run exits 6.",
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/inspection.md#evidence-vector-wf-cli-006-1",
+          "text": "wayfoundry run acme/orchestrator/issue-triage/v1 --input issue.json -> exit 0 immediately after acceptance"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/inspection.md#evidence-vector-wf-cli-006-2",
+          "text": "wayfoundry run acme/orchestrator/issue-triage/v1 --input issue.json --wait -> exit 6 when terminal status is failed"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A run request is accepted and later reaches failed status.",
+        "when": "One caller uses default mode and another equivalent caller uses --wait.",
+        "observe": "Default mode exits after acceptance while wait mode observes terminal failure.",
+        "expect": "Default mode exits zero and wait mode exits six.",
+        "id": "WF-SCENARIO-EVIDENCE-CLI-006",
+        "assertion_id": "WF-ASSERT-CLI-006"
+      }
+    }
+  ]
+}

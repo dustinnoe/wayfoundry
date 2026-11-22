@@ -1,0 +1,22 @@
+{
+  "schema_version": "0.1.0-draft",
+  "outcome_id": "01a1fea0-e640-7302-8000-000000000001",
+  "operation_id": "01a1fe9f-1180-7202-8000-000000000001",
+  "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+  "tool_id": "acme/tool/issues/create/v1",
+  "status": "ok",
+  "effects": ["write"],
+  "resource_scopes": ["issues:acme/wayfoundry"],
+  "observed_at": "2026-11-21T15:01:12Z",
+  "output": {
+    "issue_id": "ACME-482",
+    "url": "https://issues.acme.example/ACME-482",
+    "created": true
+  },
+  "retry": {
+    "policy": "idempotency_key",
+    "attempt": 1,
+    "may_retry_automatically": true
+  },
+  "artifact_refs": []
+}

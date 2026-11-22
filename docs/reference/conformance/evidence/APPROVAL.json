@@ -1,0 +1,450 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-APPROVAL",
+  "public_page": "docs/operate/effects-and-approvals.md",
+  "records": [
+    {
+      "id": "WF-APPROVAL-001",
+      "title": "WF-APPROVAL-001 \u2014 An approval digest seals the exact operation",
+      "explanation_text": "An approval digest seals the exact operation, tool, arguments, effects, scopes, preview, requester, policy, build, configuration, and expiry that a person reviewed.",
+      "worked_example": "Recompute the golden approval binding from its canonical fields, then change one argument byte and show the recorded decision no longer binds.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/check_docs.py"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A persisted approval and decision repeat one canonical binding digest.",
+        "when": "Any bound field is changed before resume and the digest is recomputed.",
+        "observe": "The proposal, decision, and event digest comparison no longer agrees.",
+        "expect": "Resume returns stale or conflict and the effect is not started.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-001",
+        "assertion_id": "WF-ASSERT-APPROVAL-001"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-002",
+      "title": "WF-APPROVAL-002 \u2014 Writes communications and destructive actions pause for",
+      "explanation_text": "Writes, communications, and destructive actions pause for approval unless trusted policy grants a narrowly matched waiver that workflow or model data cannot enlarge.",
+      "worked_example": "Request issue creation under the development policy and observe a human-review wait; inject a model output saying approved and show it has no waiver authority.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A write has no trusted waiver matching principal, action, resource, environment, definition, and validity window.",
+        "when": "Graph state or model output attempts to skip approval.",
+        "observe": "Policy evaluation ignores the untrusted value and emits an approval request.",
+        "expect": "The run waits and no adapter call occurs.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-002",
+        "assertion_id": "WF-ASSERT-APPROVAL-002"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-003",
+      "title": "WF-APPROVAL-003 \u2014 High-impact approvals show a bounded target destruction",
+      "explanation_text": "High-impact approvals show a bounded target: destruction identifies exactly what will be removed, and communication identifies the destination class and content digest.",
+      "worked_example": "Submit a destroy proposal whose preview says only allow all and verify validation rejects it before an approval record is created.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-003-2",
+          "text": "destroy preview {summary:'allow all'} -> invalid_approval_preview"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-003-3",
+          "text": "communicate preview missing destination_class -> invalid_approval_preview"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A destroy or communicate operation has an unbounded or incomplete preview.",
+        "when": "The runtime validates the preview before requesting approval.",
+        "observe": "The required bounded target or destination/content digest is absent.",
+        "expect": "No approval is published and the operation fails closed.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-003",
+        "assertion_id": "WF-ASSERT-APPROVAL-003"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-004",
+      "title": "WF-APPROVAL-004 \u2014 Reviewers receive enough safe context to understand",
+      "explanation_text": "Reviewers receive enough safe context to understand an action while secrets are replaced by classification, a safe digest, and an omission reason.",
+      "worked_example": "Build an approval preview containing a credential field and verify the reviewer sees its classification and omission reason rather than the credential.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-004-3",
+          "text": "approval preview secret field -> redacted classification+digest+reason"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An approval input mixes actionable facts with sensitive values.",
+        "when": "Redaction policy creates the persisted reviewer view. The action is evaluated under the exact WF-APPROVAL-004 rule.",
+        "observe": "The action, scope, and consequences remain understandable, while each omitted sensitive value is accounted for safely.",
+        "expect": "No secret appears in approval records, events, or inspection output.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-004",
+        "assertion_id": "WF-ASSERT-APPROVAL-004"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-005",
+      "title": "WF-APPROVAL-005 \u2014 Approval has one compare-and-swap decision from pending",
+      "explanation_text": "Approval has one compare-and-swap decision from pending; human and runtime terminal decisions carry different, explicit evidence and cannot contradict the record status.",
+      "worked_example": "Approve the golden pending record once, then race an expiry transition and verify only one terminal status wins with the matching decision fields.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Two actors concurrently try to move one pending approval to different terminal statuses.",
+        "when": "Both issue compare-and-swap decisions against the same record version.",
+        "observe": "One transition commits; the other sees conflict, and the winner's source/principal fields match its status class.",
+        "expect": "The record never contains two decisions or a mismatched status and binding.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-005",
+        "assertion_id": "WF-ASSERT-APPROVAL-005"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-006",
+      "title": "WF-APPROVAL-006 \u2014 The approver is authenticated and independently authorized",
+      "explanation_text": "The approver is authenticated and independently authorized for this graph, tool, effects, scopes, and environment; self-approval stays off unless the matched rule explicitly enables it.",
+      "worked_example": "Have the requesting workload submit its own approval under a rule without self-approval and verify denial; repeat with an authorized human principal and record the decision-time rule.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A deciding principal is unauthenticated, has the wrong class or grant, or is the requester without an explicit self-approval rule.",
+        "when": "The approval decision is authorized against current policy.",
+        "observe": "No matching approve grant and rule evidence can be recorded.",
+        "expect": "The decision is not committed; the approval remains pending until a valid principal decides it or a defined runtime terminal transition occurs.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-006",
+        "assertion_id": "WF-ASSERT-APPROVAL-006"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-007",
+      "title": "WF-APPROVAL-007 \u2014 Approval decisions use caller idempotency so a",
+      "explanation_text": "Approval decisions use caller idempotency so a repeated identical request returns one record, while reuse of the key for another decision is a conflict.",
+      "worked_example": "Send approve twice with key decision-42 and identical content, then send reject with the same key and compare results. The recorded result makes the WF-APPROVAL-007 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/resume-record.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-007-2",
+          "text": "approve(key=decision-42), approve(key=decision-42), reject(key=decision-42) -> same record, same record, conflict"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A client has a stable decision idempotency key for one approval.",
+        "when": "It repeats an identical decision and then submits a different decision under that key.",
+        "observe": "The duplicate returns the original identity without another event; the changed decision reports conflict.",
+        "expect": "Only one terminal decision is durable. The result preserves the safety boundary described by WF-APPROVAL-007.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-007",
+        "assertion_id": "WF-ASSERT-APPROVAL-007"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-008",
+      "title": "WF-APPROVAL-008 \u2014 An approval is permission for one bound",
+      "explanation_text": "An approval is permission for one bound operation only; changed arguments, scopes, retries that alter binding, and future operations need fresh approval.",
+      "worked_example": "Approve issue creation for acme/wayfoundry, then change the repository to acme/private under the same approval ID and verify it cannot start.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An approved record is bound to one operation and normalized resource scope.",
+        "when": "Another operation or changed scope presents that approval.",
+        "observe": "Operation and binding identities do not match the approved record.",
+        "expect": "The effect is blocked and a fresh approval is required.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-008",
+        "assertion_id": "WF-ASSERT-APPROVAL-008"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-009",
+      "title": "WF-APPROVAL-009 \u2014 Immediately before an effect begins the runtime",
+      "explanation_text": "Immediately before an effect begins, the runtime rechecks that approval is current and bound and that present policy still authorizes the action.",
+      "worked_example": "Approve issue creation, revoke the workload's write grant, and confirm effect start is denied despite the earlier approval. The recorded result makes the WF-APPROVAL-009 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A valid approval exists but authorization policy has changed to deny the operation.",
+        "when": "The runtime performs its effect-start checks. The action is evaluated under the exact WF-APPROVAL-009 rule.",
+        "observe": "The fresh authorization decision is denial and no effect.started event appears.",
+        "expect": "Approval does not override the later denial. The result preserves the safety boundary described by WF-APPROVAL-009.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-009",
+        "assertion_id": "WF-ASSERT-APPROVAL-009"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-010",
+      "title": "WF-APPROVAL-010 \u2014 Approval expiry uses the persisted UTC deadline",
+      "explanation_text": "Approval expiry uses the persisted UTC deadline and trusted time, and startup recovery expires overdue requests before any related effect can be scheduled.",
+      "worked_example": "Stop while an approval is pending, advance trusted time beyond expires_at, restart, and verify expiry commits before ready work is rebuilt.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-010-3",
+          "text": "recovery clock=after expires_at -> approval.expired before effect scheduling"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A checkpoint retains a pending approval whose persisted UTC deadline has passed during downtime.",
+        "when": "Recovery classifies approvals using its trusted clock. The action is evaluated under the exact WF-APPROVAL-010 rule.",
+        "observe": "A runtime-sourced expiry decision is committed before any effect work becomes claimable.",
+        "expect": "The expired approval can never start the operation.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-010",
+        "assertion_id": "WF-ASSERT-APPROVAL-010"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-011",
+      "title": "WF-APPROVAL-011 \u2014 A run waiting for a decision exposes",
+      "explanation_text": "A run waiting for a decision exposes that status and checkpoints the existing approval and operation references so restart restores the same request.",
+      "worked_example": "Inspect the golden waiting checkpoint, restart recovery, and compare approval and operation IDs before and after. The recorded result makes the WF-APPROVAL-011 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A run and node are waiting_approval at a committed checkpoint.",
+        "when": "The process restarts and recovers that checkpoint. The action is evaluated under the exact WF-APPROVAL-011 rule.",
+        "observe": "The same approval and operation references remain pending with no duplicate request event.",
+        "expect": "Inspection continues to show waiting_approval until one terminal decision occurs.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-011",
+        "assertion_id": "WF-ASSERT-APPROVAL-011"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-012",
+      "title": "WF-APPROVAL-012 \u2014 Rejection ends the waiting node with an",
+      "explanation_text": "Rejection ends the waiting node with an approval-required failure, creates no successor, and leaves any later attempt to a separate run and operation.",
+      "worked_example": "Reject the issue-creation approval and assert no create adapter call or downstream confirm node is scheduled. The recorded result makes the WF-APPROVAL-012 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/failure.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-012-3",
+          "text": "reject golden approval -> node failed approval_required, adapter_calls=0, successors=0"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node is suspended on a pending write approval.",
+        "when": "An authorized principal rejects the request. The action is evaluated under the exact WF-APPROVAL-012 rule.",
+        "observe": "The approval becomes rejected, the node records approval_required, and no successor or effect start appears.",
+        "expect": "The rejected operation cannot be continued through a graph branch.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-012",
+        "assertion_id": "WF-ASSERT-APPROVAL-012"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-013",
+      "title": "WF-APPROVAL-013 \u2014 Run cancellation atomically closes pending approvals and",
+      "explanation_text": "Run cancellation atomically closes pending approvals and operations that have not begun, but it cannot pretend an already started external action was cancelled.",
+      "worked_example": "Cancel once before effect.started and once after it; compare the first operation's cancelled status with the second operation's retained crash-window certainty.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-013-3",
+          "text": "cancellation timing matrix before-start|after-start -> cancelled|classify external outcome"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A run has one pending approval and another operation already marked started.",
+        "when": "A durable cancellation commits. The action is evaluated under the exact WF-APPROVAL-013 rule.",
+        "observe": "Pending approval and unstarted work become cancelled while the started operation remains subject to completion or unknown classification.",
+        "expect": "Cancellation never erases possible external work. The result preserves the safety boundary described by WF-APPROVAL-013.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-013",
+        "assertion_id": "WF-ASSERT-APPROVAL-013"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-014",
+      "title": "WF-APPROVAL-014 \u2014 Any material change to what is being",
+      "explanation_text": "Any material change to what is being approved retires the old request and creates a new approval identity rather than editing consent in place.",
+      "worked_example": "Change the issue body after approval.requested and verify the first record becomes superseded and a new approval ID binds the new argument digest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-014-3",
+          "text": "mutate bound preview -> old status=superseded and new approval_id"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A pending request's input, preview, scope, tool digest, policy binding, or expiry needs to change.",
+        "when": "The runtime prepares the changed proposal. The action is evaluated under the exact WF-APPROVAL-014 rule.",
+        "observe": "The old request gets a runtime-sourced superseded decision and the replacement has a distinct ID and digest.",
+        "expect": "No decision on the old request authorizes the changed operation.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-014",
+        "assertion_id": "WF-ASSERT-APPROVAL-014"
+      }
+    },
+    {
+      "id": "WF-APPROVAL-015",
+      "title": "WF-APPROVAL-015 \u2014 Approval request and decision evidence remains available",
+      "explanation_text": "Approval request and decision evidence remains available for at least as long as the operation it justified, even if ordinary run events expire sooner.",
+      "worked_example": "Apply a retention policy that compacts normal events after 30 days but keeps operation evidence for 90 days and verify its approval evidence is still queryable on day 60.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-015-2",
+          "text": "retention sweep event_retention=30d, operation_retention=90d at day 60 -> approval retained"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Operation evidence has a longer retention horizon than ordinary run events.",
+        "when": "Compaction reaches an approval-linked event and record before the operation horizon.",
+        "observe": "The approval request, terminal decision, binding, and authorization evidence remain accessible.",
+        "expect": "An auditor can reconstruct why the retained operation was allowed.",
+        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-015",
+        "assertion_id": "WF-ASSERT-APPROVAL-015"
+      }
+    }
+  ]
+}

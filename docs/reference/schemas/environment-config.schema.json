@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/environment-config.schema.json",
+  "title": "Wayfoundry environment overlay",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": "0.1.0-draft" },
+    "durability": { "enum": ["L1", "L2"] },
+    "limits": { "$ref": "application-config.schema.json#/$defs/limits" },
+    "storage": { "$ref": "application-config.schema.json#/$defs/storage" },
+    "adapters": {
+      "type": "object",
+      "propertyNames": { "$ref": "application-config.schema.json#/$defs/adapter_key" },
+      "additionalProperties": { "$ref": "application-config.schema.json#/$defs/adapter" }
+    },
+    "model_providers": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+      "additionalProperties": { "$ref": "application-config.schema.json#/$defs/adapter" }
+    },
+    "disabled_model_profiles": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 128,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" }
+    },
+    "require_approval_for": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["read", "write", "communicate", "destroy"] }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "durability": { "const": "L1" } },
+        "required": ["durability"]
+      },
+      "then": { "not": { "required": ["storage"] } }
+    }
+  ]
+}

@@ -1,0 +1,478 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-RECOVERY",
+  "public_page": "docs/operate/recovery.md",
+  "records": [
+    {
+      "id": "WF-RECOVERY-001",
+      "title": "WF-RECOVERY-001 \u2014 Startup recovery accounts for every discovered nonterminal",
+      "explanation_text": "Startup recovery accounts for every discovered nonterminal run before the normal scheduler can claim any of their work. This keeps the WF-RECOVERY-001 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Open a store with one recoverable run, one incompatible run, and one corrupt run, then show each is resumed, suspended, or failed before the first ordinary claim.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-001-2",
+          "text": "startup recovery with three nonterminal runs -> decisions for all three precede scheduler.enabled"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The store contains several nonterminal runs after an unclean shutdown.",
+        "when": "A new owner acquires the store and performs startup recovery.",
+        "observe": "Every run receives a completed recovery action or explicit suspended/failed status before scheduler enablement.",
+        "expect": "No orphaned ready item is claimed early. The result preserves the safety boundary described by WF-RECOVERY-001.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-001",
+        "assertion_id": "WF-ASSERT-RECOVERY-001"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-002",
+      "title": "WF-RECOVERY-002 \u2014 Recovered ready work is accepted only after",
+      "explanation_text": "Recovered ready work is accepted only after it agrees with the verified checkpoint, replayed events, and pinned definition. This keeps the WF-RECOVERY-002 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Add a forged ready row for a node absent from the checkpoint frontier and verify recovery quarantines the mismatch instead of executing it.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-002-3",
+          "text": "inject unmatched ready_work row -> recovery conflict and adapter_calls=0"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A materialized ready queue contains an entry not justified by checkpoint state, later events, or definition pins.",
+        "when": "Recovery validates scheduler continuation data. The action is evaluated under the exact WF-RECOVERY-002 rule.",
+        "observe": "Structural key, input digest, or node identity comparison fails.",
+        "expect": "The row is not claimed and the run follows the corruption/conflict path.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-002",
+        "assertion_id": "WF-ASSERT-RECOVERY-002"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-003",
+      "title": "WF-RECOVERY-003 \u2014 A damaged newest checkpoint can be skipped",
+      "explanation_text": "A damaged newest checkpoint can be skipped only when an older checkpoint verifies and the complete intervening event history can replay cleanly; the damaged record remains reported.",
+      "worked_example": "Corrupt the newest snapshot digest, retain an older checkpoint and all later events, and recover the same projection while marking the corrupt snapshot quarantined.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-003-3",
+          "text": "corrupt latest snapshot_digest with intact prior checkpoint+journal -> verified fallback plus quarantine alert"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The latest checkpoint fails digest validation, but an older one and every required subsequent event are intact.",
+        "when": "Recovery replays from the older checkpoint in isolation.",
+        "observe": "Replay reproduces a valid projection and the newest checkpoint is quarantined and reported.",
+        "expect": "Recovery may continue from the verified combination without hiding corruption.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-003",
+        "assertion_id": "WF-ASSERT-RECOVERY-003"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-004",
+      "title": "WF-RECOVERY-004 \u2014 When no trustworthy checkpoint and history can",
+      "explanation_text": "When no trustworthy checkpoint and history can reconstruct a run, ordinary corruption becomes dependency failure, while any unresolved external action preserves an unknown outcome.",
+      "worked_example": "Delete required event history for two runs, one with no in-doubt operation and one with effect.started only, then compare their terminal statuses.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/failure.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/run-projection.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-004-3",
+          "text": "unrecoverable history matrix no_effect|in_doubt_effect -> failed(dependency)|outcome_unknown"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "No checkpoint/history combination passes verification for a nonterminal run.",
+        "when": "Recovery classifies whether an external effect remains in doubt.",
+        "observe": "The no-effect case has dependency evidence; the in-doubt case lists the unknown operation.",
+        "expect": "The runtime never reports a false ordinary failure for uncertain external work.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-004",
+        "assertion_id": "WF-ASSERT-RECOVERY-004"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-005",
+      "title": "WF-RECOVERY-005 \u2014 Recovery reuses durable completed results and schedules",
+      "explanation_text": "Recovery reuses durable completed results and schedules only work that lacks proof of completion. This keeps the WF-RECOVERY-005 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Restart after code search, docs search, and model ranking have completed but before their join commits; verify their handlers and provider calls are not repeated.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-005-3",
+          "text": "restart before merge join -> completed branch/model adapter call deltas=0"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A checkpoint retains completed branch results that their successor has not consumed.",
+        "when": "Recovery rebuilds the frontier and join work. The action is evaluated under the exact WF-RECOVERY-005 rule.",
+        "observe": "The retained results feed the join and completed handler, model, and effect call counts do not increase.",
+        "expect": "Only unproven work becomes ready. The result preserves the safety boundary described by WF-RECOVERY-005.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-005",
+        "assertion_id": "WF-ASSERT-RECOVERY-005"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-006",
+      "title": "WF-RECOVERY-006 \u2014 Each recovery pass is an identifiable audited",
+      "explanation_text": "Each recovery pass is an identifiable audited action tied to one owner epoch, with lifecycle events, counts, and a structured problem when incomplete.",
+      "worked_example": "Force one operation reconciliation to fail during recovery and inspect the recovery ID, epoch, start/completion events, action totals, and failure payload.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-data.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-006-2",
+          "text": "wayfoundry recover --inject reconcile-unavailable -> UUIDv7 recovery_id, paired events, counts, structured failure"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Startup recovery discovers work and one action cannot complete.",
+        "when": "The recovery pass runs under the current owner epoch.",
+        "observe": "Correlated start and completion facts include a UUIDv7 identity, epoch, action counts, and failure details.",
+        "expect": "Operators can distinguish and audit that incomplete pass.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-006",
+        "assertion_id": "WF-ASSERT-RECOVERY-006"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-007",
+      "title": "WF-RECOVERY-007 \u2014 Running recovery again over the same durable",
+      "explanation_text": "Running recovery again over the same durable facts reuses known terminal decisions and does not duplicate approvals, ready entries, or external calls.",
+      "worked_example": "Run recovery twice from the waiting-approval fixture and compare one approval ID, one ready frontier, and unchanged adapter call count.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-007-3",
+          "text": "recover twice from identical store -> duplicate approvals=0, duplicate ready=0, adapter delta=0"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A first recovery pass has already classified terminal operations and rebuilt continuation state.",
+        "when": "A second pass runs without new durable input.",
+        "observe": "Projection and planned adapter actions are unchanged except supplied recovery event identities.",
+        "expect": "No business action or approval is duplicated. The result preserves the safety boundary described by WF-RECOVERY-007.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-007",
+        "assertion_id": "WF-ASSERT-RECOVERY-007"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-008",
+      "title": "WF-RECOVERY-008 \u2014 Default resume requires the same runtime core",
+      "explanation_text": "Default resume requires the same runtime, core, application, build, definition, contracts, prompts, and resolved configuration that gave saved data its meaning.",
+      "worked_example": "Change only the prompt digest in a persisted issue-triage run and verify automatic resume is rejected even though graph IDs still match.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A saved run's acceptance pins differ from the installed runtime in one required digest or identity.",
+        "when": "Default pinned resume validates compatibility. The action is evaluated under the exact WF-RECOVERY-008 rule.",
+        "observe": "The exact mismatch is reported before state decoding or work scheduling.",
+        "expect": "Automatic resume is blocked as incompatible_definition. The result preserves the safety boundary described by WF-RECOVERY-008.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-008",
+        "assertion_id": "WF-ASSERT-RECOVERY-008"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-009",
+      "title": "WF-RECOVERY-009 \u2014 L1 uses restart only and cannot resume",
+      "explanation_text": "L1 uses restart_only and cannot resume, while L2 uses pinned_definition and requires exact pins. Changed definitions require a separate accepted migration that creates records under the migrated pins; recovery never guesses compatibility.",
+      "worked_example": "Attempt to resume one L1 run and one changed L2 run; the first is restart-only, the second rejects mismatched pins, and only an explicit accepted migration can create a newly pinned continuation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-009-2",
+          "text": "L1 restart_only | L2 exact pins | changed L2 definition with accepted migration -> resume denied | resume allowed | migrated records created under new pins"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "An L2 run is pinned to one definition and the installed definition differs.",
+        "when": "Recovery checks exact pins before any continuation work starts.",
+        "observe": "Structural similarity is ignored, and an accepted migration is a separate explicit operation.",
+        "expect": "Ordinary resume fails until migration creates records bound to the new pins.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-009",
+        "assertion_id": "WF-ASSERT-RECOVERY-009"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-010",
+      "title": "WF-RECOVERY-010 \u2014 A newer registry can coexist with old",
+      "explanation_text": "A newer registry can coexist with old runs only when it still carries the exact pinned generated definition; sharing a readable ID is not enough.",
+      "worked_example": "Install v2 beside the pinned v1 digest and resume successfully, then remove v1 while leaving the same v1 ID mapped to changed bytes and verify suspension.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-010-3",
+          "text": "registry vector old digest present|replaced -> resume|suspend incompatible_definition"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A registry contains the requested definition ID but not its recorded digest.",
+        "when": "Recovery resolves the pinned generated definition. The action is evaluated under the exact WF-RECOVERY-010 rule.",
+        "observe": "Identity lookup succeeds but digest lookup does not.",
+        "expect": "The run is not scheduled under the changed definition.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-010",
+        "assertion_id": "WF-ASSERT-RECOVERY-010"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-011",
+      "title": "WF-RECOVERY-011 \u2014 When compatible code is missing the run",
+      "explanation_text": "When compatible code is missing, the run stays suspended for an operator choice instead of silently starting again from original input.",
+      "worked_example": "Remove the pinned issue-triage build, restart, and verify the existing run remains suspended with its history and incompatible-definition failure. The recorded result makes the WF-RECOVERY-011 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/run-projection.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/failure.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-011-3",
+          "text": "recover without pinned build -> suspended(incompatible_definition), original run_id retained"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Neither the pinned build nor an accepted migration is installed.",
+        "when": "Recovery reaches the compatibility gate. The action is evaluated under the exact WF-RECOVERY-011 rule.",
+        "observe": "The run retains its ID, state, events, and counters under suspended status.",
+        "expect": "No new run is created from input; operators may install, migrate, or terminate explicitly.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-011",
+        "assertion_id": "WF-ASSERT-RECOVERY-011"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-012",
+      "title": "WF-RECOVERY-012 \u2014 Absolute deadlines continue across approval waits suspension",
+      "explanation_text": "Absolute deadlines continue across approval waits, suspension, and process downtime, while recovery never replenishes retry, model, tool, or transition budgets.",
+      "worked_example": "Checkpoint with ten seconds and one tool call remaining, spend five seconds awaiting approval, suspend for five seconds, stay down for ten seconds, then restart and observe timeout with the same consumed counters.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-012-2",
+          "text": "restart after absolute deadline with persisted counters -> timeout and counters unchanged"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A run has persisted absolute deadlines and partially consumed budgets before an approval wait, suspension, and process downtime.",
+        "when": "Trusted time advances and recovery reconstructs limits. The action is evaluated under the exact WF-RECOVERY-012 rule.",
+        "observe": "Elapsed approval-wait, suspension, and downtime all count, and each counter resumes from its stored value without a reset.",
+        "expect": "Recovery cannot grant extra execution capacity. The result preserves the safety boundary described by WF-RECOVERY-012.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-012",
+        "assertion_id": "WF-ASSERT-RECOVERY-012"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-013",
+      "title": "WF-RECOVERY-013 \u2014 An in-doubt operation that forbids automatic replay",
+      "explanation_text": "An in-doubt operation that forbids automatic replay becomes unknown as soon as recovery identifies the crash window. This keeps the WF-RECOVERY-013 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Persist effect.started for a never_auto_retry communication with no outcome, restart, and verify no adapter call occurs before unknown is committed.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-013-2",
+          "text": "never_auto_retry operation with started/no outcome -> unknown and adapter_calls=0"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A never-auto-retry operation is started with no terminal outcome.",
+        "when": "Recovery classifies it as in doubt. The action is evaluated under the exact WF-RECOVERY-013 rule.",
+        "observe": "The operation transitions directly to unknown without another effect attempt.",
+        "expect": "The runtime preserves uncertainty immediately. The result preserves the safety boundary described by WF-RECOVERY-013.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-013",
+        "assertion_id": "WF-ASSERT-RECOVERY-013"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-014",
+      "title": "WF-RECOVERY-014 \u2014 Idempotent and reconcilable work can remain suspended",
+      "explanation_text": "Idempotent and reconcilable work can remain suspended while bounded recovery tries to establish certainty; deadline or budget exhaustion ends as unknown.",
+      "worked_example": "Let reconciliation return unavailable until its retry budget reaches zero and verify the operation changes from suspended/reconciling to unknown, not failed.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-014-2",
+          "text": "reconcile unavailable until remaining_retries=0 -> operation unknown"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "An in-doubt operation supports idempotency or reconciliation and still has time and budget.",
+        "when": "Recovery attempts safe resolution until a bound is exhausted.",
+        "observe": "The run stays suspended during attempts and records each consumed budget unit.",
+        "expect": "Exhaustion produces unknown rather than ordinary dependency failure.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-014",
+        "assertion_id": "WF-ASSERT-RECOVERY-014"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-015",
+      "title": "WF-RECOVERY-015 \u2014 A run with unresolved external work ends",
+      "explanation_text": "A run with unresolved external work ends outcome_unknown unless it also preserves known completed value alongside unmet promises, which is represented as partially_completed with the unknown operations named.",
+      "worked_example": "Compare a run containing only one unknown write with a run that already produced a durable report before another write became unknown.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/run-projection.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-015-3",
+          "text": "terminal matrix unknown-only|known-output-plus-unknown -> outcome_unknown|partially_completed"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Recovery has one or more unknown operations and may also have completed promised work.",
+        "when": "It derives the terminal run projection. The action is evaluated under the exact WF-RECOVERY-015 rule.",
+        "observe": "The projection distinguishes pure uncertainty from known completed work plus incomplete promises and lists unknown operation IDs.",
+        "expect": "Neither case is mislabeled succeeded or ordinarily failed.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-015",
+        "assertion_id": "WF-ASSERT-RECOVERY-015"
+      }
+    },
+    {
+      "id": "WF-RECOVERY-016",
+      "title": "WF-RECOVERY-016 \u2014 Version 0 1 lets operators inspect unknown",
+      "explanation_text": "Version 0.1 lets operators inspect unknown effects but provides no button that asserts success; a later resolution capability needs authenticated evidence and a new immutable event schema.",
+      "worked_example": "Attempt an operator command to mark an unknown issue creation succeeded and verify the command is unavailable or rejected without changing history.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/runtime-api.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/operate/recovery.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-016-3",
+          "text": "wayfoundry runs mark-succeeded RUN OPERATION -> exit nonzero with unsupported_capability"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An operator can inspect an unknown external operation but has no future resolution schema or evidence-bearing capability.",
+        "when": "The operator attempts to force success. The action is evaluated under the exact WF-RECOVERY-016 rule.",
+        "observe": "No mutable status shortcut or replacement event exists in the 0.1 API.",
+        "expect": "The unknown outcome remains immutable until a future authenticated evidence protocol is specified.",
+        "id": "WF-SCENARIO-EVIDENCE-RECOVERY-016",
+        "assertion_id": "WF-ASSERT-RECOVERY-016"
+      }
+    }
+  ]
+}

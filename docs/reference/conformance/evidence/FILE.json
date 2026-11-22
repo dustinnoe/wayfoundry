@@ -1,0 +1,809 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-FILE",
+  "public_page": "docs/build/application-layout.md",
+  "records": [
+    {
+      "id": "WF-FILE-001",
+      "title": "WF-FILE-001 \u2014 A graph go file is reserved for",
+      "explanation_text": "A graph.go file is reserved for the one documented topology and a small closed set of static declarations; handler bodies, mutable globals, initialization, and unrelated code belong elsewhere.",
+      "worked_example": "Add var attempts = 0 and func Validate(...) to the issue-triage graph.go while retaining a same-file const routeCreate = \"create\"; checking rejects the variable and handler but records the constant's source span and resolved value.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/graph-go-extras/app/orchestrators/issue_triage/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "graph.go contains one permitted scalar constant plus a mutable variable and a handler implementation.",
+        "when": "The static declaration grammar is evaluated. The action is evaluated under the exact WF-FILE-001 rule.",
+        "observe": "Diagnostics and the constant entry in the semantic source map are inspected.",
+        "expect": "The constant is retained with location and value; the mutable variable and handler are rejected.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-001",
+        "assertion_id": "WF-ASSERT-FILE-001"
+      }
+    },
+    {
+      "id": "WF-FILE-002",
+      "title": "WF-FILE-002 \u2014 The constructor spells the same graph category",
+      "explanation_text": "The constructor spells the same graph category as its containing directory, preventing code and path from giving conflicting answers. This keeps the WF-FILE-002 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Change flow.Orchestrator to flow.Task in app/orchestrators/issue_triage/v1/graph.go; compilation reports the task/orchestrator mismatch at the constructor.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/category-mismatch/app/orchestrators/issue_triage/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An orchestrators-directory graph calls the task constructor. This setup stays within the application profile covered by WF-FILE-002.",
+        "when": "The compiler reconciles path-derived and declared categories. The action is evaluated under the exact WF-FILE-002 rule.",
+        "observe": "The constructor diagnostic and manifest definitions are captured.",
+        "expect": "Compilation fails at the constructor and no ambiguously categorized graph is emitted.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-002",
+        "assertion_id": "WF-ASSERT-FILE-002"
+      }
+    },
+    {
+      "id": "WF-FILE-003",
+      "title": "WF-FILE-003 \u2014 Each Graph declaration has a precisely shaped",
+      "explanation_text": "Each Graph declaration has a precisely shaped two-part comment: a short purpose sentence and nonempty semantics, from which public contract text and the manifest description are derived mechanically.",
+      "worked_example": "Compile the issue-triage comment and observe description \"Coordinate issue triage.\" plus its normalized semantics; replace it with \"Graph: Coordinate issue triage.\" and checking rejects the missing remainder.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/graph-comment-missing-semantics/app/tasks/sample/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A Graph comment contains the marker and purpose sentence but no semantic remainder.",
+        "when": "Documentation is normalized into public contract fields. The action is evaluated under the exact WF-FILE-003 rule.",
+        "observe": "The comment diagnostic and prospective manifest are inspected.",
+        "expect": "The compiler rejects the empty semantics instead of inventing public documentation.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-003",
+        "assertion_id": "WF-ASSERT-FILE-003"
+      }
+    },
+    {
+      "id": "WF-FILE-004",
+      "title": "WF-FILE-004 \u2014 Topology is learned by parsing the closed",
+      "explanation_text": "Topology is learned by parsing the closed declaration grammar, never by executing graph.go or asking application code to construct a graph dynamically.",
+      "worked_example": "Replace the direct flow.Seq declaration with buildGraph(), where buildGraph reads an environment variable; compilation rejects the call without executing it or reading the process environment.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/dynamic-graph-builder/app/tasks/resolve_issue/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Graph initialization calls a helper that conditionally constructs topology.",
+        "when": "The compiler parses graph.go in a process with a sentinel environment value.",
+        "observe": "Diagnostics and a sentinel access log are captured.",
+        "expect": "The helper call is rejected and the sentinel environment is never read.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-004",
+        "assertion_id": "WF-ASSERT-FILE-004"
+      }
+    },
+    {
+      "id": "WF-FILE-005",
+      "title": "WF-FILE-005 \u2014 Graphs refer to child graphs and tools",
+      "explanation_text": "Graphs refer to child graphs and tools through generated versioned bindings that reveal only input, output, and one typed reference; implementation state and constructors stay private.",
+      "worked_example": "The resolve_issue graph imports the generated issues/create v1 binding. A fixture importing app/tools/issues/create/v1 directly or assigning a string ID to V1 fails, and the binding exposes no State or Adapter symbol.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/bindings/tools/issues/create/v1/binding.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/direct-child-import"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph imports a child implementation and attempts to replace a generated reference with a string ID.",
+        "when": "Imports, assignments, and generated binding exports are checked.",
+        "observe": "Dependency and typed-reference diagnostics are captured. The evidence is retained for evaluating WF-FILE-005 directly.",
+        "expect": "Both authored shortcuts fail and the binding surface remains limited to Input, Output, and V1.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-005",
+        "assertion_id": "WF-ASSERT-FILE-005"
+      }
+    },
+    {
+      "id": "WF-FILE-006",
+      "title": "WF-FILE-006 \u2014 A graph contract file contains Input State",
+      "explanation_text": "A graph contract file contains Input, State, Output, and only types reachable from them; workflow execution, providers, effects, and topology stay out of this data boundary.",
+      "worked_example": "Add a database client field and a flow.Seq variable to resolve_issue/contract.go; the compiler reports the provider type and topology declaration while retaining the three contract structs.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/contract.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/contract-go-extras/app/tasks/resolve_issue/v1/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "contract.go declares all three contracts plus an unreachable helper type and topology variable.",
+        "when": "Contract reachability and declaration kinds are analyzed. The action is evaluated under the exact WF-FILE-006 rule.",
+        "observe": "Per-declaration diagnostics are inspected. The evidence is retained for evaluating WF-FILE-006 directly.",
+        "expect": "Only contract-reachable data types are accepted; unrelated and behavioral declarations are rejected.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-006",
+        "assertion_id": "WF-ASSERT-FILE-006"
+      }
+    },
+    {
+      "id": "WF-FILE-007",
+      "title": "WF-FILE-007 \u2014 Persisted contract fields have explicit lower-snake JSON",
+      "explanation_text": "Persisted contract fields have explicit lower-snake JSON names and no anonymous embedding, ignored fields, collisions, or custom serialization that could hide the actual wire shape.",
+      "worked_example": "Define Repository with json:\"repository\", embed Metadata anonymously, and add Secret json:\"-\"; schema generation retains repository and rejects the embedded and ignored fields.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/contract.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/contracts/json-field-shape/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A persisted State embeds a struct and declares an ignored JSON field.",
+        "when": "Contract tags and method sets are analyzed. The action is evaluated under the exact WF-FILE-007 rule.",
+        "observe": "Schema properties and diagnostics are compared. The evidence is retained for evaluating WF-FILE-007 directly.",
+        "expect": "The explicit lower-snake field projects normally, while embedding and json:- are rejected.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-007",
+        "assertion_id": "WF-ASSERT-FILE-007"
+      }
+    },
+    {
+      "id": "WF-FILE-008",
+      "title": "WF-FILE-008 \u2014 Contract scalars come from a closed portable",
+      "explanation_text": "Contract scalars come from a closed portable set, and integer schemas apply both the Go range and the interoperable JSON-number range so values round-trip consistently.",
+      "worked_example": "Compile fields int64 issue_number, uint64 cursor, int count, float32 score, and []byte payload; only int64 is accepted, with schema bounds capped at \u00b1(2^53-1).",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/contract.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/resolve-issue.input.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/contracts/unsupported-scalars/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A contract mixes one supported int64 with uint64, platform int, float32, and bytes.",
+        "when": "The compiler derives JSON Schema 2020-12 contracts. The action is evaluated under the exact WF-FILE-008 rule.",
+        "observe": "Accepted schema bounds and rejected field diagnostics are captured.",
+        "expect": "Only int64 projects, and its numeric bounds include the stricter interoperable limit.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-008",
+        "assertion_id": "WF-ASSERT-FILE-008"
+      }
+    },
+    {
+      "id": "WF-FILE-009",
+      "title": "WF-FILE-009 \u2014 Portable semantic values use Wayfoundry's time duration",
+      "explanation_text": "Portable semantic values use Wayfoundry's time, duration, Uniform Resource Identifier (URI), Universally Unique Identifier (UUID), and decimal wrappers; standard-library, third-party, or user-custom serialization substitutes are not contract types.",
+      "worked_example": "Replace wayfoundry.Time received_at with time.Time and add MarshalJSON; compilation rejects both. A canonical wrapper fixture accepts 2026-11-21T12:00:00Z and rejects an offset timestamp.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/contracts/wrapper-types/contract.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/common.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A contract uses time.Time and defines a custom marshaler.",
+        "when": "Type and method-set validation runs. The action is evaluated under the exact WF-FILE-009 rule.",
+        "observe": "Wrapper-type diagnostics and boundary vectors are inspected. The evidence is retained for evaluating WF-FILE-009 directly.",
+        "expect": "The substitute and marshaler are rejected; only the closed wrapper encoding is eligible.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-009",
+        "assertion_id": "WF-ASSERT-FILE-009"
+      }
+    },
+    {
+      "id": "WF-FILE-010",
+      "title": "WF-FILE-010 \u2014 Validation tags use seven directives in one",
+      "explanation_text": "Validation tags use seven directives in one canonical order with type-appropriate, noncontradictory values; bounded collections and ordinary strings carry explicit maxima.",
+      "worked_example": "Compile string tags validate:\"required,max=255,resource_name\" and validate:\"max=20,required\", plus an unbounded []string; the canonical resource tag passes while the reordered tag and missing collection max fail.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/contract.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/contracts/validation-directives/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A contract has one out-of-order validation tag and one collection without max.",
+        "when": "Directive syntax, applicability, and bounds are validated. The action is evaluated under the exact WF-FILE-010 rule.",
+        "observe": "Field-specific diagnostics and any generated schema are captured.",
+        "expect": "Both invalid fields are rejected and no validator-library-specific interpretation is used.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-010",
+        "assertion_id": "WF-ASSERT-FILE-010"
+      }
+    },
+    {
+      "id": "WF-FILE-011",
+      "title": "WF-FILE-011 \u2014 Each node file owns one matching handler",
+      "explanation_text": "Each node file owns one matching handler and a bounded normalized description; model-node boundary structs are local, and only single-handler deterministic helpers can remain beside it.",
+      "worked_example": "node_rank_evidence.go declares RankEvidence and its prompt/response structs. Add a second handler and a 241-character first paragraph; checking reports both, while the original description projects verbatim after removing the symbol.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/node-shape/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node file declares two handlers and an overlong primary description.",
+        "when": "Node ownership and comment normalization run. The action is evaluated under the exact WF-FILE-011 rule.",
+        "observe": "Handler-count and description-length diagnostics are recorded. The evidence is retained for evaluating WF-FILE-011 directly.",
+        "expect": "Both violations fail compilation and no generated text replaces the invalid description.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-011",
+        "assertion_id": "WF-ASSERT-FILE-011"
+      }
+    },
+    {
+      "id": "WF-FILE-012",
+      "title": "WF-FILE-012 \u2014 A handler reaches tools models artifacts clock",
+      "explanation_text": "A handler reaches tools, models, artifacts, clock, randomness, and child graphs through typed context capabilities, while deployment configuration remains outside graph code.",
+      "worked_example": "Modify DecideResolution to call os.Getenv for a model name and ctx.Lookup(\"storage\"); compilation rejects environment access and the nonexistent service locator, while ctx.Model with the declared profile remains valid.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_decide_resolution.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/handler-config-access/node_decide_resolution.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph handler tries direct environment lookup and arbitrary configuration service location.",
+        "when": "Handler imports and context calls are analyzed. The action is evaluated under the exact WF-FILE-012 rule.",
+        "observe": "Capability diagnostics are captured at both call sites.",
+        "expect": "Both indirect deployment channels are rejected while declared typed capabilities remain available.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-012",
+        "assertion_id": "WF-ASSERT-FILE-012"
+      }
+    },
+    {
+      "id": "WF-FILE-013",
+      "title": "WF-FILE-013 \u2014 Graph packages cannot import direct effect routes",
+      "explanation_text": "Graph packages cannot import direct effect routes such as network clients, database drivers, process execution, filesystem mutation, environment APIs, or provider software-development kits.",
+      "worked_example": "Add net/http and os/exec imports to GatherEvidence; package analysis rejects both even if their calls are hidden in a private helper.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_gather_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/direct-effect-imports/node_gather_evidence.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node helper imports HTTP and process-execution packages.",
+        "when": "The compiler inspects the graph package and its local call graph.",
+        "observe": "Forbidden-import diagnostics name both routes. The evidence is retained for evaluating WF-FILE-013 directly.",
+        "expect": "Compilation fails before either effect can be invoked.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-013",
+        "assertion_id": "WF-ASSERT-FILE-013"
+      }
+    },
+    {
+      "id": "WF-FILE-014",
+      "title": "WF-FILE-014 \u2014 A handler's typed signature and topology position",
+      "explanation_text": "A handler's typed signature and topology position determine one node kind within a graph major; reusing the symbol as two different kinds is ambiguous and invalid.",
+      "worked_example": "Use Decide once as a flow.Switch router and again as a deterministic Seq node; the compiler reports the conflicting inferred kinds at both references.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/multiple-node-kinds/app/tasks/sample/v1/graph.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "One handler symbol appears as both router and deterministic node in a single graph.",
+        "when": "Typed signatures are reconciled with topology uses. The action is evaluated under the exact WF-FILE-014 rule.",
+        "observe": "Inferred-kind assignments and diagnostics are captured. The evidence is retained for evaluating WF-FILE-014 directly.",
+        "expect": "The graph is rejected rather than emitting two meanings for one node ID.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-014",
+        "assertion_id": "WF-ASSERT-FILE-014"
+      }
+    },
+    {
+      "id": "WF-FILE-015",
+      "title": "WF-FILE-015 \u2014 Every convention diagnostic carries enough stable context",
+      "explanation_text": "Every convention diagnostic carries enough stable context to locate and classify the problem: file, line, column, graph identity, and governing requirement.",
+      "worked_example": "Introduce a constructor mismatch at line 12 column 13 of resolve_issue/graph.go; the diagnostic includes that normalized path and position, issue-triage/task/resolve-issue/v1, and WF-FILE-002.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/diagnostic-context/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A known convention violation exists at a fixed source offset.",
+        "when": "wayfoundry check emits machine-readable diagnostics. The action is evaluated under the exact WF-FILE-015 rule.",
+        "observe": "All mandatory context fields are asserted. The evidence is retained for evaluating WF-FILE-015 directly.",
+        "expect": "Path, line, column, graph ID, and requirement ID are present and exact.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-015",
+        "assertion_id": "WF-ASSERT-FILE-015"
+      }
+    },
+    {
+      "id": "WF-FILE-016",
+      "title": "WF-FILE-016 \u2014 A model handler maps to one adjacent",
+      "explanation_text": "A model handler maps to one adjacent prompt filename by reversible lower-snake conversion of its symbol. This keeps the WF-FILE-016 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "RankEvidence resolves to prompt_rank_evidence.md.tmpl; renaming the file to prompt_RankEvidence.md.tmpl makes the model node's prompt missing rather than case-insensitively discovering it.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/prompt-name-mismatch"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "RankEvidence has only a case-mismatched prompt filename. This setup stays within the application profile covered by WF-FILE-016.",
+        "when": "The compiler resolves the exact adjacent prompt path.",
+        "observe": "Prompt lookup and diagnostic path are captured. The evidence is retained for evaluating WF-FILE-016 directly.",
+        "expect": "The model node fails for missing prompt_rank_evidence.md.tmpl and the alternate casing is not accepted.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-016",
+        "assertion_id": "WF-ASSERT-FILE-016"
+      }
+    },
+    {
+      "id": "WF-FILE-017",
+      "title": "WF-FILE-017 \u2014 Prompt templates support escaped fields simple boolean",
+      "explanation_text": "Prompt templates support escaped fields, simple boolean or enum conditions, and bounded contract iteration; they cannot call functions, include files, read the environment, or use general Go-template behavior.",
+      "worked_example": "Render the rank prompt's bounded evidence loop, then add {{ env \"TOKEN\" }} and {{ template \"partial\" }}; compilation rejects both constructs without reading TOKEN or another file.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/prompts/forbidden-functions/prompt_rank_evidence.md.tmpl"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A prompt contains environment and file-inclusion function calls.",
+        "when": "The restricted template parser analyzes it. The action is evaluated under the exact WF-FILE-017 rule.",
+        "observe": "Syntax diagnostics and external-access sentinels are inspected. The evidence is retained for evaluating WF-FILE-017 directly.",
+        "expect": "Both calls are rejected and no environment value or included file is accessed.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-017",
+        "assertion_id": "WF-ASSERT-FILE-017"
+      }
+    },
+    {
+      "id": "WF-FILE-018",
+      "title": "WF-FILE-018 \u2014 Every prompt variable is checked against the",
+      "explanation_text": "Every prompt variable is checked against the model node's declared view, and every required view field participates so prompt input cannot silently drift.",
+      "worked_example": "Reference {{.Unknown}} while leaving required Evidence unused in RankEvidenceView; checking reports one missing variable and one unused required field. The recorded result makes the WF-FILE-018 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_rank_evidence.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/prompts/view-drift"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A model prompt uses a nonexistent field and omits a required view field.",
+        "when": "Template references are type-checked against the prompt view.",
+        "observe": "Both directional mismatch diagnostics are captured. The evidence is retained for evaluating WF-FILE-018 directly.",
+        "expect": "Compilation fails for the unresolved variable and the unused required field.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-018",
+        "assertion_id": "WF-ASSERT-FILE-018"
+      }
+    },
+    {
+      "id": "WF-FILE-019",
+      "title": "WF-FILE-019 \u2014 Prompt files are canonicalized as Unicode Transformation",
+      "explanation_text": "Prompt files are canonicalized as Unicode Transformation Format 8-bit (UTF-8) with line-feed (LF) endings, and those normalized bytes participate in the definition identity.",
+      "worked_example": "Compile identical prompt text once with carriage-return line-feed (CRLF) endings and once with LF endings; normalized prompt and definition digests match. Change one word and both prompt_digest and definition_digest change.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/prompts/normalization"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two prompts differ only by line endings and a third differs semantically.",
+        "when": "Canonical prompt and definition digests are computed. The action is evaluated under the exact WF-FILE-019 rule.",
+        "observe": "The three digest pairs are compared. The evidence is retained for evaluating WF-FILE-019 directly.",
+        "expect": "Line-ending variants match; the semantic edit changes both relevant digests.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-019",
+        "assertion_id": "WF-ASSERT-FILE-019"
+      }
+    },
+    {
+      "id": "WF-FILE-020",
+      "title": "WF-FILE-020 \u2014 A tool go file exposes one Tool",
+      "explanation_text": "A tool.go file exposes one Tool variable whose constructor states its effect, and its two-part comment feeds purpose, semantics, description, and digests just like graph documentation.",
+      "worked_example": "The issues/create file declares one tool.Write variable and a Tool comment. Add a second Tool2 or change the constructor to tool.Read; checking reports the extra declaration or effect mismatch.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/tool-declaration-shape/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "tool.go declares two package-level definitions and uses a constructor inconsistent with its effect declaration.",
+        "when": "Tool file shape and effect typing are checked.",
+        "observe": "Declaration-count and constructor diagnostics are captured. The evidence is retained for evaluating WF-FILE-020 directly.",
+        "expect": "The package is rejected without choosing between competing definitions.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-020",
+        "assertion_id": "WF-ASSERT-FILE-020"
+      }
+    },
+    {
+      "id": "WF-FILE-021",
+      "title": "WF-FILE-021 \u2014 A tool scope is a direct static",
+      "explanation_text": "A tool scope is a direct static template whose placeholders name scalar input fields; runtime canonicalizes and percent-encodes their values before policy sees the scope.",
+      "worked_example": "For scope issues:{repository}, input repository \"acme/widgets docs\" becomes the normalized percent-encoded resource. A placeholder {labels} targeting []string fails compilation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/contract.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/scope-placeholders"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A scope template references one scalar field and one collection field.",
+        "when": "The compiler resolves placeholders and the runtime normalizes a sample scalar value.",
+        "observe": "Compile diagnostics and the policy-input scope are captured.",
+        "expect": "The collection placeholder is rejected; the scalar value reaches policy only in canonical percent-encoded form.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-021",
+        "assertion_id": "WF-ASSERT-FILE-021"
+      }
+    },
+    {
+      "id": "WF-FILE-022",
+      "title": "WF-FILE-022 \u2014 Run is the sole governed effect entry",
+      "explanation_text": "Run is the sole governed effect entry point in a tool package; helpers can support it but cannot expose another callable route around policy and journaling.",
+      "worked_example": "Add exported DeleteDirectly(ctx, input) beside Run in issues/create and call the adapter there; call-graph analysis reports a second effect entry point.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/extra-effect-entry/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An effectful tool exposes an exported helper that invokes its adapter independently of Run.",
+        "when": "Tool call-graph entry points are enumerated. The action is evaluated under the exact WF-FILE-022 rule.",
+        "observe": "Effect routes and diagnostics are captured. The evidence is retained for evaluating WF-FILE-022 directly.",
+        "expect": "The additional route is rejected and only Run remains bindable.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-022",
+        "assertion_id": "WF-ASSERT-FILE-022"
+      }
+    },
+    {
+      "id": "WF-FILE-023",
+      "title": "WF-FILE-023 \u2014 Capability types match effect strength pure tools",
+      "explanation_text": "Capability types match effect strength: pure tools receive no secrets or adapters, reads receive read-only adapters, and mutations receive only capabilities authorized for their normalized scope.",
+      "worked_example": "Give a tool.Pure handler an issues writer and a tool.Read handler a delete-capable adapter; type and capability analysis rejects both before registry binding.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/adapter.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/effect-capability-mismatch"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A pure tool requests a secret-backed adapter and a read tool requests mutation capability.",
+        "when": "Constructor signatures and adapter methods are checked. The action is evaluated under the exact WF-FILE-023 rule.",
+        "observe": "Capability mismatch diagnostics are recorded. The evidence is retained for evaluating WF-FILE-023 directly.",
+        "expect": "Neither overpowered tool can be generated or bound.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-023",
+        "assertion_id": "WF-ASSERT-FILE-023"
+      }
+    },
+    {
+      "id": "WF-FILE-024",
+      "title": "WF-FILE-024 \u2014 Each mutating or communicating tool chooses at",
+      "explanation_text": "Each mutating or communicating tool chooses at most one replay strategy\u2014idempotency, reconciliation, or no automatic retry\u2014and omission safely means no automatic retry.",
+      "worked_example": "Declare both tool.Idempotency and tool.Reconcile on issues/create; compilation rejects the conflict. Remove both and inspect the canonical model, which records NeverAutoRetry.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/replay-strategy-conflict/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A write tool declares two replay strategies. This setup stays within the application profile covered by WF-FILE-024.",
+        "when": "Tool options are canonicalized. The action is evaluated under the exact WF-FILE-024 rule.",
+        "observe": "Conflict diagnostics and the omitted-option control case are inspected.",
+        "expect": "The conflict fails; the control case resolves to NeverAutoRetry without inference.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-024",
+        "assertion_id": "WF-ASSERT-FILE-024"
+      }
+    },
+    {
+      "id": "WF-FILE-025",
+      "title": "WF-FILE-025 \u2014 Destructive and communication tools provide a bounded",
+      "explanation_text": "Destructive and communication tools provide a bounded redacted approval preview; writes can provide one, otherwise the runtime supplies only its fixed safe metadata preview.",
+      "worked_example": "Generate a communicate tool without tool.Preview and a write tool without one; checking rejects the communicator, while the write tool's approval record contains fixed safe metadata and no raw arguments.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/preview-requirements"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A communicate tool and a write tool both omit custom previews.",
+        "when": "Definitions compile and approval previews are prepared. The action is evaluated under the exact WF-FILE-025 rule.",
+        "observe": "Compile result and emitted preview fields are captured.",
+        "expect": "The communicator fails compilation; the write tool uses only the standard bounded redacted preview.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-025",
+        "assertion_id": "WF-ASSERT-FILE-025"
+      }
+    },
+    {
+      "id": "WF-FILE-026",
+      "title": "WF-FILE-026 \u2014 A tool contract exposes application-owned Input and",
+      "explanation_text": "A tool contract exposes application-owned Input and Output structs and follows the same closed persistence rules as graph contracts. This keeps the WF-FILE-026 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Compile search/code contract.go with exported Input and Output, then rename Output to Result; the first generates two schemas and the second reports the missing required contract.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/contract.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/search-code.input.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/contracts/search-code.output.schema.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/missing-output/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool contract declares Input but no exported Output struct.",
+        "when": "Contract discovery and schema generation run. The action is evaluated under the exact WF-FILE-026 rule.",
+        "observe": "Required-type diagnostics and generated schema set are captured.",
+        "expect": "Compilation fails and no partial tool contract set is emitted.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-026",
+        "assertion_id": "WF-ASSERT-FILE-026"
+      }
+    },
+    {
+      "id": "WF-FILE-027",
+      "title": "WF-FILE-027 \u2014 Provider request and response objects stop inside",
+      "explanation_text": "Provider request and response objects stop inside the adapter; the public tool boundary maps them into stable contracts owned by the application.",
+      "worked_example": "Change issues/create Output to github.Issue and compile; dependency/type analysis rejects the software development kit (SDK) type. The valid example maps the provider result to its own Output fields.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/contract.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/adapters/issues/create/v1/adapter.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/provider-type-leak/contract.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A tool Output directly embeds a provider SDK response type.",
+        "when": "Contract reachability and package provenance are checked. The action is evaluated under the exact WF-FILE-027 rule.",
+        "observe": "The leaked type path and schema generation result are recorded.",
+        "expect": "The provider type is rejected and authors are directed to an application-owned mapping.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-027",
+        "assertion_id": "WF-ASSERT-FILE-027"
+      }
+    },
+    {
+      "id": "WF-FILE-028",
+      "title": "WF-FILE-028 \u2014 Any input contributing to authorization scope or",
+      "explanation_text": "Any input contributing to authorization scope or an idempotency key is mandatory, bounded, and canonicalized before either security-sensitive value is derived.",
+      "worked_example": "Make RequestID optional and unbounded while using it in issues/create idempotency; compilation reports both properties. With required max=64 input, normalization occurs before key function invocation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/contract.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/tools/key-field-validation"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An idempotency key reads an optional unbounded string field.",
+        "when": "Key dependencies and contract constraints are analyzed. The action is evaluated under the exact WF-FILE-028 rule.",
+        "observe": "Requiredness, bound, and normalization-order assertions are captured. The evidence is retained for evaluating WF-FILE-028 directly.",
+        "expect": "The definition fails before any key can be computed from unchecked input.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-028",
+        "assertion_id": "WF-ASSERT-FILE-028"
+      }
+    },
+    {
+      "id": "WF-FILE-029",
+      "title": "WF-FILE-029 \u2014 A deterministic helper shared across handlers has",
+      "explanation_text": "A deterministic helper shared across handlers has a support_<purpose>.go home; a helper used by only one node can stay local, while support files remain free of nodes, topology, capabilities, effects, and mutable state.",
+      "worked_example": "Move normalizeEvidence, used by two nodes, into support_evidence.go; checking accepts it. Put a tool call and var cache in that support file and both are rejected.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/shared-support/app/contexts/evidence_search/v1/support_evidence.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/files/effectful-support/app/contexts/evidence_search/v1/support_evidence.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A support file contains a shared pure helper, a tool call, and mutable package cache.",
+        "when": "Helper use counts and support-file declarations are analyzed.",
+        "observe": "Accepted helper ownership and two forbidden declarations are recorded.",
+        "expect": "The shared deterministic helper is correctly placed; the capability call and mutable state fail compilation.",
+        "id": "WF-SCENARIO-EVIDENCE-FILE-029",
+        "assertion_id": "WF-ASSERT-FILE-029"
+      }
+    }
+  ]
+}

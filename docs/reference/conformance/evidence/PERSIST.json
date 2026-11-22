@@ -1,0 +1,1615 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-PERSIST",
+  "public_page": "docs/operate/recovery.md",
+  "records": [
+    {
+      "id": "WF-PERSIST-001",
+      "title": "WF-PERSIST-001 \u2014 Every runtime says which durability level is",
+      "explanation_text": "Every runtime says which durability level is active and limits its claim to behavior that level actually provides. This keeps the WF-PERSIST-001 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Start one process with L1 and another with L2, inspect each run record, and see the selected level; an implementation without L2 never labels a run L2.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-001-2",
+          "text": "wayfoundry run start --durability L1 issue-triage -> accepted run metadata contains durability=L1"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A runtime implements L1 and does not implement the optional L2 profile.",
+        "when": "An operator starts a run and inspects its advertised capabilities and active run metadata.",
+        "observe": "Both surfaces identify L1 and omit any L2 availability claim.",
+        "expect": "The runtime exposes its real durability level without implying stronger recovery guarantees.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-001",
+        "assertion_id": "WF-ASSERT-PERSIST-001"
+      }
+    },
+    {
+      "id": "WF-PERSIST-002",
+      "title": "WF-PERSIST-002 \u2014 Accepting a durable change is all-or-nothing callers",
+      "explanation_text": "Accepting a durable change is all-or-nothing: callers either receive its stable identity and event, or receive a rejection without fabricated certainty after a timeout.",
+      "worked_example": "Interrupt the response after a StartRun transaction commits, retry with the same key, and recover the original run ID instead of creating a second run or reporting an invented failure.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-002-2",
+          "text": "conformance persist/atomic-accept-lost-response with StartRun key triage-42 -> retry returns original run_id and accepted event"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "The store commits a run acceptance but the client connection disappears before its response arrives.",
+        "when": "The client retries using the same idempotency identity.",
+        "observe": "The store finds one committed identity and one corresponding acceptance event.",
+        "expect": "The retry returns that identity; it neither creates a duplicate nor converts uncertainty into an ordinary rejection.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-002",
+        "assertion_id": "WF-ASSERT-PERSIST-002"
+      }
+    },
+    {
+      "id": "WF-PERSIST-003",
+      "title": "WF-PERSIST-003 \u2014 Persisted state events operations approvals and artifact",
+      "explanation_text": "Persisted state, events, operations, approvals, and artifact records each carry a supported version, satisfy their closed schema, and remain bound to the exact definition identities that give their fields meaning.",
+      "worked_example": "Mutate one record from each of the five persisted classes with an unsupported version, invalid field, or mismatched definition pin; validation rejects every mutation before any record affects recovery or inspection.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/checkpoint.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-envelope.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-003-5",
+          "text": "persisted-record validation matrix state|event|operation|approval|artifact with unsupported-version, schema-invalid, and definition-pin mutations -> every case rejected before use"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "One persisted state, event, operation, approval, or artifact record has an unsupported version, invalid schema value, or definition-pin mismatch.",
+        "when": "The runtime validates each record before use. The action is evaluated under the exact WF-PERSIST-003 rule.",
+        "observe": "The diagnostic identifies the record class and exact version, schema, or pin defect.",
+        "expect": "No invalid record is interpreted, projected, authorized, returned, or used to schedule work.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-003",
+        "assertion_id": "WF-ASSERT-PERSIST-003"
+      }
+    },
+    {
+      "id": "WF-PERSIST-004",
+      "title": "WF-PERSIST-004 \u2014 Wayfoundry describes effect recovery by what is",
+      "explanation_text": "Wayfoundry describes effect recovery by what is provable\u2014idempotent, reconciled, known, or unknown\u2014and never markets storage as exactly-once execution.",
+      "worked_example": "Lose the response to an issue-creation request, reconcile by operation ID, and report the recovered issue as reconciled rather than claiming the remote call ran exactly once.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-004-3",
+          "text": "conformance persist/no-exactly-once-label -> release metadata rejects exactly_once=true"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A write tool supports operation-ID reconciliation after an ambiguous transport failure.",
+        "when": "Recovery finds the remote result and records it.",
+        "observe": "The operation outcome identifies reconciliation and the evidence used to establish the result.",
+        "expect": "The run becomes known without an exactly-once claim.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-004",
+        "assertion_id": "WF-ASSERT-PERSIST-004"
+      }
+    },
+    {
+      "id": "WF-PERSIST-005",
+      "title": "WF-PERSIST-005 \u2014 L1 preserves L2's live-process state machines and",
+      "explanation_text": "L1 preserves L2's live-process state machines and safety rules but always uses the runtime-owned memory metadata and memory artifact backends; paths, secrets, and alternate storage adapters cannot replace them.",
+      "worked_example": "First compare deterministic issue-triage decisions under L1 and L2, then add a storage path, storage secret, or SQLite/filesystem adapter to L1 configuration; every substitution is rejected before work starts.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-005-2",
+          "text": "wayfoundry conformance parity --fixture issue-triage --profiles L1,L2 -> equivalent live-process decisions and projection"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-005-3",
+          "text": "L1 configuration matrix with storage path|secret|adapter -> each rejected before backend construction"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An otherwise valid L1 application supplies a persistent path, storage secret, or external storage adapter.",
+        "when": "Configuration and backend assembly validate the selected profile.",
+        "observe": "The storage value is rejected before any backend, registry work acceptance, or locator probe.",
+        "expect": "L1 retains only its fixed memory pair and cannot be configured into a weaker imitation of L2.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-005",
+        "assertion_id": "WF-ASSERT-PERSIST-005"
+      }
+    },
+    {
+      "id": "WF-PERSIST-006",
+      "title": "WF-PERSIST-006 \u2014 L1 data ends with its process so",
+      "explanation_text": "L1 data ends with its process, so a new process cannot resume an old L1 run or retrieve its prior artifacts.",
+      "worked_example": "Create an L1 artifact, stop the process, start a fresh process, and receive an explicit non-resumable result for both the run and artifact identity.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/operate/recovery.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-006-2",
+          "text": "conformance persist/l1-process-loss -> resume and artifact get both reject prior-process IDs"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An L1 process created a suspended run and an artifact before exiting.",
+        "when": "A newly started process receives their identifiers. The action is evaluated under the exact WF-PERSIST-006 rule.",
+        "observe": "Neither identifier resolves in the new in-memory stores.",
+        "expect": "The runtime rejects resume and artifact retrieval instead of suggesting recovery is possible.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-006",
+        "assertion_id": "WF-ASSERT-PERSIST-006"
+      }
+    },
+    {
+      "id": "WF-PERSIST-007",
+      "title": "WF-PERSIST-007 \u2014 L1 is the deterministic test default and",
+      "explanation_text": "L1 is the deterministic test default and lets tests supply every source of changing identity, time, external outcome, and scheduling order.",
+      "worked_example": "Inject a fixed clock, UUID sequence, adapter transcript, and scheduler choice list, execute twice, and compare event and projection bytes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/CONFORMANCE_MATRIX.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-007-2",
+          "text": "wayfoundry test --durability L1 --clock recorded.json --uuids recorded.json --adapters recorded.json --schedule recorded.json -> byte-stable transcript"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A test provides recorded values for clock reads, UUIDv7 generation, model and tool outcomes, and scheduler choices.",
+        "when": "The test is repeated in fresh processes. The action is evaluated under the exact WF-PERSIST-007 rule.",
+        "observe": "The same stable identifiers, transitions, attempts, and terminal projection appear each time.",
+        "expect": "No unrecorded nondeterminism changes the result. The result preserves the safety boundary described by WF-PERSIST-007.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-007",
+        "assertion_id": "WF-ASSERT-PERSIST-007"
+      }
+    },
+    {
+      "id": "WF-PERSIST-008",
+      "title": "WF-PERSIST-008 \u2014 Using L1 outside test mode requires a",
+      "explanation_text": "Using L1 outside test mode requires a deliberate data-loss acknowledgment recorded for audit, while that acknowledgment does not alter the compiled definition or configuration capability set.",
+      "worked_example": "Start a non-test L1 server without the flag, with an environment/config alias, and with `--acknowledge-l1-data-loss=true`; all three fail. The bare flag starts and records protected audit evidence without changing the configuration digest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-008-2",
+          "text": "non-test L1 acknowledgement matrix absent|config-key|environment-alias|--acknowledge-l1-data-loss=true -> reject; bare --acknowledge-l1-data-loss -> start, protected audit=true, configuration digest unchanged"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A non-test L1 launch omits the bare process flag or tries to replace it with a value, configuration field, or environment alias.",
+        "when": "Startup validates the one permitted acknowledgement form. The action is evaluated under the exact WF-PERSIST-008 rule.",
+        "observe": "Every absent or aliased form fails before work; only the presence-only flag creates protected startup audit metadata.",
+        "expect": "No run is accepted without the exact flag, and the accepted acknowledgement neither changes the configuration digest nor widens capability.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-008",
+        "assertion_id": "WF-ASSERT-PERSIST-008"
+      }
+    },
+    {
+      "id": "WF-PERSIST-009",
+      "title": "WF-PERSIST-009 \u2014 The integrated SQLite store verifies its durability",
+      "explanation_text": "The integrated SQLite store verifies its durability pragmas at startup: write-ahead logging, foreign keys, full synchronization, and a bounded busy timeout.",
+      "worked_example": "Open the local store with `synchronous=NORMAL`; the startup probe reads the effective pragma values and refuses to schedule until `FULL` is active.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "command",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-009-2",
+          "text": "wayfoundry store verify --adapter sqlite --expect journal_mode=WAL,foreign_keys=ON,synchronous=FULL,busy_timeout<=5000ms"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A SQLite database opens successfully but one required pragma is ineffective.",
+        "when": "The integrated adapter performs its startup verification queries.",
+        "observe": "The reported effective value differs from the required value and names the pragma.",
+        "expect": "The scheduler remains disabled rather than operating with a weaker store.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-009",
+        "assertion_id": "WF-ASSERT-PERSIST-009"
+      }
+    },
+    {
+      "id": "WF-PERSIST-010",
+      "title": "WF-PERSIST-010 \u2014 A local L2 store has one scheduling",
+      "explanation_text": "A local L2 store has one scheduling and recovery owner; another process can inspect it only through a read-only path.",
+      "worked_example": "Start a second server against an owned database and verify it cannot claim work, then use read-only inspection to read the run while attempted approval and mutation commands are rejected without changing owner state.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-010-2",
+          "text": "active-owner matrix second normal startup -> ownership conflict; read-only inspect -> succeeds; read-only approve|cancel|claim -> each rejected with store bytes unchanged"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "One process holds the verified exclusive ownership record for a local store.",
+        "when": "A second process attempts normal startup or tries to approve, schedule, or mutate through read-only inspection.",
+        "observe": "Ownership acquisition and every read-only mutation fail before recovery, decision, or ready-work claims begin.",
+        "expect": "The second process can inspect records only; it cannot schedule, decide approvals, or mutate the active store.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-010",
+        "assertion_id": "WF-ASSERT-PERSIST-010"
+      }
+    },
+    {
+      "id": "WF-PERSIST-011",
+      "title": "WF-PERSIST-011 \u2014 Each successful local-owner acquisition advances an epoch",
+      "explanation_text": "Each successful local-owner acquisition advances an epoch in the same transaction, and commits from an earlier owner are refused. This keeps the WF-PERSIST-011 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Pause owner A after it computes a commit, let owner B acquire epoch 12, then release A and see its epoch-11 commit lose the compare-and-swap.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-011-2",
+          "text": "conformance persist/stale-owner-epoch with owners A@11 and B@12 -> A commit conflict, B remains authoritative"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A former owner retains in-memory work tagged with an older owner epoch after a new owner acquires the store.",
+        "when": "The former owner tries to commit that work.",
+        "observe": "The transaction predicate compares the stale epoch to the current durable epoch and affects no row.",
+        "expect": "The stale commit is rejected without changing events, projections, or ready work.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-011",
+        "assertion_id": "WF-ASSERT-PERSIST-011"
+      }
+    },
+    {
+      "id": "WF-PERSIST-012",
+      "title": "WF-PERSIST-012 \u2014 Local artifact staging and final storage share",
+      "explanation_text": "Local artifact staging and final storage share an atomic-publication boundary, normally the same filesystem volume, unless an adapter proves an equivalent tested primitive.",
+      "worked_example": "Configure staging on one drive and final artifacts on another; startup rejects the pair instead of relying on a cross-volume rename.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-012-2",
+          "text": "wayfoundry store verify --artifact-root D:/wf --staging-root C:/tmp -> atomic-publication boundary error"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A filesystem adapter's staging and final directories resolve to different volumes and it supplies no tested equivalent publication mechanism.",
+        "when": "Storage startup validates artifact publication guarantees. The action is evaluated under the exact WF-PERSIST-012 rule.",
+        "observe": "The roots' resolved volume identities do not match.",
+        "expect": "The adapter is not opened for run work.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-012",
+        "assertion_id": "WF-ASSERT-PERSIST-012"
+      }
+    },
+    {
+      "id": "WF-PERSIST-013",
+      "title": "WF-PERSIST-013 \u2014 A usable local backup captures a database-consistent",
+      "explanation_text": "A usable local backup captures a database-consistent SQLite state, artifacts, store identity metadata, and a manifest that can verify the set before restore.",
+      "worked_example": "Create a backup while WAL records exist, restore it elsewhere, and verify the manifest accounts for the database snapshot, every artifact, and the expected store marker.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-013-2",
+          "text": "wayfoundry store backup --store ./data --output backup.wfbundle then wayfoundry store verify-backup backup.wfbundle -> all manifest entries verified"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A backup archive contains the main SQLite file and artifacts but omits WAL-consistent capture metadata or the verification manifest.",
+        "when": "An operator verifies it before restore. The action is evaluated under the exact WF-PERSIST-013 rule.",
+        "observe": "The verifier cannot establish a complete database point or enumerate authenticated backup members.",
+        "expect": "The archive is rejected as an L2 backup.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-013",
+        "assertion_id": "WF-ASSERT-PERSIST-013"
+      }
+    },
+    {
+      "id": "WF-PERSIST-014",
+      "title": "WF-PERSIST-014 \u2014 L2 is a single-active-runtime profile multi-scheduler coordination",
+      "explanation_text": "L2 is a single-active-runtime profile; multi-scheduler coordination, clusters, and similar distributed behavior belong to a future L3 claim. This keeps the WF-PERSIST-014 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Configure two active schedulers for one L2 store and see configuration validation reject the topology before either accepts a run.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-014-2",
+          "text": "wayfoundry check --durability L2 --active-schedulers 2 -> unsupported distributed topology"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Deployment configuration requests multiple active schedulers against one logical store while claiming L2.",
+        "when": "The runtime validates its advertised profile and deployment shape.",
+        "observe": "The requested coordination feature is identified as outside L2 evidence.",
+        "expect": "Startup refuses the L2 claim rather than silently behaving like an unproven distributed runtime.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-014",
+        "assertion_id": "WF-ASSERT-PERSIST-014"
+      }
+    },
+    {
+      "id": "WF-PERSIST-015",
+      "title": "WF-PERSIST-015 \u2014 Every runtime entity identity is UUID version",
+      "explanation_text": "Every runtime entity identity is UUID version 7, is allocated before the transaction that accepts that entity, and is never reassigned to a different logical entity even when its first transaction rolls back.",
+      "worked_example": "Validate workflow, run, run-attempt, graph-instance, node-attempt, model-call, event, operation, approval, checkpoint, artifact, and recovery IDs as UUIDv7; force each accepting transaction to roll back and confirm a later logical entity receives the next injected ID.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-015-2",
+          "text": "UUIDv7 allocation matrix workflow|run|run_attempt|graph_instance|node_attempt|model_call|event|operation|approval|checkpoint|artifact|recovery with forced accepting-transaction rollback -> every accepted identity is UUIDv7 and no abandoned value is reused"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "For each runtime entity class, an injected UUIDv7 source returns two ordered identifiers and the first accepting transaction rolls back.",
+        "when": "A different logical entity of that class is accepted afterward.",
+        "observe": "Each value is UUIDv7, allocation precedes its transaction, and the later entity uses the second identifier.",
+        "expect": "No abandoned identity is ever reused for a different logical entity.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-015",
+        "assertion_id": "WF-ASSERT-PERSIST-015"
+      }
+    },
+    {
+      "id": "WF-PERSIST-016",
+      "title": "WF-PERSIST-016 \u2014 The store enforces unique run-sequence positions event",
+      "explanation_text": "The store enforces unique run-sequence positions, event IDs, operation IDs, approval IDs, checkpoint IDs, and caller idempotency keys within each key's declared scope.",
+      "worked_example": "Attempt one duplicate for every named identity and scoped key; each same-scope insert fails atomically, while the same caller key in a different declared scope remains valid.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-016-2",
+          "text": "uniqueness matrix (run_id,sequence)|event_id|operation_id|approval_id|checkpoint_id|caller_key_in_scope -> same-scope duplicate rejected; caller key in distinct declared scope accepted"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "The store already contains one record for every identity and caller-key scope named by the requirement.",
+        "when": "Separate transactions attempt to duplicate each value in its protected scope.",
+        "observe": "Database constraints reject every same-scope duplicate without partial insertion and permit only a key in a distinct declared scope.",
+        "expect": "Every required durable identity and scoped idempotency key remains unambiguous.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-016",
+        "assertion_id": "WF-ASSERT-PERSIST-016"
+      }
+    },
+    {
+      "id": "WF-PERSIST-017",
+      "title": "WF-PERSIST-017 \u2014 Ownership links are immutable attempts stay with",
+      "explanation_text": "Ownership links are immutable: attempts stay with their node, recorded values retain attempt/key/kind and random bound, model calls and attempts retain their node/profile/call, operations retain run/tool, and approvals retain operation.",
+      "worked_example": "Try one ownership mutation for every protected relation\u2014node attempt, node value, model call, model attempt, operation, and approval\u2014and verify each conditional update or database constraint rejects the move.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-017-3",
+          "text": "immutable ownership matrix attempt->node|node_value->attempt/key/kind/random_bound|model_call->node/profile|model_attempt->call|operation->run/tool|approval->operation -> every reassignment rejected"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Valid records exist for every immutable ownership relation named by the logical model.",
+        "when": "A write attempts to change each owner, key, kind, profile, tool, call, or recorded random bound.",
+        "observe": "Every mutation affects no row or violates a database constraint, and original bytes remain unchanged.",
+        "expect": "No execution evidence can be reassigned or reinterpreted after acceptance.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-017",
+        "assertion_id": "WF-ASSERT-PERSIST-017"
+      }
+    },
+    {
+      "id": "WF-PERSIST-018",
+      "title": "WF-PERSIST-018 \u2014 Materialized status and counters are event-constrained caches",
+      "explanation_text": "Materialized status and counters are event-constrained caches: every node attempt has one matching started/completed pair, call nodes span their child, usage follows the defined started-attempt counts, and elapsed time includes approval waits, suspension, and downtime.",
+      "worked_example": "Delete the issue-triage projection and rebuild it from canonical events, checking one node.started and one node.completed per attempt across a restart, child-spanning call completion, transition/model/tool/retry counts, and elapsed time including approval wait.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-018-3",
+          "text": "projection rebuild vector -> exactly one node.started/completed pair per node_attempt_id across run attempts; call completion follows child; transitions=node.started count; model/tool usage=started attempts; retries=attempts after first; elapsed time includes ordinary waits"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A complete canonical journal includes ordinary, call, tool, model, retry, wait, and cross-restart node attempts while its materialized view is absent.",
+        "when": "The projection builder validates attempt pairs and replays events in sequence order.",
+        "observe": "Every attempt has one matched pair with a stable node_attempt_id, and each counter and elapsed-time value follows its specified event rule.",
+        "expect": "The rebuilt projection matches the original cache exactly and requires no discarded process memory.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-018",
+        "assertion_id": "WF-ASSERT-PERSIST-018"
+      }
+    },
+    {
+      "id": "WF-PERSIST-019",
+      "title": "WF-PERSIST-019 \u2014 Sensitive durable payloads are encrypted in place",
+      "explanation_text": "Sensitive durable payloads are encrypted in place or replaced by protected references, and the keys or credentials needed to decrypt them are stored separately from the database ciphertext.",
+      "worked_example": "Persist a tool result containing a customer token, inspect the SQLite file and backup, and find ciphertext plus a key reference but neither the token nor the encryption key.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-019-2",
+          "text": "conformance persist/sensitive-state-encryption with marker secret-value-42 -> marker absent from database, WAL, backup, and logs"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A state field is classified sensitive and is included in an event and checkpoint.",
+        "when": "A scanner examines database pages, WAL content, backup members, and configuration files.",
+        "observe": "Only ciphertext or an authorized external reference appears, and key material is absent from the scanned store.",
+        "expect": "Possession of the persistence files alone does not reveal the field or its decryption secret.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-019",
+        "assertion_id": "WF-ASSERT-PERSIST-019"
+      }
+    },
+    {
+      "id": "WF-PERSIST-020",
+      "title": "WF-PERSIST-020 \u2014 Backend locations stay inside storage adapters durable",
+      "explanation_text": "Backend locations stay inside storage adapters; durable state and events refer to artifacts by public identity and digest rather than filesystem or object-store paths.",
+      "worked_example": "Store an artifact at a nested local path, inspect its event and state reference, and see only artifact ID, version, digest, media type, and size.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-020-3",
+          "text": "conformance persist/no-locator-in-public-records -> scan durable state and event JSON for adapter locator fields returns none"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A local adapter publishes an artifact whose physical file has an adapter-chosen path.",
+        "when": "The node stores the artifact reference in state and emits its journal record.",
+        "observe": "Both records contain the stable tuple and digest but no absolute or relative backend path.",
+        "expect": "Changing adapter layout does not change workflow-visible artifact identity.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-020",
+        "assertion_id": "WF-ASSERT-PERSIST-020"
+      }
+    },
+    {
+      "id": "WF-PERSIST-021",
+      "title": "WF-PERSIST-021 \u2014 Each logical metadata commit in the integrated",
+      "explanation_text": "Each logical metadata commit in the integrated local store is one SQLite transaction that includes all of its related journal, projection, frontier, attempt, and ready-work changes.",
+      "worked_example": "Inject a failure after an event insert but before ready-work insertion, roll back, and verify neither record nor any projection change becomes visible.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-021-2",
+          "text": "conformance persist/single-sqlite-transaction --fault after_event_insert -> zero logical-commit rows visible"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A node completion needs an event, projection update, checkpoint, and successor ready-work row.",
+        "when": "The database reports an error between those statements.",
+        "observe": "The enclosing SQLite transaction rolls back every statement.",
+        "expect": "Readers cannot observe a partially applied logical commit.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-021",
+        "assertion_id": "WF-ASSERT-PERSIST-021"
+      }
+    },
+    {
+      "id": "WF-PERSIST-022",
+      "title": "WF-PERSIST-022 \u2014 A run's journal head advances together with",
+      "explanation_text": "A run's journal head advances together with its event insertion, so failed transactions leave no visible sequence gap. This keeps the WF-PERSIST-022 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Allocate the next sequence after 40, force rollback, then commit another event and verify it receives 41 rather than 42.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-022-2",
+          "text": "conformance persist/sequence-rollback --head 40 --rollback-next -> next committed event sequence=41"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A run has a durable head sequence of 40 and no later event.",
+        "when": "One append transaction rolls back and the following append commits.",
+        "observe": "The durable head and committed event both advance directly from 40 to 41.",
+        "expect": "Rollback exposes neither a head change nor a journal gap.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-022",
+        "assertion_id": "WF-ASSERT-PERSIST-022"
+      }
+    },
+    {
+      "id": "WF-PERSIST-023",
+      "title": "WF-PERSIST-023 \u2014 Before committing work the store compares the",
+      "explanation_text": "Before committing work, the store compares the current run status, owner epoch, definition pins, budget position, and record version to the values under which the work was computed.",
+      "worked_example": "Compute a node result at configuration digest A, migrate the run to digest B before commit, and observe an incompatible-definition result rather than a stale write.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-023-2",
+          "text": "conformance persist/commit-preconditions --mutate configuration_digest before commit -> incompatible pin conflict and no event"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A worker computed a result from a recorded run version and pinned definition while durable metadata changed before commit.",
+        "when": "Its commit transaction evaluates all recorded predicates. The action is evaluated under the exact WF-PERSIST-023 rule.",
+        "observe": "At least one compare-and-swap predicate fails and the store classifies the mismatch precisely.",
+        "expect": "No stale result is appended or projected. The result preserves the safety boundary described by WF-PERSIST-023.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-023",
+        "assertion_id": "WF-ASSERT-PERSIST-023"
+      }
+    },
+    {
+      "id": "WF-PERSIST-024",
+      "title": "WF-PERSIST-024 \u2014 Canonical serialization and digest work happens before",
+      "explanation_text": "Canonical serialization and digest work happens before the short database transaction, which contains no network request or user handler execution.",
+      "worked_example": "Delay canonicalization for five seconds and verify no SQLite write lock is held during that delay; after bytes are ready, the commit completes in the bounded transaction.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-024-2",
+          "text": "conformance persist/no-external-work-in-transaction with blocking serializer and network trap -> zero open write transaction during block"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A test serializer pauses before returning canonical event and checkpoint bytes.",
+        "when": "Another connection inspects lock state and a network trap monitors the later commit callback.",
+        "observe": "No write transaction exists during serialization and no external call occurs once the transaction begins.",
+        "expect": "Only prepared bounded metadata statements execute inside the commit.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-024",
+        "assertion_id": "WF-ASSERT-PERSIST-024"
+      }
+    },
+    {
+      "id": "WF-PERSIST-025",
+      "title": "WF-PERSIST-025 \u2014 When one logical commit emits several events",
+      "explanation_text": "When one logical commit emits several events, their specified order occupies consecutive sequence numbers within that same transaction. This keeps the WF-PERSIST-025 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Commit a terminal tool-node result that emits `effect.completed`, `node.completed`, and `checkpoint.committed`; verify the closed event names appear in their prescribed order at consecutive sequences or none appear.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-025-2",
+          "text": "conformance persist/multi-event-order --head 72 -> effect.completed, node.completed, checkpoint.committed at consecutive sequences 73,74,75 in one transaction"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A terminal tool-node logical commit requires effect.completed, node.completed, and checkpoint.committed and the current head is 72.",
+        "when": "Its metadata transaction commits successfully. The action is evaluated under the exact WF-PERSIST-025 rule.",
+        "observe": "The journal contains those types in prescribed order at exactly 73, 74, and 75.",
+        "expect": "No unrelated event interleaves and no partial ordered set is visible.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-025",
+        "assertion_id": "WF-ASSERT-PERSIST-025"
+      }
+    },
+    {
+      "id": "WF-PERSIST-026",
+      "title": "WF-PERSIST-026 \u2014 Repeating StartRun with the same principal idempotency",
+      "explanation_text": "Repeating StartRun with the same principal, idempotency key, and canonical arguments returns the original run; changing those arguments under the same identity produces a conflict.",
+      "worked_example": "Submit issue 42 twice with key `triage-42` and receive one run ID, then submit issue 43 with that key and receive an argument-mismatch conflict.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-026-2",
+          "text": "conformance persist/start-run-idempotency --principal alice --key triage-42 --input issue-42 repeated then issue-43 -> same ID then conflict"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Principal Alice already started a run with key `triage-42` and a recorded canonical input digest.",
+        "when": "Alice repeats the request first identically and then with a different input digest.",
+        "observe": "The identical request resolves to the original IDs; the changed request reports the recorded-versus-requested digest conflict.",
+        "expect": "The key cannot silently alias two logical runs.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-026",
+        "assertion_id": "WF-ASSERT-PERSIST-026"
+      }
+    },
+    {
+      "id": "WF-PERSIST-027",
+      "title": "WF-PERSIST-027 \u2014 A failed run-acceptance transaction publishes no accepted",
+      "explanation_text": "A failed run-acceptance transaction publishes no accepted identity, while retrying after a lost successful response discovers the one committed acceptance.",
+      "worked_example": "Compare a constraint failure before commit with a network loss after commit: the first returns no run ID, while retrying the second returns the already committed ID.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-027-2",
+          "text": "conformance persist/acceptance-boundary --faults before_commit,after_commit_before_response -> no ID then recover original ID"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Two StartRun requests encounter faults on opposite sides of the durable commit boundary.",
+        "when": "The client examines the first response and retries the second with its stable key.",
+        "observe": "The rolled-back request exposes no accepted identity; the committed request has exactly one durable acceptance recovered by retry.",
+        "expect": "Client-visible identity follows durable acceptance rather than transient response delivery.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-027",
+        "assertion_id": "WF-ASSERT-PERSIST-027"
+      }
+    },
+    {
+      "id": "WF-PERSIST-028",
+      "title": "WF-PERSIST-028 \u2014 A successor becomes claimable only after its",
+      "explanation_text": "A successor becomes claimable only after its predecessor outcome, chosen edge, counters, checkpoint, and ready-work entry commit together. This keeps the WF-PERSIST-028 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Pause a branch commit after deciding `create` but before committing; another worker sees no CreateIssue work until the full transaction becomes visible.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-028-3",
+          "text": "conformance persist/successor-readiness-atomicity --pause before commit -> successor unclaimable"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A decision node has computed the `create` edge but its logical completion transaction is not committed.",
+        "when": "A concurrent claimant asks for ready work. The action is evaluated under the exact WF-PERSIST-028 rule.",
+        "observe": "No successor row satisfying claim predicates exists until the full commit completes.",
+        "expect": "A successor never runs from a partially persisted predecessor decision.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-028",
+        "assertion_id": "WF-ASSERT-PERSIST-028"
+      }
+    },
+    {
+      "id": "WF-PERSIST-029",
+      "title": "WF-PERSIST-029 \u2014 A metadata transaction conflict can reuse an",
+      "explanation_text": "A metadata transaction conflict can reuse an already computed logical result only while its attempt remains current; resolving the conflict never reruns the handler as an implicit database retry.",
+      "worked_example": "Count handler invocations while forcing a busy conflict, then let the same current attempt retry its prepared commit and verify the handler count stays one.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-029-2",
+          "text": "conformance persist/no-handler-database-retry --inject commit conflict -> handler_invocations=1 and prepared commit retried only if attempt current"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A node handler produced a prepared result and its first metadata commit encounters a transactional conflict.",
+        "when": "The runtime checks whether the same attempt is still current.",
+        "observe": "It either retries the prepared metadata result or discards it as stale, without invoking the handler again.",
+        "expect": "Database conflict handling cannot duplicate user code execution.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-029",
+        "assertion_id": "WF-ASSERT-PERSIST-029"
+      }
+    },
+    {
+      "id": "WF-PERSIST-030",
+      "title": "WF-PERSIST-030 \u2014 A completed attempt is immutable and any",
+      "explanation_text": "A completed attempt is immutable, and any later handler execution for that node invocation receives the next contiguous attempt number.",
+      "worked_example": "Complete attempt 1, request a legitimate retry, and verify attempt 2 is inserted without editing attempt 1 or skipping to attempt 3.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-030-2",
+          "text": "conformance persist/attempt-immutability --complete attempt 1 then retry -> immutable row 1 plus new row 2"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Attempt 1 for a node invocation has a terminal outcome and its durable evidence is complete.",
+        "when": "Policy authorizes another handler execution for the same invocation.",
+        "observe": "A new attempt numbered 2 is created and attempt 1's fields remain byte-identical.",
+        "expect": "Attempt history is append-only and contiguous. The result preserves the safety boundary described by WF-PERSIST-030.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-030",
+        "assertion_id": "WF-ASSERT-PERSIST-030"
+      }
+    },
+    {
+      "id": "WF-PERSIST-031",
+      "title": "WF-PERSIST-031 \u2014 L2 checkpoints every terminal external-effect result and",
+      "explanation_text": "L2 checkpoints every terminal external-effect result and every successor-making node transition; non-replay-safe mutations also checkpoint intent and approval waits before invocation, while retry-safe reads may omit only an extra pre-invocation checkpoint.",
+      "worked_example": "Execute a retry-safe read in one parallel branch and an approved write in another; verify the read still gets a post-effect terminal checkpoint, while the write additionally checkpoints durable intent, approval wait, terminal outcome, and successor frontier.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-031-3",
+          "text": "checkpoint boundary matrix retry-safe-read-terminal|mutation-intent|approval-wait|mutation-terminal|successor-ready -> post-read checkpoint plus every named mutation and frontier checkpoint present"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A graph performs a retry-safe read whose sibling delays the join and a non-replay-safe approved write.",
+        "when": "The runtime records each recovery-relevant transition. The action is evaluated under the exact WF-PERSIST-031 rule.",
+        "observe": "A post-effect checkpoint preserves the read result before the join, and checkpoints also cover mutation intent, approval wait, terminal mutation result, and successor-ready commit.",
+        "expect": "The read may skip only an extra pre-call checkpoint; no terminal effect result or required mutation/frontier boundary is omitted.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-031",
+        "assertion_id": "WF-ASSERT-PERSIST-031"
+      }
+    },
+    {
+      "id": "WF-PERSIST-032",
+      "title": "WF-PERSIST-032 \u2014 A checkpoint is one validated continuation snapshot",
+      "explanation_text": "A checkpoint is one validated continuation snapshot: exact graph-state entries and digests, complete live frontier and retained branch results, unique schedule identities, exact ready-work correspondence, valid call paths, and the whole snapshot digest agree with pinned contracts.",
+      "worked_example": "Apply one mutation for each invariant\u2014missing graph state, bad state or snapshot digest, dropped settled branch result, retained completed Finish, duplicate schedule key, mismatched ready work, and broken child call path\u2014and reject every checkpoint.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/checkpoint.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-032-3",
+          "text": "checkpoint mutation matrix missing-graph-state|schema-invalid-state|bad-state-digest|bad-snapshot-digest|dropped-branch-result|retained-completed-finish|duplicate-attempt-or-key|ready-work-mismatch|broken-call-path -> every checkpoint invalid"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Separate otherwise-valid checkpoints each violate one graph-state, contract/digest, frontier/result, uniqueness, ready-work, or call-path invariant.",
+        "when": "Validation recomputes state and snapshot digests and cross-checks every continuation record.",
+        "observe": "Each mutation is tied to its exact graph instance, attempt, structural key, input state, branch result, or invocation coordinate.",
+        "expect": "Every malformed checkpoint is unusable for recovery; no missing or mismatched continuation fact is guessed.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-032",
+        "assertion_id": "WF-ASSERT-PERSIST-032"
+      }
+    },
+    {
+      "id": "WF-PERSIST-033",
+      "title": "WF-PERSIST-033 \u2014 Each checkpoint names the last included event",
+      "explanation_text": "Each checkpoint names the last included event sequence and authenticates the exact journal prefix ending there. This keeps the WF-PERSIST-033 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Swap event 12 in a journal while keeping a checkpoint's `after_sequence` at 20; prefix verification produces a different event-head digest and rejects the checkpoint.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/checkpoint.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-033-3",
+          "text": "conformance persist/checkpoint-prefix-digest --tamper event before after_sequence -> digest mismatch"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A checkpoint records `after_sequence=20` and the digest of events 1 through 20.",
+        "when": "One earlier event is changed and recovery recomputes the prefix digest.",
+        "observe": "The recomputed digest differs even though event 20 still exists.",
+        "expect": "Recovery rejects the checkpoint rather than attaching it to altered history.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-033",
+        "assertion_id": "WF-ASSERT-PERSIST-033"
+      }
+    },
+    {
+      "id": "WF-PERSIST-034",
+      "title": "WF-PERSIST-034 \u2014 A checkpoint its checkpoint committed event and",
+      "explanation_text": "A checkpoint, its `checkpoint.committed` event, and any newly ready work become visible in the same metadata transaction. This keeps the WF-PERSIST-034 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Inject a database failure after inserting checkpoint metadata and `checkpoint.committed` but before inserting its successor row; rollback removes all three.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-034-2",
+          "text": "conformance persist/checkpoint-event-ready-atomicity --fault before ready insertion -> none of three records visible"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A node boundary needs checkpoint metadata, its checkpoint.committed event, and one successor ready-work row.",
+        "when": "The final insertion fails before the transaction commits.",
+        "observe": "Readers see the previous event head and checkpoint set, with no new ready work.",
+        "expect": "No checkpoint or successor can refer to an uncommitted boundary.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-034",
+        "assertion_id": "WF-ASSERT-PERSIST-034"
+      }
+    },
+    {
+      "id": "WF-PERSIST-035",
+      "title": "WF-PERSIST-035 \u2014 An older checkpoint can be compacted only",
+      "explanation_text": "An older checkpoint can be compacted only after a newer one verifies and no active recovery, export, or retention hold references it; every event still needed by the active run remains available.",
+      "worked_example": "Create checkpoints at sequences 20 and 40, retain an export hold on the first, and verify compaction keeps it until release; afterward only the old checkpoint may be removed, while the active run's required replay events remain.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-035-2",
+          "text": "wayfoundry compact --run <id> with verified checkpoint@40 and active recovery|export|retention hold on checkpoint@20 -> older retained; after all holds release -> older eligible, active-run required events retained"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A run has a verified newer checkpoint and its older checkpoint is referenced by an active recovery, export, or retention hold.",
+        "when": "Compaction runs before and after every reference is released.",
+        "observe": "The old checkpoint survives while referenced and becomes eligible only afterward; all events needed by the active run remain readable.",
+        "expect": "Compaction preserves every live checkpoint dependency and the event history required for active recovery.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-035",
+        "assertion_id": "WF-ASSERT-PERSIST-035"
+      }
+    },
+    {
+      "id": "WF-PERSIST-036",
+      "title": "WF-PERSIST-036 \u2014 Checkpoints contain portable declared data not live",
+      "explanation_text": "Checkpoints contain portable declared data, not live process machinery such as goroutines, call stacks, connections, clients, closures, or uncommitted objects.",
+      "worked_example": "Return state containing a database client from a handler and verify checkpoint preparation fails contract validation before any serializer can encode internal connection fields.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-036-2",
+          "text": "conformance persist/checkpoint-portable-data --state includes connection handle -> contract/serialization rejection before commit"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A handler attempts to place a live runtime client in persisted state.",
+        "when": "The runtime validates and canonicalizes the next checkpoint.",
+        "observe": "The value has no declared contract representation and is rejected without inspecting or persisting its internals.",
+        "expect": "Resume never depends on process-local execution objects. The result preserves the safety boundary described by WF-PERSIST-036.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-036",
+        "assertion_id": "WF-ASSERT-PERSIST-036"
+      }
+    },
+    {
+      "id": "WF-PERSIST-037",
+      "title": "WF-PERSIST-037 \u2014 Artifact publication begins in a new staging",
+      "explanation_text": "Artifact publication begins in a new staging object; the runtime flushes and closes it, then computes its digest and size before it can become public.",
+      "worked_example": "Write an artifact, crash before closing the staging file, and verify no artifact reference exists; retry creates a new staging object and publishes only the fully hashed bytes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-037-2",
+          "text": "conformance persist/artifact-stage-flush-close-hash --crash before close -> no public artifact or metadata"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An artifact writer has created and partially written a new staging file.",
+        "when": "The process dies before flush, close, digest, and size calculation finish.",
+        "observe": "Only an unreachable staging object may remain and no public metadata references it.",
+        "expect": "Partial bytes never become a committed artifact. The result preserves the safety boundary described by WF-PERSIST-037.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-037",
+        "assertion_id": "WF-ASSERT-PERSIST-037"
+      }
+    },
+    {
+      "id": "WF-PERSIST-038",
+      "title": "WF-PERSIST-038 \u2014 A finalized artifact's name is based on",
+      "explanation_text": "A finalized artifact's name is based on its content digest and publication refuses to replace existing final bytes, using atomic rename or an equivalent conditional object operation.",
+      "worked_example": "Publish two different byte strings while forcing the second operation toward the first digest location; the no-clobber condition preserves the original and rejects the collision.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-038-2",
+          "text": "conformance persist/artifact-no-clobber --force conflicting final target -> conditional publish fails and original digest bytes unchanged"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A final content-addressed location already contains verified bytes.",
+        "when": "A publication attempts to create that location with nonmatching staged bytes.",
+        "observe": "The create-new or conditional-write primitive refuses replacement. The evidence is retained for evaluating WF-PERSIST-038 directly.",
+        "expect": "Committed content-addressed bytes are never overwritten. The result preserves the safety boundary described by WF-PERSIST-038.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-038",
+        "assertion_id": "WF-ASSERT-PERSIST-038"
+      }
+    },
+    {
+      "id": "WF-PERSIST-039",
+      "title": "WF-PERSIST-039 \u2014 After final bytes are verified one short",
+      "explanation_text": "After final bytes are verified, one short metadata transaction records the artifact and its single commit event before returning a reference; a later node commit links it, so rollback can leave only unreachable bytes, never a dangling durable reference.",
+      "worked_example": "Crash after final rename but before metadata commit and find orphan bytes only; crash after artifact metadata commit and recover one durable artifact event and reference that the node may later link.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-039-3",
+          "text": "conformance persist/artifact-commit-order --fault after_publish and after_metadata_commit -> orphan-only then one committed artifact record/event"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Final artifact bytes have been published and verified, but no workflow state links them yet.",
+        "when": "The artifact metadata transaction commits and the process dies before the node's later link commit.",
+        "observe": "One artifact record and one artifact-committed event survive; no state contains a missing reference.",
+        "expect": "Recovery sees a valid unlinked artifact that garbage collection can reason about.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-039",
+        "assertion_id": "WF-ASSERT-PERSIST-039"
+      }
+    },
+    {
+      "id": "WF-PERSIST-040",
+      "title": "WF-PERSIST-040 \u2014 If a handler fails after committing an",
+      "explanation_text": "If a handler fails after committing an artifact but before linking it, the artifact remains durable and unlinked until reachability-based garbage collection observes grace periods and legal or operational holds; history and identities stay unchanged.",
+      "worked_example": "Commit an artifact, fail its node, place a hold on the run, and verify garbage collection retains the artifact until both the hold and grace period end, then tombstones it without reusing its ID.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-040-2",
+          "text": "wayfoundry artifacts gc --now <recorded-time> with unlinked artifact, grace period, and run hold -> retain then tombstone after eligibility"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A committed artifact is unreachable because its handler failed, and a durable hold covers its run.",
+        "when": "Garbage collection runs before the hold release and again after release plus the grace period.",
+        "observe": "The first pass retains bytes; the eligible pass records deletion or tombstone evidence without editing earlier events.",
+        "expect": "Cleanup is reachability- and policy-driven, audit-preserving, and never recycles the artifact identity.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-040",
+        "assertion_id": "WF-ASSERT-PERSIST-040"
+      }
+    },
+    {
+      "id": "WF-PERSIST-041",
+      "title": "WF-PERSIST-041 \u2014 Artifact reads verify recorded size and digest",
+      "explanation_text": "Artifact reads verify recorded size and digest; mismatches quarantine the object and raise a dependency alert instead of returning corrupt bytes.",
+      "worked_example": "Truncate a committed evidence artifact by one byte, request it, and observe a size/digest alert plus quarantine while the caller receives no content.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-041-2",
+          "text": "wayfoundry artifact get <id>@<version> after byte truncation -> dependency corruption error and quarantine record"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Metadata records an artifact size and digest but its backend bytes have been altered.",
+        "when": "An authorized reader asks the adapter for the artifact.",
+        "observe": "The adapter's calculated size or digest differs, it withholds bytes, and the runtime emits a dependency alert.",
+        "expect": "Corrupt content cannot be consumed as a valid artifact.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-041",
+        "assertion_id": "WF-ASSERT-PERSIST-041"
+      }
+    },
+    {
+      "id": "WF-PERSIST-042",
+      "title": "WF-PERSIST-042 \u2014 Artifact versions are immutable changing bytes creates",
+      "explanation_text": "Artifact versions are immutable: changing bytes creates a new digest and version, and every old identity-version tuple continues to mean its original bytes or an explicit tombstone.",
+      "worked_example": "Revise a Markdown report, publish version 2, and verify version 1 still returns its old digest or a tombstone while version 2 returns the new digest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-042-2",
+          "text": "conformance persist/artifact-version-immutability --publish bytes A then B -> distinct digest/version tuples; old tuple unchanged"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Artifact version 1 has committed bytes and a stable digest.",
+        "when": "A producer publishes revised content for the same logical purpose.",
+        "observe": "The revision has a new digest and version while reads of version 1 retain their original meaning.",
+        "expect": "No update mutates bytes behind an existing reference.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-042",
+        "assertion_id": "WF-ASSERT-PERSIST-042"
+      }
+    },
+    {
+      "id": "WF-PERSIST-043",
+      "title": "WF-PERSIST-043 \u2014 Graceful shutdown first stops new run acceptance",
+      "explanation_text": "Graceful shutdown first stops new run acceptance and work claims, lets bounded commits finish, then checkpoints or suspends remaining work before releasing ownership.",
+      "worked_example": "Send a shutdown signal while one commit is in progress and another node is merely ready; verify the commit finishes, the ready node is not claimed, the run is suspended, and ownership is released last.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/operate/recovery.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-043-2",
+          "text": "conformance persist/graceful-shutdown-order --signal during commit -> stop accepts/claims, finish commit, suspend, release owner"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The runtime owns a local store, has one bounded metadata commit underway, and has additional ready work.",
+        "when": "Graceful shutdown begins. The action is evaluated under the exact WF-PERSIST-043 rule.",
+        "observe": "No new run or claim is accepted, the active commit reaches a durable boundary, unfinished work is recoverable, and owner release is the final storage action.",
+        "expect": "A successor process can recover without overlap or lost accepted work.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-043",
+        "assertion_id": "WF-ASSERT-PERSIST-043"
+      }
+    },
+    {
+      "id": "WF-PERSIST-044",
+      "title": "WF-PERSIST-044 \u2014 Shutdown has a finite deadline after it",
+      "explanation_text": "Shutdown has a finite deadline; after it expires the runtime cancels local work, while any external effect still in flight is recovered using the same ambiguous-crash rules as process death.",
+      "worked_example": "Block an HTTP write past the shutdown deadline, cancel the local request, restart, and see the stable operation enter reconciliation or `outcome_unknown` rather than ordinary failure.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/operate/recovery.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-044-2",
+          "text": "conformance persist/shutdown-deadline-inflight-effect --effect response blocked -> local cancellation then crash-recovery classification"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A mutation request has persisted intent and remains externally in flight when the finite shutdown deadline expires.",
+        "when": "The runtime cancels local execution and later recovers the run.",
+        "observe": "Recovery uses the operation ID and replay-safety metadata to reconcile or preserve ambiguity.",
+        "expect": "Deadline expiry does not turn an uncertain remote mutation into a retryable ordinary failure.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-044",
+        "assertion_id": "WF-ASSERT-PERSIST-044"
+      }
+    },
+    {
+      "id": "WF-PERSIST-045",
+      "title": "WF-PERSIST-045 \u2014 Run cancellation is an idempotent durable action",
+      "explanation_text": "Run cancellation is an idempotent durable action that records its events and atomically cancels unstarted work and still-pending approvals. This keeps the WF-PERSIST-045 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Cancel a run twice while it has two ready nodes and one pending approval; the first transaction cancels all three and journals cancellation, and the second returns the existing result without extra events.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-045-2",
+          "text": "conformance persist/cancel-idempotent-atomic --cancel twice -> one cancellation transition, no ready work or pending approval"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A running run has unclaimed ready work and a pending approval but no completed cancellation.",
+        "when": "The same authorized cancellation request is submitted twice.",
+        "observe": "One transaction records the cancellation and updates all cancellable records; the replay returns that durable result.",
+        "expect": "No unstarted item remains claimable and duplicate cancellation changes nothing.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-045",
+        "assertion_id": "WF-ASSERT-PERSIST-045"
+      }
+    },
+    {
+      "id": "WF-PERSIST-046",
+      "title": "WF-PERSIST-046 \u2014 A known external-effect result arriving after cancellation",
+      "explanation_text": "A known external-effect result arriving after cancellation remains durable history; final status is derived from the actual completed, incomplete, and uncertain consequences rather than treating cancellation as rollback.",
+      "worked_example": "Cancel while issue creation is in flight and later workflow promises remain unfulfilled, then receive authoritative created-issue evidence; record the late success and project partially_completed instead of plain cancelled.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-046-2",
+          "text": "conformance persist/late-effect-after-cancel --remote confirms creation -> late outcome event and partially_completed projection"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A cancellation commits while an accepted mutation may already be executing remotely and later promised workflow work remains incomplete.",
+        "when": "Authoritative evidence later proves the mutation completed. The action is evaluated under the exact WF-PERSIST-046 rule.",
+        "observe": "The journal appends the late known outcome and the projection accounts for its consequence.",
+        "expect": "The final status reflects the known completed effect plus incomplete promises and never implies that cancellation rolled the effect back.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-046",
+        "assertion_id": "WF-ASSERT-PERSIST-046"
+      }
+    },
+    {
+      "id": "WF-PERSIST-047",
+      "title": "WF-PERSIST-047 \u2014 A PostgreSQL L2 adapter preserves the same",
+      "explanation_text": "A PostgreSQL L2 adapter preserves the same journal, projection, identity, transaction, and compare-and-swap rules as local L2, with stale-write protection enforced by database predicates.",
+      "worked_example": "Run the stale-attempt conformance case against SQLite and PostgreSQL and verify both reject the outdated commit without adding an event or changing ready work.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-047-2",
+          "text": "wayfoundry conformance storage --adapter postgres --case stale-attempt-cas -> zero-row conditional update and unchanged journal head"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A PostgreSQL store contains a run whose durable version advanced after a worker read it.",
+        "when": "That worker attempts the standard conditional logical commit.",
+        "observe": "Database-enforced status, version, epoch, and pin predicates reject the stale write atomically.",
+        "expect": "The production adapter gives the same logical protection as the integrated local adapter.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-047",
+        "assertion_id": "WF-ASSERT-PERSIST-047"
+      }
+    },
+    {
+      "id": "WF-PERSIST-048",
+      "title": "WF-PERSIST-048 \u2014 PostgreSQL claims ready work through one deterministic",
+      "explanation_text": "PostgreSQL claims ready work through one deterministic atomic selection-and-update that records attempt and owner epoch; if the result is lost, recovery checks the stable work identity before executing anything.",
+      "worked_example": "Drop the connection after a claim commits but before its response, reconnect, and verify the worker discovers the existing claim by ready-work ID rather than running a second claim.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-048-2",
+          "text": "wayfoundry conformance storage --adapter postgres --case lost-claim-response -> reconcile stable ready_work_id and single current attempt"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A PostgreSQL ready-work claim may have committed when its connection is lost before the claimant receives a response.",
+        "when": "The claimant reconnects and reconciles using the stable ready-work identity.",
+        "observe": "It finds either the one committed claim with its attempt and epoch or definitive absence; it does not infer from the transport error.",
+        "expect": "Handler execution begins only after the claim state is known.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-048",
+        "assertion_id": "WF-ASSERT-PERSIST-048"
+      }
+    },
+    {
+      "id": "WF-PERSIST-049",
+      "title": "WF-PERSIST-049 \u2014 An object-storage adapter uploads to a nonpublic",
+      "explanation_text": "An object-storage adapter uploads to a nonpublic staging key, verifies byte count and digest, conditionally creates the final content-addressed key, and exposes metadata only afterward; it never depends on bucket listing for correctness.",
+      "worked_example": "Hide the new object from list results after conditional publication, then commit metadata and retrieve it by exact key; the flow succeeds without consulting a listing.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-049-2",
+          "text": "wayfoundry conformance storage --adapter object --case listing-delay -> exact-key publish/read succeeds and metadata follows verified conditional finalization"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "An object backend delays list visibility but supports exact-key reads and conditional create.",
+        "when": "The adapter stages, verifies, finalizes, and records an artifact.",
+        "observe": "All decisions use exact keys and returned object metadata; no list operation determines existence or completion.",
+        "expect": "Listing consistency cannot create a missing reference or duplicate publication.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-049",
+        "assertion_id": "WF-ASSERT-PERSIST-049"
+      }
+    },
+    {
+      "id": "WF-PERSIST-050",
+      "title": "WF-PERSIST-050 \u2014 Production storage adapters pass the same L2",
+      "explanation_text": "Production storage adapters pass the same L2 crash matrix plus their own lost-connection, retry, conditional-write, stale-owner, and unavailable-dependency cases; passing that evidence still does not create an L3 claim.",
+      "worked_example": "Run the PostgreSQL/object-store matrix with a connection loss after commit and an unavailable bucket, publish the results as L2 adapter evidence, and leave distributed lease and fencing capabilities unadvertised.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/CONFORMANCE_MATRIX.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-050-3",
+          "text": "wayfoundry conformance storage --profile L2 --adapters postgres,object --matrix crash,lost-connection,retry,conditional,stale-owner,unavailable -> complete L2 evidence only"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A production adapter passes all required L2 storage and fault cases but has no lease, fencing, distributed queue, or multi-worker fault evidence.",
+        "when": "Release metadata requests an L3 or distributed-execution claim.",
+        "observe": "The evidence set covers production L2 adapters but lacks the named distributed mechanisms and matrix.",
+        "expect": "The stronger claim is rejected while the supported L2 claim remains valid.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-050",
+        "assertion_id": "WF-ASSERT-PERSIST-050"
+      }
+    },
+    {
+      "id": "WF-PERSIST-051",
+      "title": "WF-PERSIST-051 \u2014 Physical artifact locators are private on every",
+      "explanation_text": "Physical artifact locators are private on every backend; public interfaces use the artifact identity-version tuple and authorize the caller before the adapter resolves that tuple to a location.",
+      "worked_example": "Request an object artifact as an unauthorized principal and verify denial occurs before any bucket key lookup; an authorized request resolves internally from artifact ID and version.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-051-3",
+          "text": "conformance persist/artifact-auth-before-locator --unauthorized principal -> denial and adapter_lookup_count=0"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A caller knows a valid public artifact ID and version but lacks permission to read its run.",
+        "when": "The caller requests artifact content. The action is evaluated under the exact WF-PERSIST-051 rule.",
+        "observe": "Authorization fails before the storage adapter receives or resolves the private locator.",
+        "expect": "Neither bytes nor backend location information crosses the authorization boundary.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-051",
+        "assertion_id": "WF-ASSERT-PERSIST-051"
+      }
+    },
+    {
+      "id": "WF-PERSIST-052",
+      "title": "WF-PERSIST-052 \u2014 L2 derives separate metadata and artifact identities",
+      "explanation_text": "L2 derives separate metadata and artifact identities from exact canonical nonsecret locator objects, records both identities with application ID, and rejects a later mismatch before recovery; L1 has no persistent identity record.",
+      "worked_example": "Initialize a local L2 pair, recompute its Request for Comments (RFC) 8785 canonical metadata and artifact identity digests, then change the canonical artifact root while retaining the metadata database; startup stops before recovery, while L1 creates no identity record.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-052-3",
+          "text": "wayfoundry store verify --durability L2 after artifact-root change -> store identity mismatch; --durability L1 -> no storage marker"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "L2 metadata records its canonical metadata identity, paired artifact identity, and application ID.",
+        "when": "Startup resolves configuration to a different canonical artifact location.",
+        "observe": "The recomputed nonsecret store identity differs from the durable marker before recovery starts.",
+        "expect": "The mismatched pair is not opened for work.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-052",
+        "assertion_id": "WF-ASSERT-PERSIST-052"
+      }
+    },
+    {
+      "id": "WF-PERSIST-053",
+      "title": "WF-PERSIST-053 \u2014 The integrated local pair resolves database and",
+      "explanation_text": "The integrated local pair resolves database and artifact paths beneath the repository root, creates only missing private directories, verifies exact canonical marker bytes, and never follows a symlink after validation.",
+      "worked_example": "Place a symlink below the repository root whose target escapes the repository and configure the artifact path through it; startup rejects the resolved path before creating SQLite, directories, or marker files.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-053-2",
+          "text": "local-store matrix escaped database symlink|escaped artifact symlink|malformed marker|different canonical marker -> startup error before data access; valid missing private directories and marker created with create-new semantics"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A configured local database or artifact path resolves through a symlink outside the repository root, or an existing marker differs from its exact canonical bytes.",
+        "when": "The adapter resolves containment and validates the `.wayfoundry-storage.json` identity marker.",
+        "observe": "The path or marker mismatch is detected before SQLite initialization, directory writes, or artifact access.",
+        "expect": "The local adapter refuses every escaped, malformed, or identity-mismatched layout.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-053",
+        "assertion_id": "WF-ASSERT-PERSIST-053"
+      }
+    },
+    {
+      "id": "WF-PERSIST-054",
+      "title": "WF-PERSIST-054 \u2014 Remote storage connections use Transport Layer Security",
+      "explanation_text": "Remote storage connections use Transport Layer Security 1.2 or newer with certificate-chain and hostname checks, explicit Server Name Indication rules, and optional certificate-authority references appended to the system pool; credentials stay in memory and out of connection strings and logs.",
+      "worked_example": "Connect to PostgreSQL with a certificate for the wrong hostname and a password containing a unique marker; connection fails hostname validation and the marker appears in neither the data source name (DSN) nor logs.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-054-2",
+          "text": "wayfoundry store verify --adapter postgres --tls-min 1.2 --host db.internal with wrong-host certificate and secret marker -> TLS rejection, marker absent from diagnostics"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A remote endpoint presents a trusted certificate whose name does not match the configured host, and credentials arrive through secret references.",
+        "when": "The adapter establishes its startup probe connection. The action is evaluated under the exact WF-PERSIST-054 rule.",
+        "observe": "Chain validation alone is insufficient; hostname or Server Name Indication validation rejects the endpoint, and diagnostics redact credentials.",
+        "expect": "No insecure connection or secret-bearing data-source name is used.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-054",
+        "assertion_id": "WF-ASSERT-PERSIST-054"
+      }
+    },
+    {
+      "id": "WF-PERSIST-055",
+      "title": "WF-PERSIST-055 \u2014 The S3-compatible object adapter signs exact requests",
+      "explanation_text": "The S3-compatible object adapter signs exact requests with Signature Version 4, applies safe bucket-addressing rules, uses an existing nonpublic bucket and bounded marker probes, and protects stored bytes with provider encryption or an in-memory 32-byte customer key whose value and checksum are not persisted.",
+      "worked_example": "Configure a dotted bucket for virtual-host addressing and a 31-byte customer key; validation rejects both before probing, while a valid existing bucket passes a bounded exact-marker and conditional-write test without changing policy.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-055-2",
+          "text": "wayfoundry store verify --adapter s3 --bucket dotted.name --addressing virtual -> validation error; --sse-c-key-ref key31 -> exact-length error"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Object storage configuration selects virtual-host addressing for a dotted bucket and supplies a customer encryption key of the wrong decoded length.",
+        "when": "Preflight validates addressing, encryption, marker, and bounded probe rules.",
+        "observe": "Validation stops before network use and neither key bytes nor their MD5 checksum enter metadata or logs.",
+        "expect": "The adapter cannot open with an unsafe address or invalid customer-provided encryption key.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-055",
+        "assertion_id": "WF-ASSERT-PERSIST-055"
+      }
+    },
+    {
+      "id": "WF-PERSIST-056",
+      "title": "WF-PERSIST-056 \u2014 PostgreSQL uses explicit host port database username",
+      "explanation_text": "PostgreSQL uses explicit host, port, database, username, bounded password, verify-full TLS, a fixed ten-second connection deadline, application name `wayfoundry`, and schema `wayfoundry`; database and role creation remain operator work.",
+      "worked_example": "Point to a missing database with `password_ref: secret://test/db-password`; startup uses the fixed ten-second deadline, never creates the database or role, fixes application name and schema, and omits the resolved password from every diagnostic.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-056-2",
+          "text": "PostgreSQL open vector host=db.internal port=5432 database=absent username=wayfoundry password_ref=secret://test/db-password -> verify-full TLS, fixed 10s deadline, application_name=wayfoundry, schema=wayfoundry, no database/role creation, secret absent from diagnostics"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Configuration identifies a PostgreSQL database and role that the operator has not provisioned.",
+        "when": "The adapter performs its fixed ten-second startup connection and owned-schema probe.",
+        "observe": "The attempt uses verify-full TLS, fixed application/schema names, ends by ten seconds, reports the operator-managed dependency, and reveals no credential value.",
+        "expect": "Wayfoundry neither creates privileged database resources nor persists connection secrets.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-056",
+        "assertion_id": "WF-ASSERT-PERSIST-056"
+      }
+    },
+    {
+      "id": "WF-PERSIST-057",
+      "title": "WF-PERSIST-057 \u2014 After canonical secret resolution L2 opens metadata",
+      "explanation_text": "After canonical secret resolution, L2 opens metadata, probes artifacts, assembles the generated registry, verifies metadata schema/integrity, acquires ownership, and recovers in that order; failure unwinds resources, while L1 performs only its memory and registry sequence.",
+      "worked_example": "Inject one failure at every L2 opening stage and verify artifact then metadata cleanup plus ownership release where acquired; no recovery or run acceptance precedes full success, and L1 makes no secret, locator, ownership, or recovery call.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/configuration.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-057-3",
+          "text": "opening-order fault matrix metadata-connect|artifact-probe|registry-assembly|schema-integrity|owner-acquire|recovery -> exact order, artifact-then-metadata cleanup, owner release when acquired, accepted_runs=0; L1 -> memory pair, registry, in-memory checks only"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "Separate L2 startups fail at each stage after canonical secret resolution, and an L1 startup uses no storage configuration.",
+        "when": "Each startup executes the profile-specific opening sequence and unwinds on failure.",
+        "observe": "Stage order, artifact-before-metadata cleanup, ownership release, registry calls, recovery calls, probes, secret calls, and accepted runs are recorded.",
+        "expect": "L2 accepts no work until the full ordered sequence succeeds, while L1 performs only memory initialization and resolves no storage secret or locator.",
+        "id": "WF-SCENARIO-EVIDENCE-PERSIST-057",
+        "assertion_id": "WF-ASSERT-PERSIST-057"
+      }
+    }
+  ]
+}

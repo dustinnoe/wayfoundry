@@ -1,0 +1,156 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-LIMIT",
+  "public_page": "docs/learn/lifecycle.md",
+  "records": [
+    {
+      "id": "WF-LIMIT-001",
+      "title": "WF-LIMIT-001 \u2014 The effective budget is always the narrowest",
+      "explanation_text": "The effective budget is always the narrowest applicable ceiling: runtime, environment, remaining parent budget, or graph declaration. Child work cannot recover capacity its parent no longer has.",
+      "worked_example": "A graph requesting 64 tool calls receives 10 when environment policy allows 20 but its parent has only 10 remaining.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/effective-limit-minimum.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Runtime allows sixty-four calls, policy twenty, parent ten, and child thirty.",
+        "when": "The scheduler resolves the child's effective tool-call budget.",
+        "observe": "Ten is the minimum across every applicable ceiling.",
+        "expect": "The child receives a ten-call budget and cannot widen it.",
+        "id": "WF-SCENARIO-EVIDENCE-LIMIT-001",
+        "assertion_id": "WF-ASSERT-LIMIT-001"
+      }
+    },
+    {
+      "id": "WF-LIMIT-002",
+      "title": "WF-LIMIT-002 \u2014 Budget is checked before work consumes resources",
+      "explanation_text": "Budget is checked before work consumes resources and again before its result is committed. Once exhausted, the attempt reports budget_exhausted and cannot schedule a successor.",
+      "worked_example": "A model call starts with remaining time but crosses the wall-clock limit before commit. Its result is not committed and the next node stays unscheduled.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/budget-exhausted-before-commit.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A node finishes after its wall-clock budget becomes exhausted.",
+        "when": "The runtime performs the second budget check before result commit.",
+        "observe": "The completed computation no longer fits within the effective run budget.",
+        "expect": "Commit returns budget_exhausted and creates no ready successor.",
+        "id": "WF-SCENARIO-EVIDENCE-LIMIT-002",
+        "assertion_id": "WF-ASSERT-LIMIT-002"
+      }
+    },
+    {
+      "id": "WF-LIMIT-003",
+      "title": "WF-LIMIT-003 \u2014 Every durably accepted node attempt spends one",
+      "explanation_text": "Every durably accepted node attempt spends one transition, including retries, branches, loops, and child graphs. The shared parent counter prevents composition from hiding work.",
+      "worked_example": "A failed search attempt and its retry cost two transitions. A called Context Graph spends transitions from the orchestrator's remaining total.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "The parent has no transitions remaining when a child node becomes ready.",
+        "when": "The scheduler attempts to accept that node into running.",
+        "observe": "Starting the attempt would exceed the shared parent transition counter.",
+        "expect": "The attempt never starts and reports budget_exhausted for this run.",
+        "id": "WF-SCENARIO-EVIDENCE-LIMIT-003",
+        "assertion_id": "WF-ASSERT-LIMIT-003"
+      }
+    },
+    {
+      "id": "WF-LIMIT-004",
+      "title": "WF-LIMIT-004 \u2014 Default retries depend on effect risk pure",
+      "explanation_text": "Default retries depend on effect risk: pure nodes do not retry, reads and models get two transient retries, and mutations require declared idempotency or reconciliation before automatic retry.",
+      "worked_example": "The transient read search can run three total attempts. Create-issue is not retried merely because its response times out unless its declared replay mechanism applies.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A non-idempotent write times out after its first invocation.",
+        "when": "Default retry policy evaluates the mutation outcome after the first failure.",
+        "observe": "No idempotency or reconciliation declaration makes replay safe.",
+        "expect": "The runtime schedules no automatic retry for the uncertain mutation.",
+        "id": "WF-SCENARIO-EVIDENCE-LIMIT-004",
+        "assertion_id": "WF-ASSERT-LIMIT-004"
+      }
+    },
+    {
+      "id": "WF-LIMIT-005",
+      "title": "WF-LIMIT-005 \u2014 Retry delay follows a fixed exponential sequence",
+      "explanation_text": "Retry delay follows a fixed exponential sequence, capped at thirty seconds, with reproducible operation-derived jitter. Recording the selected delay makes replay and inspection explain timing decisions.",
+      "worked_example": "For one operation ID, the 250-millisecond base receives the same bounded jitter on every reconstruction, and the retry event records that chosen value.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/foundation/deterministic-retry-delay.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two schedulers evaluate the same operation ID and retry ordinal.",
+        "when": "They calculate deterministic backoff and bounded jitter independently.",
+        "observe": "Both choose the same recorded delay within ten percent of the base.",
+        "expect": "The retry timing decision is identical and reproducible.",
+        "id": "WF-SCENARIO-EVIDENCE-LIMIT-005",
+        "assertion_id": "WF-ASSERT-LIMIT-005"
+      }
+    },
+    {
+      "id": "WF-LIMIT-006",
+      "title": "WF-LIMIT-006 \u2014 Defaults belong to the runtime version and",
+      "explanation_text": "Defaults belong to the runtime version and resolve into explicit build and run pins. A run cannot rely on ambient limits, exceed profile ceilings, or resume against a configuration digest that specifies different bounds.",
+      "worked_example": "The golden manifest contains all six graph limits, while resolved state and event sizes remain pinned with the run. Removing one recorded limit blocks resume.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/learn/lifecycle.md#evidence-vector-wf-limit-006-2",
+          "text": "accept a run with resolved size and count limits -> run record pins state, value, collection, event-size, transition, model-call, tool-call, retry, concurrency, and wall-clock limits plus configuration digest"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A persisted run records a tool-call limit wider than its pinned profile ceiling.",
+        "when": "Recovery validates recorded limits against build and configuration pins.",
+        "observe": "The stored run could perform work the selected profile never allowed.",
+        "expect": "Resume fails compatibility validation before scheduling work for the run.",
+        "id": "WF-SCENARIO-EVIDENCE-LIMIT-006",
+        "assertion_id": "WF-ASSERT-LIMIT-006"
+      }
+    }
+  ]
+}

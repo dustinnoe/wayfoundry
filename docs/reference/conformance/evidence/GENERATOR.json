@@ -1,0 +1,491 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-GENERATOR",
+  "public_page": "docs/build/application-layout.md",
+  "records": [
+    {
+      "id": "WF-GENERATOR-001",
+      "title": "WF-GENERATOR-001 \u2014 Every generated file identifies itself unambiguously and",
+      "explanation_text": "Every generated file identifies itself unambiguously and records the runtime and compiler versions that produced it, making ownership and provenance visible before reading its body.",
+      "worked_example": "Inspect registry.gen.go and a generated binding: each first line carries the generated notice and exact versions. Remove the notice from one file and wayfoundry check reports that artifact as stale.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/bindings/tools/issues/create/v1/binding.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/missing-notice/registry.gen.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A committed generated file lacks its provenance header.",
+        "when": "The compiler regenerates the canonical set in memory.",
+        "observe": "The first-line diff and stale-file list are captured.",
+        "expect": "The file is rejected as stale and cannot be mistaken for authored source.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-001",
+        "assertion_id": "WF-ASSERT-GENERATOR-001"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-002",
+      "title": "WF-GENERATOR-002 \u2014 The generated registry is a complete ordered",
+      "explanation_text": "The generated registry is a complete, ordered, typed assembly: one sealed binding configuration, one factory and receipt per configured implementation, and exactly one typed binding per provider, graph, and tool, with no reflective or string-based registration path.",
+      "worked_example": "For issue-triage, inspect factories for three adapter keys and configured_provider, one provider field, adapter receipts only on three non-pure tools, and canonical BindGraph/BindTool ordering; a pure fixture has no adapter receipt.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/application.yaml"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/typed-registry/expected-registry.gen.go"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Configuration names three adapters and one used provider, and source contains graphs plus pure and effectful tools.",
+        "when": "The registry set is generated. The action is evaluated under the exact WF-GENERATOR-002 rule.",
+        "observe": "Factory, receipt, provider, graph, and tool entries are counted and ordered.",
+        "expect": "Every canonical item appears exactly once with the correct static type, and no reflection, init, scan, or free-form selector appears.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-002",
+        "assertion_id": "WF-ASSERT-GENERATOR-002"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-003",
+      "title": "WF-GENERATOR-003 \u2014 Generation builds and validates a complete staged",
+      "explanation_text": "Generation builds and validates a complete staged artifact set before replacing the previous set, so any failure preserves the last internally consistent output.",
+      "worked_example": "Seed a valid generated directory, inject a failure after staging contracts but before validation, and compare directory digests; the staged files are discarded and the prior registry, contracts, manifest, and map remain unchanged.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/atomic-failure/setup.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/atomic-failure/expected-trace.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A complete prior generated set exists and the next generation fails during staged validation.",
+        "when": "Atomic generation runs with a deterministic fault injection.",
+        "observe": "Staging and destination file digests are captured before and after.",
+        "expect": "The destination remains the complete prior set with no mixture of revisions.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-003",
+        "assertion_id": "WF-ASSERT-GENERATOR-003"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-004",
+      "title": "WF-GENERATOR-004 \u2014 Equivalent canonical inputs and the same compiler",
+      "explanation_text": "Equivalent canonical inputs and the same compiler version produce exactly the same generated bytes regardless of supported host platform. This keeps the WF-GENERATOR-004 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Generate issue-triage on Windows and Linux from the same locked tree and compare a sorted path-to-SHA-256 map; every file path and digest matches.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/cross-platform-determinism/expected-digests.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two supported hosts receive identical canonical source, configuration, and compiler version.",
+        "when": "Each generates the complete output set. The action is evaluated under the exact WF-GENERATOR-004 rule.",
+        "observe": "Relative paths and file bytes are compared. The evidence is retained for evaluating WF-GENERATOR-004 directly.",
+        "expect": "Both generated sets contain identical relative paths and byte-identical file contents.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-004",
+        "assertion_id": "WF-ASSERT-GENERATOR-004"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-005",
+      "title": "WF-GENERATOR-005 \u2014 Generated artifacts contain no volatile or host-specific",
+      "explanation_text": "Generated artifacts contain no volatile or host-specific material such as timestamps, absolute paths, machine names, usernames, or randomness. This keeps the WF-GENERATOR-005 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Generate under users Alice and Bob on hosts one and two at different times with distinct random seeds; a sensitive-token scan finds none of those values and output digests match.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/no-host-data/expected-scan.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two generation environments differ in clock, root path, username, host, and random seed.",
+        "when": "Outputs are generated and scanned for environment markers.",
+        "observe": "Byte digests and marker matches are recorded. The evidence is retained for evaluating WF-GENERATOR-005 directly.",
+        "expect": "Digests match and no forbidden environment value is embedded.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-005",
+        "assertion_id": "WF-ASSERT-GENERATOR-005"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-006",
+      "title": "WF-GENERATOR-006 \u2014 Generated output is version-controlled compile replaces the",
+      "explanation_text": "Generated output is version-controlled: compile replaces the full deterministic set atomically, while check computes that set in memory and reports exactly which committed files differ without writing.",
+      "worked_example": "Edit one byte in registry.gen.go and delete contracts.gen.go; wayfoundry check lists both paths and leaves the worktree untouched, while wayfoundry compile restores the complete set in one replacement.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/stale-committed-output/expected.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "One committed generated file is modified and another is missing.",
+        "when": "wayfoundry check runs before wayfoundry compile. The action is evaluated under the exact WF-GENERATOR-006 rule.",
+        "observe": "Reported file list and filesystem digests are captured after each command.",
+        "expect": "Check reports both files without writing; compile atomically restores the canonical complete set.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-006",
+        "assertion_id": "WF-ASSERT-GENERATOR-006"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-007",
+      "title": "WF-GENERATOR-007 \u2014 Startup resolves configuration once calls every typed",
+      "explanation_text": "Startup resolves configuration once, calls every typed factory once, and assembles one registry before work; all keys, receipts, definitions, contracts, mappings, and digests are verified eagerly rather than during a node invocation.",
+      "worked_example": "Use the issue-triage bootstrap trace, then swap SearchCode and SearchDocs receipts; registry assembly fails before accept-work, and each resolver/factory/Registry call count remains one or zero as appropriate.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/swapped-receipts/expected-trace.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Bootstrap supplies two valid receipts under each other's typed binding slots.",
+        "when": "It resolves bindings, invokes factories, and calls Registry before accepting work.",
+        "observe": "Call counts, receipt keys, assembly error, and accept-work trace are captured.",
+        "expect": "The wrong-key swap is rejected eagerly, Registry is attempted once, and no invocation or work acceptance occurs.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-007",
+        "assertion_id": "WF-ASSERT-GENERATOR-007"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-008",
+      "title": "WF-GENERATOR-008 \u2014 Generated source maps use slash-separated paths relative",
+      "explanation_text": "Generated source maps use slash-separated paths relative to the repository and cannot point through parent traversal or an absolute host location.",
+      "worked_example": "Map ReceiveIssue to docs-style relative source app/orchestrators/issue_triage/v1/node_receive_issue.go; attempts to emit C:\\repo\\... or ../../outside.go fail validation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/source-map-paths/source_map.gen.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A generated source map contains one absolute path and one traversal path.",
+        "when": "The staged generated set is validated. The action is evaluated under the exact WF-GENERATOR-008 rule.",
+        "observe": "Path normalization diagnostics and replacement behavior are captured.",
+        "expect": "Both entries fail and the invalid staged set never replaces prior output.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-008",
+        "assertion_id": "WF-ASSERT-GENERATOR-008"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-009",
+      "title": "WF-GENERATOR-009 \u2014 A generator first presents a complete machine-readable",
+      "explanation_text": "A generator first presents a complete machine-readable file-operation plan; pretend mode performs none of it, and the default mode creates only paths that do not already exist.",
+      "worked_example": "Run generate graph task triage_issue --major 1 --pretend; the plan lists graph.go, contract.go, node files, and test creation while filesystem hashes remain unchanged. Re-run without pretend against an existing graph.go and it refuses that overwrite.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/graph-pretend/expected-plan.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/graph-pretend/before-tree.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A target directory is partially occupied by an authored graph.go.",
+        "when": "The graph generator runs first with --pretend and then with default options.",
+        "observe": "Plans and before/after tree digests are compared.",
+        "expect": "Pretend writes nothing; default mode creates no overwrite and reports the occupied target.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-009",
+        "assertion_id": "WF-ASSERT-GENERATOR-009"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-010",
+      "title": "WF-GENERATOR-010 \u2014 Overwriting an existing file requires per-target force",
+      "explanation_text": "Overwriting an existing file requires per-target force selection or an explicit interactive list, and an approved overwrite first creates a recoverable backup.",
+      "worked_example": "Generate over graph.go and contract.go with --force graph.go only; graph.go is backed up then replaced, while contract.go remains untouched and is reported.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/scoped-force/expected-plan.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/scoped-force/expected-tree.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "Two generator targets already exist and force names only one.",
+        "when": "The approved generation executes. The action is evaluated under the exact WF-GENERATOR-010 rule.",
+        "observe": "Backup creation, writes, and untouched file digests are traced.",
+        "expect": "Only the named target is backed up and overwritten; the other file is retained.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-010",
+        "assertion_id": "WF-ASSERT-GENERATOR-010"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-011",
+      "title": "WF-GENERATOR-011 \u2014 A generated graph starts as a compiling",
+      "explanation_text": "A generated graph starts as a compiling, category-correct teaching skeleton with typed contracts, an entry, a finish, documentation, and one intentionally failing behavior test that asks the author to supply real behavior.",
+      "worked_example": "Generate task triage_issue v1 and inspect Graph as flow.Task, Input/State/Output, Start and Finish node files, Graph documentation, and graph_test.go whose failure message says behavior is undefined.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/graph-skeleton/expected-tree"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/graph-skeleton/expected-test-output.txt"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An empty repository requests a task graph skeleton.",
+        "when": "The generated package is type-checked and its tests run.",
+        "observe": "Required files, constructor, nodes, docs, and test result are inspected.",
+        "expect": "Source compiles with the requested category and the sole behavior test fails with actionable guidance.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-011",
+        "assertion_id": "WF-ASSERT-GENERATOR-011"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-012",
+      "title": "WF-GENERATOR-012 \u2014 Scaffolding does not guess deployment integrations or",
+      "explanation_text": "Scaffolding does not guess deployment integrations or grant production authority; tool/model bindings and policy grants remain explicit author decisions.",
+      "worked_example": "Generate a graph that includes a model-like node name; inspect its source and config diffs\u2014no model profile, external tool binding, adapter record, or allow policy is added.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/no-invented-bindings/expected-plan.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/no-invented-bindings/expected-tree.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A new graph name and node names could suggest a provider and issue-writing tool.",
+        "when": "The graph generator creates its minimal skeleton. The action is evaluated under the exact WF-GENERATOR-012 rule.",
+        "observe": "Generated source and all configuration changes are scanned.",
+        "expect": "No external binding or production grant appears. The result preserves the safety boundary described by WF-GENERATOR-012.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-012",
+        "assertion_id": "WF-ASSERT-GENERATOR-012"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-013",
+      "title": "WF-GENERATOR-013 \u2014 Tool generation always receives one explicit effect",
+      "explanation_text": "Tool generation always receives one explicit effect from the five supported values, preventing filenames or prose from silently deciding security behavior.",
+      "worked_example": "Run generate tool search code without --effect and with --effect cache; both fail. Re-run with --effect read and observe a tool.Read declaration.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/tool-effect/expected.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Tool generation is attempted with an omitted and then unsupported effect value.",
+        "when": "CLI arguments are validated. The action is evaluated under the exact WF-GENERATOR-013 rule.",
+        "observe": "Exit status, diagnostics, and filesystem writes are captured.",
+        "expect": "Both invalid invocations write nothing and list the five accepted effects.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-013",
+        "assertion_id": "WF-ASSERT-GENERATOR-013"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-014",
+      "title": "WF-GENERATOR-014 \u2014 A newly generated mutating tool starts with",
+      "explanation_text": "A newly generated mutating tool starts with no automatic retry and an intentionally incomplete concrete resource scope, so it cannot compile until an author defines the protected resource.",
+      "worked_example": "Generate issues/create with --effect write; tool.go contains NeverAutoRetry and a scope placeholder marker. wayfoundry check fails specifically on the placeholder until it becomes a valid concrete template such as issues:{repository}.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/write-tool-skeleton/expected-tree/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A freshly generated write tool still has its resource-scope placeholder.",
+        "when": "The generated package is checked. The action is evaluated under the exact WF-GENERATOR-014 rule.",
+        "observe": "Replay option, scope diagnostic, and compile status are captured.",
+        "expect": "NeverAutoRetry is explicit and the placeholder blocks compilation until replaced by a valid scope.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-014",
+        "assertion_id": "WF-ASSERT-GENERATOR-014"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-015",
+      "title": "WF-GENERATOR-015 \u2014 A destructive-tool skeleton includes an intentionally unfinished",
+      "explanation_text": "A destructive-tool skeleton includes an intentionally unfinished preview, keeping approval output unsafe-by-default until the author supplies a bounded redacted summary.",
+      "worked_example": "Generate records/delete with --effect destroy; the preview stub is present and release checking fails with a precise unfinished-preview diagnostic.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/destroy-tool-skeleton/expected-tree/app/tools/records/delete/v1/tool.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/destroy-tool-skeleton/expected-check.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A generated destroy tool retains the supplied preview stub.",
+        "when": "wayfoundry check analyzes approval readiness. The action is evaluated under the exact WF-GENERATOR-015 rule.",
+        "observe": "Preview detection and compile result are recorded. The evidence is retained for evaluating WF-GENERATOR-015 directly.",
+        "expect": "The tool cannot pass until the stub is replaced with a valid preview implementation.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-015",
+        "assertion_id": "WF-ASSERT-GENERATOR-015"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-016",
+      "title": "WF-GENERATOR-016 \u2014 Safe destroy explains reverse dependencies persisted active-run",
+      "explanation_text": "Safe destroy explains reverse dependencies, persisted active-run references, affected identities, and its pretend plan before confirmation, and it refuses to remove anything still needed by an active run.",
+      "worked_example": "Run wayfoundry destroy on issues/create while an active checkpoint references it; output lists resolve_issue as a reverse dependency, the run ID, affected tool ID, and planned files, then refuses deletion.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/destroy-active-reference/expected-plan.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An effectful tool is referenced by both a graph and an active persisted run.",
+        "when": "Destroy planning and confirmation run. The action is evaluated under the exact WF-GENERATOR-016 rule.",
+        "observe": "Dependency list, run references, IDs, plan, prompt order, and file digests are captured.",
+        "expect": "All impact data appears before confirmation and no referenced definition file is removed.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-016",
+        "assertion_id": "WF-ASSERT-GENERATOR-016"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-017",
+      "title": "WF-GENERATOR-017 \u2014 Reversible destroy removes only unchanged files known",
+      "explanation_text": "Reversible destroy removes only unchanged files known to be generator-owned; modified or authored files stay in place, and eligible files go to recoverable trash or repository quarantine unless a separate permanent command is used.",
+      "worked_example": "Modify generated graph.go, add notes.md, and leave an unchanged generated contract.go; destroy retains and reports the first two and moves only contract.go to the recoverable quarantine.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/reversible-destroy/ownership.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/reversible-destroy/expected-plan.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/reversible-destroy/expected-tree.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A definition directory contains unchanged generated, modified generated, and user-created files.",
+        "when": "Confirmed reversible destroy executes on a system without trash support.",
+        "observe": "Ownership digests, retained files, and quarantine destination are verified.",
+        "expect": "Only the unchanged owned file moves to timestamped repository quarantine; all other files remain and are reported.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-017",
+        "assertion_id": "WF-ASSERT-GENERATOR-017"
+      }
+    },
+    {
+      "id": "WF-GENERATOR-018",
+      "title": "WF-GENERATOR-018 \u2014 A generator-assisted rename creates a newly identified",
+      "explanation_text": "A generator-assisted rename creates a newly identified definition and records an explicit compatibility or migration choice; it never promises that moving files preserves persisted-run identity.",
+      "worked_example": "Plan renaming resolve_issue to resolve_report; the plan shows a new issue-triage/task/resolve-report/v1 ID and requires either an incompatibility declaration or a migration record before moving eligible files.",
+      "evidence": [
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/rename-identity/expected-plan.json"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/generator/rename-identity/migration-decision.json"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A persisted run references resolve-issue and a rename command has no compatibility decision.",
+        "when": "The generator plans resolve_report. The action is evaluated under the exact WF-GENERATOR-018 rule.",
+        "observe": "Old/new IDs, persisted references, and plan execution status are captured.",
+        "expect": "The plan exposes the identity change and performs no rename until an explicit decision is supplied.",
+        "id": "WF-SCENARIO-EVIDENCE-GENERATOR-018",
+        "assertion_id": "WF-ASSERT-GENERATOR-018"
+      }
+    }
+  ]
+}

@@ -1,0 +1,4403 @@
+[
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7610-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 6,
+    "event_head_digest": "sha256:d7e21e49c3be69cbf6f5a2c1cfec21f8bdae498a7d42fccb37081debb45c98a2",
+    "committed_at": "2026-11-21T15:00:04.25Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [],
+          "resolution": ""
+        },
+        "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7110-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#receive_issue",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 0,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:02Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:03Z",
+          "completed_at": "2026-11-21T15:00:04Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+            "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "description": "Validated evidence identifies a missing guard and regression test.",
+              "evidence": [],
+              "resolution": ""
+            },
+            "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:48770ec080357a34300e44183a3b7f747e62e72a77343a92103e94221d838c23",
+    "pending_approval_ids": [],
+    "effect_journal": [],
+    "budget": {
+      "transitions_used": 1,
+      "model_calls_used": 0,
+      "tool_calls_used": 0,
+      "retries_used": 0,
+      "wall_clock_ms_used": 3250
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7611-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 12,
+    "event_head_digest": "sha256:f1326307e3000d7b8d16dfc996c8e43819ef8ab8bb02b4a50d75a05289a842aa",
+    "committed_at": "2026-11-21T15:00:05.075Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#gather_evidence"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [],
+          "resolution": ""
+        },
+        "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [],
+          "docs": [],
+          "merged": [],
+          "ranked": []
+        },
+        "state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:04.6Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7120-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#build_query",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 0,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:ec9f9cc0067074445ad31a87427fdd4b9800289d364343592c146ce1fcfeae4b",
+          "started_at": "2026-11-21T15:00:05.01Z",
+          "completed_at": "2026-11-21T15:00:05.05Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [],
+              "docs": [],
+              "merged": [],
+              "ranked": []
+            },
+            "state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7121-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_code",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 0
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7122-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_docs",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 1
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7121-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_code",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 0
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7122-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_docs",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 1
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:552ebd0fb1b84d9c67288a1ce219d73d09fb9b98a59de5ba268f1b3dd0104246",
+    "pending_approval_ids": [],
+    "effect_journal": [],
+    "budget": {
+      "transitions_used": 3,
+      "model_calls_used": 0,
+      "tool_calls_used": 0,
+      "retries_used": 0,
+      "wall_clock_ms_used": 4075
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7612-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 25,
+    "event_head_digest": "sha256:21a7558195863b98cabe345862013340bef42493a660ffc3b97ea829904432b9",
+    "committed_at": "2026-11-21T15:00:10.007Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#gather_evidence"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [
+          "acme/context/evidence-search/v1#search_docs"
+        ],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [],
+          "resolution": ""
+        },
+        "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [],
+          "docs": [],
+          "merged": [],
+          "ranked": []
+        },
+        "state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:04.6Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7120-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#build_query",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 0,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:ec9f9cc0067074445ad31a87427fdd4b9800289d364343592c146ce1fcfeae4b",
+          "started_at": "2026-11-21T15:00:05.01Z",
+          "completed_at": "2026-11-21T15:00:05.05Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [],
+              "docs": [],
+              "merged": [],
+              "ranked": []
+            },
+            "state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7121-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_code",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 0
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f",
+          "started_at": "2026-11-21T15:00:05.11Z",
+          "completed_at": "2026-11-21T15:00:10.005Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 0
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 0
+                }
+              ],
+              "docs": [],
+              "merged": [],
+              "ranked": []
+            },
+            "state_digest": "sha256:a2dc23377981aaa13ee2e95a7dabfd59987ae634b079043174ee8c4e063ba0fd"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7122-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_docs",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 1
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f",
+          "started_at": "2026-11-21T15:00:05.21Z"
+        }
+      ],
+      "ready_work": []
+    },
+    "snapshot_digest": "sha256:a63cf2c13b08814507d7ecded3eb6bccfe2f10d281da65e29ccdc008898bd876",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "started",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 5,
+      "model_calls_used": 0,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 9007
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7613-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 29,
+    "event_head_digest": "sha256:bdb09de31052d70b6b2ad57d98877ae82faf0538131d37484919136824c234d0",
+    "committed_at": "2026-11-21T15:00:10.107Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#gather_evidence"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [],
+          "resolution": ""
+        },
+        "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [],
+          "docs": [],
+          "merged": [],
+          "ranked": []
+        },
+        "state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:04.6Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7120-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#build_query",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 0,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:ec9f9cc0067074445ad31a87427fdd4b9800289d364343592c146ce1fcfeae4b",
+          "started_at": "2026-11-21T15:00:05.01Z",
+          "completed_at": "2026-11-21T15:00:05.05Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [],
+              "docs": [],
+              "merged": [],
+              "ranked": []
+            },
+            "state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7121-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_code",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 0
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f",
+          "started_at": "2026-11-21T15:00:05.11Z",
+          "completed_at": "2026-11-21T15:00:10.005Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 0
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 0
+                }
+              ],
+              "docs": [],
+              "merged": [],
+              "ranked": []
+            },
+            "state_digest": "sha256:a2dc23377981aaa13ee2e95a7dabfd59987ae634b079043174ee8c4e063ba0fd"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7122-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#search_docs",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [
+              {
+                "kind": "parallel",
+                "ordinal": 1
+              }
+            ],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:05.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:a6f39da4d3cd39c00ac3840add115c25aa0c6186107bff297ecc8d6636e4256f",
+          "started_at": "2026-11-21T15:00:05.21Z",
+          "completed_at": "2026-11-21T15:00:10.105Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [],
+              "docs": [
+                {
+                  "source": "docs",
+                  "path": "docs/operations/recovery.md",
+                  "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+                  "line": 42,
+                  "rank": 0
+                }
+              ],
+              "merged": [],
+              "ranked": []
+            },
+            "state_digest": "sha256:8e9aee378399918e1f9c871d0d5d8ba0ed5ce31f8615a243f9eb72557f86a0e5"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7123-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#merge_evidence",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:10.107Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:d57738a2ea9c6ade556d402a3719c284c4f06ac8bc97144234e4289926b8c31c"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7123-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#merge_evidence",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:10.107Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:d57738a2ea9c6ade556d402a3719c284c4f06ac8bc97144234e4289926b8c31c"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:4c7d4eb139063b34cb620a3ebe8b7e289c1c59c748ade72715df993d0e8bb63c",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 5,
+      "model_calls_used": 0,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 9107
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7614-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 33,
+    "event_head_digest": "sha256:916c4cefe3bce22714f6369733ec7d9bd26d04a5a8abd18aab2a55cedaf9db55",
+    "committed_at": "2026-11-21T15:00:10.195Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#gather_evidence"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [],
+          "resolution": ""
+        },
+        "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": []
+        },
+        "state_digest": "sha256:d008b2b0f7f1b6fe5194de6506f83062e1fe8c256556bd8e2d341f597266438b"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:04.6Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7123-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#merge_evidence",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:10.107Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:d57738a2ea9c6ade556d402a3719c284c4f06ac8bc97144234e4289926b8c31c",
+          "started_at": "2026-11-21T15:00:10.12Z",
+          "completed_at": "2026-11-21T15:00:10.19Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 0
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 0
+                }
+              ],
+              "docs": [
+                {
+                  "source": "docs",
+                  "path": "docs/operations/recovery.md",
+                  "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+                  "line": 42,
+                  "rank": 0
+                }
+              ],
+              "merged": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 0
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 0
+                },
+                {
+                  "source": "docs",
+                  "path": "docs/operations/recovery.md",
+                  "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+                  "line": 42,
+                  "rank": 0
+                }
+              ],
+              "ranked": []
+            },
+            "state_digest": "sha256:d008b2b0f7f1b6fe5194de6506f83062e1fe8c256556bd8e2d341f597266438b"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7124-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#rank_evidence",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 4,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:10.195Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:d008b2b0f7f1b6fe5194de6506f83062e1fe8c256556bd8e2d341f597266438b"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7124-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#rank_evidence",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 4,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:10.195Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:d008b2b0f7f1b6fe5194de6506f83062e1fe8c256556bd8e2d341f597266438b"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:bfa30e5a96428d9462ccc324eed671155288aacb73da5240bcb89e8c1371ccbb",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 6,
+      "model_calls_used": 0,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 9195
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7615-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 39,
+    "event_head_digest": "sha256:064b65a24fbe3b7e27415ebdd1f98eb14b7fc5c56d78cd5c857ee575fba069c3",
+    "committed_at": "2026-11-21T15:00:11.575Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#gather_evidence"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [],
+          "resolution": ""
+        },
+        "state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:04.6Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7124-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#rank_evidence",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 4,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:10.195Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:d008b2b0f7f1b6fe5194de6506f83062e1fe8c256556bd8e2d341f597266438b",
+          "started_at": "2026-11-21T15:00:10.21Z",
+          "completed_at": "2026-11-21T15:00:11.55Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+            "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+            "encoding": "canonical-json",
+            "value": {
+              "repository": "acme/wayfoundry",
+              "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+              "code": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 0
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 0
+                }
+              ],
+              "docs": [
+                {
+                  "source": "docs",
+                  "path": "docs/operations/recovery.md",
+                  "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+                  "line": 42,
+                  "rank": 0
+                }
+              ],
+              "merged": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 0
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 0
+                },
+                {
+                  "source": "docs",
+                  "path": "docs/operations/recovery.md",
+                  "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+                  "line": 42,
+                  "rank": 0
+                }
+              ],
+              "ranked": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84,
+                  "rank": 1
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117,
+                  "rank": 2
+                }
+              ]
+            },
+            "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7125-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#project_evidence",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 5,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:11.575Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7125-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+          "graph_id": "acme/context/evidence-search/v1",
+          "node_id": "acme/context/evidence-search/v1#project_evidence",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/context/evidence-search/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 5,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:11.575Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:aff2b98409d4d9aba2a79e577633e7d5b81a7b53cddeccd04888d286c7ad19ec",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 7,
+      "model_calls_used": 1,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 10575
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7616-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 45,
+    "event_head_digest": "sha256:c3cc13676ab2298fa362edc311a21d6204ff30aa3784e06ea1cf8d7a69ba7992",
+    "committed_at": "2026-11-21T15:00:14.05Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": ""
+        },
+        "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7111-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:04.25Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:5627d17b7d435b48b48968100e57ad812aed43ba7af2961346844b8b4d8fc6e9",
+          "started_at": "2026-11-21T15:00:04.6Z",
+          "completed_at": "2026-11-21T15:00:14Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+            "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "description": "Validated evidence identifies a missing guard and regression test.",
+              "evidence": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117
+                }
+              ],
+              "resolution": ""
+            },
+            "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7112-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:14.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7112-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:14.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:094c2a859e84a34f85540edc2d9f88ac2843c2611d1ca328e9d78dd63c1e3633",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 8,
+      "model_calls_used": 1,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 13050
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7617-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 49,
+    "event_head_digest": "sha256:b05e312dd003696a25fa13cbadb83a9a28f25fbd87b40d9ec96b2a56c540eafe",
+    "committed_at": "2026-11-21T15:00:17.05Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": ""
+        },
+        "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7112-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:14.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236",
+          "started_at": "2026-11-21T15:00:15Z",
+          "completed_at": "2026-11-21T15:00:17Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+            "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "description": "Validated evidence identifies a missing guard and regression test.",
+              "evidence": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117
+                }
+              ],
+              "resolution": ""
+            },
+            "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fea0-e640-7114-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:17.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7114-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:17.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:a7d2421261e9e966cdbc097a1a434d6b19b9f9240c31bb157f26b7dbf4b8acde",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 9,
+      "model_calls_used": 1,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 16050
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7618-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 55,
+    "event_head_digest": "sha256:132378555d40fe87e8ab8f05914aad25148b03138baadf79584c2fd927353fbc",
+    "committed_at": "2026-11-21T15:00:18.045Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#resolve_issue"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/task/resolve-issue/v1#validate_request"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": ""
+        },
+        "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+        "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "body": "Validated evidence identifies a missing guard and regression test."
+        },
+        "state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7114-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:17.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236",
+          "started_at": "2026-11-21T15:00:17.2Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7130-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#validate_request",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 0,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:18Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+          "started_at": "2026-11-21T15:00:18.01Z",
+          "completed_at": "2026-11-21T15:00:18.04Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+            "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "body": "Validated evidence identifies a missing guard and regression test."
+            },
+            "state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7117-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#create_issue",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:18.045Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fe9f-1180-7117-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#create_issue",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:00:18.045Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:71fbad8bd59404351f9f284372d68ee8ebafe0e6155eaa6b5e07acf1f7c5f6a5",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 11,
+      "model_calls_used": 1,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 17045
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fe9f-1180-7601-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fe9f-1180-7003-8000-000000000001",
+    "after_sequence": 62,
+    "event_head_digest": "sha256:f7765ae56c3bbbff0cfab3c00f3e7048d377eb67aaf076747518c446620fb03e",
+    "committed_at": "2026-11-21T15:00:21Z",
+    "run_status": "waiting_approval",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "waiting_approval",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#resolve_issue"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "waiting_approval",
+        "active_node_ids": [
+          "acme/task/resolve-issue/v1#create_issue"
+        ],
+        "completed_node_ids": [
+          "acme/task/resolve-issue/v1#validate_request"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": ""
+        },
+        "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+        "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "body": "Validated evidence identifies a missing guard and regression test."
+        },
+        "state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7114-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:17.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236",
+          "started_at": "2026-11-21T15:00:17.2Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7117-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#create_issue",
+          "attempt_number": 1,
+          "status": "waiting_approval",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:18.045Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+          "started_at": "2026-11-21T15:00:18.06Z"
+        }
+      ],
+      "ready_work": []
+    },
+    "snapshot_digest": "sha256:e3ab2b97bb6771929df8685d610b2a0945aa72fe8cb05221c958eb5bbe2927cd",
+    "pending_approval_ids": [
+      "01a1fe9f-1180-7401-8000-000000000001"
+    ],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7202-8000-000000000001",
+        "tool_id": "acme/tool/issues/create/v1",
+        "status": "intent_recorded",
+        "arguments_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470"
+      }
+    ],
+    "budget": {
+      "transitions_used": 12,
+      "model_calls_used": 1,
+      "tool_calls_used": 2,
+      "retries_used": 0,
+      "wall_clock_ms_used": 20000
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fea0-e640-7619-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fea0-e640-7004-8000-000000000001",
+    "after_sequence": 71,
+    "event_head_digest": "sha256:5ea8a373f3ebfd4d5bed3daeb63428288f82d14df2a659c4ccaab6dcf2b3f545",
+    "committed_at": "2026-11-21T15:01:12.075Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [
+          "acme/orchestrator/issue-triage/v1#resolve_issue"
+        ],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/task/resolve-issue/v1#validate_request",
+          "acme/task/resolve-issue/v1#create_issue"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": ""
+        },
+        "state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+        "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "body": "Validated evidence identifies a missing guard and regression test.",
+          "issue_id": "ACME-482",
+          "url": "https://issues.acme.example/ACME-482"
+        },
+        "state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7114-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "attempt_number": 1,
+          "status": "running",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:17.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236",
+          "started_at": "2026-11-21T15:00:17.2Z"
+        },
+        {
+          "node_attempt_id": "01a1fe9f-1180-7117-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#create_issue",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 1,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:18.045Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+          "started_at": "2026-11-21T15:00:18.06Z",
+          "completed_at": "2026-11-21T15:01:12.05Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+            "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "body": "Validated evidence identifies a missing guard and regression test.",
+              "issue_id": "ACME-482",
+              "url": "https://issues.acme.example/ACME-482"
+            },
+            "state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fea0-e640-7131-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#confirm_result",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:01:12.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7131-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+          "graph_id": "acme/task/resolve-issue/v1",
+          "node_id": "acme/task/resolve-issue/v1#confirm_result",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              },
+              {
+                "graph_id": "acme/task/resolve-issue/v1",
+                "call_node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 2,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:01:12.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:ad909b540747d9a8d41c7e7fe1658b8103a703182f5768be48ee537648938c14",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7202-8000-000000000001",
+        "tool_id": "acme/tool/issues/create/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+        "outcome_id": "01a1fea0-e640-7302-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 12,
+      "model_calls_used": 1,
+      "tool_calls_used": 3,
+      "retries_used": 0,
+      "wall_clock_ms_used": 71075
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fea0-e640-761a-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fea0-e640-7004-8000-000000000001",
+    "after_sequence": 77,
+    "event_head_digest": "sha256:284938e2a2884cd1ffb0ac483fa0f5fbbef2545635c8c4d3d744990c39d202a5",
+    "committed_at": "2026-11-21T15:01:14.05Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "acme/orchestrator/issue-triage/v1#resolve_issue"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/task/resolve-issue/v1#validate_request",
+          "acme/task/resolve-issue/v1#create_issue",
+          "acme/task/resolve-issue/v1#confirm_result"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": "",
+          "created_issue_id": "ACME-482"
+        },
+        "state_digest": "sha256:502609581e6cdd6b49d9b8584d6813e2dba50563629bd085715f2d44db63362f"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+        "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "body": "Validated evidence identifies a missing guard and regression test.",
+          "issue_id": "ACME-482",
+          "url": "https://issues.acme.example/ACME-482"
+        },
+        "state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7114-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 3,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:00:17.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:02c353fb1b94f6dda803be35978f6a40a1c8c3c2ad209733c052d074894fd236",
+          "started_at": "2026-11-21T15:00:17.2Z",
+          "completed_at": "2026-11-21T15:01:14Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+            "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "description": "Validated evidence identifies a missing guard and regression test.",
+              "evidence": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117
+                }
+              ],
+              "resolution": "",
+              "created_issue_id": "ACME-482"
+            },
+            "state_digest": "sha256:502609581e6cdd6b49d9b8584d6813e2dba50563629bd085715f2d44db63362f"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fea0-e640-7118-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 5,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:01:14.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:502609581e6cdd6b49d9b8584d6813e2dba50563629bd085715f2d44db63362f"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7118-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 5,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:01:14.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:502609581e6cdd6b49d9b8584d6813e2dba50563629bd085715f2d44db63362f"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:204411b940ff91ce92323934f9cdc1209157910312d14595df262fcd5bc7414a",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7202-8000-000000000001",
+        "tool_id": "acme/tool/issues/create/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+        "outcome_id": "01a1fea0-e640-7302-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 13,
+      "model_calls_used": 1,
+      "tool_calls_used": 3,
+      "retries_used": 0,
+      "wall_clock_ms_used": 73050
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fea0-e640-761b-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fea0-e640-7004-8000-000000000001",
+    "after_sequence": 82,
+    "event_head_digest": "sha256:c5dca5e558cd2cbbafa1a9bb6587fd25a34d12480cd3cfc21555db39c3173006",
+    "committed_at": "2026-11-21T15:01:17.075Z",
+    "run_status": "running",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "running",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "acme/orchestrator/issue-triage/v1#commit_summary"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/task/resolve-issue/v1#validate_request",
+          "acme/task/resolve-issue/v1#create_issue",
+          "acme/task/resolve-issue/v1#confirm_result"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": "",
+          "created_issue_id": "ACME-482",
+          "summary_artifact": {
+            "schema_version": "0.1.0-draft",
+            "artifact_id": "01a1fea0-e640-7701-8000-000000000001",
+            "version": 1,
+            "media_type": "application/json",
+            "size_bytes": 842,
+            "digest": "sha256:abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+            "logical_role": "issue_triage_summary",
+            "sensitivity_classification": "confidential",
+            "created_at": "2026-11-21T15:01:17Z",
+            "created_by": {
+              "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+              "graph_id": "acme/orchestrator/issue-triage/v1",
+              "node_id": "acme/orchestrator/issue-triage/v1#commit_summary"
+            },
+            "access_scope": [
+              "run:01a1fe9f-1180-7000-8000-000000000002"
+            ],
+            "provenance": {
+              "operation_ids": [
+                "01a1fe9f-1180-7201-8000-000000000001",
+                "01a1fe9f-1180-7203-8000-000000000001",
+                "01a1fe9f-1180-7202-8000-000000000001"
+              ],
+              "input_artifact_ids": []
+            },
+            "metadata": {
+              "kind": "issue_triage_summary",
+              "issue_id": "ACME-482"
+            }
+          }
+        },
+        "state_digest": "sha256:7c7041201455753c004e8633fb78319a9ca7d745be9a008cfff9dfd2c86ab544"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+        "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "body": "Validated evidence identifies a missing guard and regression test.",
+          "issue_id": "ACME-482",
+          "url": "https://issues.acme.example/ACME-482"
+        },
+        "state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7118-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "attempt_number": 1,
+          "status": "succeeded",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 5,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:01:14.05Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:502609581e6cdd6b49d9b8584d6813e2dba50563629bd085715f2d44db63362f",
+          "started_at": "2026-11-21T15:01:14.2Z",
+          "completed_at": "2026-11-21T15:01:17.05Z",
+          "result_state": {
+            "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+            "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+            "encoding": "canonical-json",
+            "value": {
+              "request_id": "triage-20261121-001",
+              "repository": "acme/wayfoundry",
+              "title": "Handle nil state in resume path",
+              "description": "Validated evidence identifies a missing guard and regression test.",
+              "evidence": [
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume.go",
+                  "summary": "State is dereferenced before the compatibility guard.",
+                  "line": 84
+                },
+                {
+                  "source": "code",
+                  "path": "internal/runtime/resume_test.go",
+                  "summary": "The nil-state recovery case has no test.",
+                  "line": 117
+                }
+              ],
+              "resolution": "",
+              "created_issue_id": "ACME-482",
+              "summary_artifact": {
+                "schema_version": "0.1.0-draft",
+                "artifact_id": "01a1fea0-e640-7701-8000-000000000001",
+                "version": 1,
+                "media_type": "application/json",
+                "size_bytes": 842,
+                "digest": "sha256:abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+                "logical_role": "issue_triage_summary",
+                "sensitivity_classification": "confidential",
+                "created_at": "2026-11-21T15:01:17Z",
+                "created_by": {
+                  "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+                  "graph_id": "acme/orchestrator/issue-triage/v1",
+                  "node_id": "acme/orchestrator/issue-triage/v1#commit_summary"
+                },
+                "access_scope": [
+                  "run:01a1fe9f-1180-7000-8000-000000000002"
+                ],
+                "provenance": {
+                  "operation_ids": [
+                    "01a1fe9f-1180-7201-8000-000000000001",
+                    "01a1fe9f-1180-7203-8000-000000000001",
+                    "01a1fe9f-1180-7202-8000-000000000001"
+                  ],
+                  "input_artifact_ids": []
+                },
+                "metadata": {
+                  "kind": "issue_triage_summary",
+                  "issue_id": "ACME-482"
+                }
+              }
+            },
+            "state_digest": "sha256:7c7041201455753c004e8633fb78319a9ca7d745be9a008cfff9dfd2c86ab544"
+          }
+        },
+        {
+          "node_attempt_id": "01a1fea0-e640-7115-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#summarize",
+          "attempt_number": 1,
+          "status": "ready",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 6,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "accepted_at": "2026-11-21T15:01:17.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:7c7041201455753c004e8633fb78319a9ca7d745be9a008cfff9dfd2c86ab544"
+        }
+      ],
+      "ready_work": [
+        {
+          "node_attempt_id": "01a1fea0-e640-7115-8000-000000000001",
+          "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+          "graph_id": "acme/orchestrator/issue-triage/v1",
+          "node_id": "acme/orchestrator/issue-triage/v1#summarize",
+          "schedule_key": {
+            "graph_call_path": [
+              {
+                "graph_id": "acme/orchestrator/issue-triage/v1",
+                "call_node_id": null,
+                "invocation_path": []
+              }
+            ],
+            "topology_ordinal": 6,
+            "iteration_path": [],
+            "node_attempt_number": 1
+          },
+          "eligible_at": "2026-11-21T15:01:17.075Z",
+          "deadline_at": null,
+          "input_state_digest": "sha256:7c7041201455753c004e8633fb78319a9ca7d745be9a008cfff9dfd2c86ab544"
+        }
+      ]
+    },
+    "snapshot_digest": "sha256:dd92fe1059480e0189fbf7ec1486101d1953f957e315dc182ccb9a6cb98b911b",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7202-8000-000000000001",
+        "tool_id": "acme/tool/issues/create/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+        "outcome_id": "01a1fea0-e640-7302-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 14,
+      "model_calls_used": 1,
+      "tool_calls_used": 3,
+      "retries_used": 0,
+      "wall_clock_ms_used": 76075
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "checkpoint_id": "01a1fea0-e640-7602-8000-000000000001",
+    "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+    "attempt_id": "01a1fea0-e640-7004-8000-000000000001",
+    "after_sequence": 87,
+    "event_head_digest": "sha256:61d191ab2a5122a4a18cb9460ba0768941c45308da7dea40c5db6898fd4eefe2",
+    "committed_at": "2026-11-21T15:01:19Z",
+    "run_status": "succeeded",
+    "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+    "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+    "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+    "build_id": "example-build-20261121.2",
+    "definition_pins": [
+      {
+        "id": "acme/context/evidence-search/v1",
+        "digest": "sha256:516075edefee16fce3448f6a1d1182ef95fa59e737aa60dc330c417e621cca25"
+      },
+      {
+        "id": "acme/orchestrator/issue-triage/v1",
+        "digest": "sha256:f2fa6fb8c26d421d5a6ea9d1a965f4fc2438ecb09d48a542a2ab94674c2f420f"
+      },
+      {
+        "id": "acme/task/resolve-issue/v1",
+        "digest": "sha256:8f7267381c7572eb0975a93641a43b495a8ea64fa8dfecff6b06674f78f90869"
+      }
+    ],
+    "positions": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "parent_graph_instance_id": null,
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/orchestrator/issue-triage/v1#receive_issue",
+          "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "acme/orchestrator/issue-triage/v1#commit_summary",
+          "acme/orchestrator/issue-triage/v1#summarize"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/context/evidence-search/v1#build_query",
+          "acme/context/evidence-search/v1#search_code",
+          "acme/context/evidence-search/v1#search_docs",
+          "acme/context/evidence-search/v1#merge_evidence",
+          "acme/context/evidence-search/v1#rank_evidence",
+          "acme/context/evidence-search/v1#project_evidence"
+        ]
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "parent_graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "status": "succeeded",
+        "active_node_ids": [],
+        "completed_node_ids": [
+          "acme/task/resolve-issue/v1#validate_request",
+          "acme/task/resolve-issue/v1#create_issue",
+          "acme/task/resolve-issue/v1#confirm_result"
+        ]
+      }
+    ],
+    "graph_states": [
+      {
+        "graph_instance_id": "01a1fe9f-1180-7100-8000-000000000001",
+        "graph_id": "acme/orchestrator/issue-triage/v1",
+        "state_contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+        "state_contract_digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "description": "Validated evidence identifies a missing guard and regression test.",
+          "evidence": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117
+            }
+          ],
+          "resolution": "",
+          "created_issue_id": "ACME-482",
+          "summary_artifact": {
+            "schema_version": "0.1.0-draft",
+            "artifact_id": "01a1fea0-e640-7701-8000-000000000001",
+            "version": 1,
+            "media_type": "application/json",
+            "size_bytes": 842,
+            "digest": "sha256:abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+            "logical_role": "issue_triage_summary",
+            "sensitivity_classification": "confidential",
+            "created_at": "2026-11-21T15:01:17Z",
+            "created_by": {
+              "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+              "graph_id": "acme/orchestrator/issue-triage/v1",
+              "node_id": "acme/orchestrator/issue-triage/v1#commit_summary"
+            },
+            "access_scope": [
+              "run:01a1fe9f-1180-7000-8000-000000000002"
+            ],
+            "provenance": {
+              "operation_ids": [
+                "01a1fe9f-1180-7201-8000-000000000001",
+                "01a1fe9f-1180-7203-8000-000000000001",
+                "01a1fe9f-1180-7202-8000-000000000001"
+              ],
+              "input_artifact_ids": []
+            },
+            "metadata": {
+              "kind": "issue_triage_summary",
+              "issue_id": "ACME-482"
+            }
+          }
+        },
+        "state_digest": "sha256:7c7041201455753c004e8633fb78319a9ca7d745be9a008cfff9dfd2c86ab544"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7101-8000-000000000001",
+        "graph_id": "acme/context/evidence-search/v1",
+        "state_contract_id": "acme/contract/context/evidence-search/state/v1",
+        "state_contract_digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692",
+        "encoding": "canonical-json",
+        "value": {
+          "repository": "acme/wayfoundry",
+          "problem": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "query": "Handle nil state in resume path\n\nValidated evidence identifies a missing guard and regression test.",
+          "code": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            }
+          ],
+          "docs": [
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "merged": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 0
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 0
+            },
+            {
+              "source": "docs",
+              "path": "docs/operations/recovery.md",
+              "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence.",
+              "line": 42,
+              "rank": 0
+            }
+          ],
+          "ranked": [
+            {
+              "source": "code",
+              "path": "internal/runtime/resume.go",
+              "summary": "State is dereferenced before the compatibility guard.",
+              "line": 84,
+              "rank": 1
+            },
+            {
+              "source": "code",
+              "path": "internal/runtime/resume_test.go",
+              "summary": "The nil-state recovery case has no test.",
+              "line": 117,
+              "rank": 2
+            }
+          ]
+        },
+        "state_digest": "sha256:3debca69abbbd0c8ca5983644893f118704cd34a412c78ad01dfcb31461f7983"
+      },
+      {
+        "graph_instance_id": "01a1fe9f-1180-7102-8000-000000000001",
+        "graph_id": "acme/task/resolve-issue/v1",
+        "state_contract_id": "acme/contract/task/resolve-issue/state/v1",
+        "state_contract_digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5",
+        "encoding": "canonical-json",
+        "value": {
+          "request_id": "triage-20261121-001",
+          "repository": "acme/wayfoundry",
+          "title": "Handle nil state in resume path",
+          "body": "Validated evidence identifies a missing guard and regression test.",
+          "issue_id": "ACME-482",
+          "url": "https://issues.acme.example/ACME-482"
+        },
+        "state_digest": "sha256:8699bbfddba0455e5ab2d389cd0aec50a0efea5f4bd4eef01509cd7a9b86f1fe"
+      }
+    ],
+    "scheduler": {
+      "run_deadline_at": "2026-11-21T15:15:01Z",
+      "node_attempts": [],
+      "ready_work": []
+    },
+    "snapshot_digest": "sha256:b6279b51f811f82938d420270af2a155a48852dcc4c243b444f16741eb609833",
+    "pending_approval_ids": [],
+    "effect_journal": [
+      {
+        "operation_id": "01a1fe9f-1180-7201-8000-000000000001",
+        "tool_id": "acme/tool/search/code/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0101010101010101010101010101010101010101010101010101010101010101",
+        "outcome_id": "01a1fe9f-1180-7301-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+        "tool_id": "acme/tool/search/docs/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:0202020202020202020202020202020202020202020202020202020202020202",
+        "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+        "operation_attempt": 1
+      },
+      {
+        "operation_id": "01a1fe9f-1180-7202-8000-000000000001",
+        "tool_id": "acme/tool/issues/create/v1",
+        "status": "completed",
+        "arguments_digest": "sha256:569182f2abdbabf8ee0c71d8b8dc36fe52fd7c152089d1aa5c83a7a04a50b470",
+        "outcome_id": "01a1fea0-e640-7302-8000-000000000001",
+        "operation_attempt": 1
+      }
+    ],
+    "budget": {
+      "transitions_used": 15,
+      "model_calls_used": 1,
+      "tool_calls_used": 3,
+      "retries_used": 0,
+      "wall_clock_ms_used": 78000
+    }
+  }
+]

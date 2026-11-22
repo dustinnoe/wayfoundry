@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wayfoundry:contract:acme:tool:issues:create:input:v1",
+  "title": "Create issue tool input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["request_id", "repository", "title", "body"],
+  "properties": {
+    "request_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "repository": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,126}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,126})?$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "body": { "type": "string", "minLength": 1, "maxLength": 20000 }
+  }
+}

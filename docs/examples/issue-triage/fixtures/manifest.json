@@ -1,0 +1,925 @@
+{
+  "schema_version": "0.1.0-draft",
+  "runtime_spec_version": "0.1.0-draft",
+  "core_spec_version": "1.0.0",
+  "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
+  "application_id": "acme",
+  "definition_digest": "sha256:2d20d8bd7b5a26ebada06793543fdaa5eb5b3572ccc609329634798dd54e89ad",
+  "source_digest": "sha256:e769b7bfcc28113139b6e1fb10665f8bbc92cdde7eb7af1a1358aafd98f29f1e",
+  "prompt_digest": "sha256:4de04b79a200b549ab0e14e29c8c14fadbc4dbd22f5eff18360ee2a12b01e99f",
+  "configuration_digest": "sha256:545552306476d6147b97fd1b605df87e8a89f0268ce27e65c61c022e84ed89d0",
+  "build_id": "example-build-20261121.2",
+  "graphs": [
+    {
+      "graph_id": "acme/context/evidence-search/v1",
+      "category": "context",
+      "major_version": 1,
+      "description": "Gather issue evidence.",
+      "source": {
+        "path": "app/contexts/evidence_search/v1/graph.go",
+        "start_line": 5,
+        "start_column": 1,
+        "end_line": 14,
+        "end_column": 2,
+        "digest": "sha256:1624d0bafb386014ca9a6b2de02fe02a84c72276a6f80aab4a2f7e79cd5f8152"
+      },
+      "input_schema": "acme/contract/context/evidence-search/input/v1",
+      "state_schema": "acme/contract/context/evidence-search/state/v1",
+      "output_schema": "acme/contract/context/evidence-search/output/v1",
+      "entry_node": "acme/context/evidence-search/v1#build_query",
+      "terminal_nodes": [
+        "acme/context/evidence-search/v1#project_evidence"
+      ],
+      "topology": {
+        "kind": "seq",
+        "elements": [
+          {
+            "kind": "init",
+            "mode": "generated",
+            "mappings": [
+              {
+                "input_field": "repository",
+                "state_field": "repository"
+              },
+              {
+                "input_field": "problem",
+                "state_field": "problem"
+              }
+            ]
+          },
+          {
+            "kind": "node",
+            "node": "acme/context/evidence-search/v1#build_query"
+          },
+          {
+            "kind": "par",
+            "branches": [
+              {
+                "kind": "node",
+                "node": "acme/context/evidence-search/v1#search_code"
+              },
+              {
+                "kind": "node",
+                "node": "acme/context/evidence-search/v1#search_docs"
+              }
+            ],
+            "join": "acme/context/evidence-search/v1#merge_evidence",
+            "effect_mode": "pure_or_read"
+          },
+          {
+            "kind": "node",
+            "node": "acme/context/evidence-search/v1#rank_evidence"
+          },
+          {
+            "kind": "finish",
+            "node": "acme/context/evidence-search/v1#project_evidence"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "node_id": "acme/context/evidence-search/v1#build_query",
+          "kind": "deterministic",
+          "description": "derives one bounded deterministic query from validated state.",
+          "source": {
+            "path": "app/contexts/evidence_search/v1/node_build_query.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 7,
+            "end_column": 2,
+            "digest": "sha256:6adeb40f29492903e43819c5a21e83eaa8416a1dd6d40e706f073eb66aebc5cb"
+          }
+        },
+        {
+          "node_id": "acme/context/evidence-search/v1#search_code",
+          "kind": "tool",
+          "description": "invokes only the declared read tool.",
+          "source": {
+            "path": "app/contexts/evidence_search/v1/node_search_code.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 22,
+            "end_column": 2,
+            "digest": "sha256:56cb18bf5577cfb5b039bcdee0835e646885e5d73c52dad09cb1e3a9a135618a"
+          },
+          "uses_tool": "acme/tool/search/code/v1"
+        },
+        {
+          "node_id": "acme/context/evidence-search/v1#search_docs",
+          "kind": "tool",
+          "description": "invokes the second declared read tool on an isolated branch state.",
+          "source": {
+            "path": "app/contexts/evidence_search/v1/node_search_docs.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 22,
+            "end_column": 2,
+            "digest": "sha256:25cd957ac7f5456677103aeea2ae6687aec8a1ac8f6faec10dbffb49f16ca3f0"
+          },
+          "uses_tool": "acme/tool/search/docs/v1"
+        },
+        {
+          "node_id": "acme/context/evidence-search/v1#merge_evidence",
+          "kind": "join",
+          "description": "receives branch results in manifest order, never completion order.",
+          "source": {
+            "path": "app/contexts/evidence_search/v1/node_merge_evidence.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 21,
+            "end_column": 2,
+            "digest": "sha256:ad7b976c3db047cb9aeba9414957e15a0e0ffb497b2308706b1f91e803c91d27"
+          }
+        },
+        {
+          "node_id": "acme/context/evidence-search/v1#rank_evidence",
+          "kind": "model",
+          "description": "uses the declared model profile and stores validated ranked evidence.",
+          "source": {
+            "path": "app/contexts/evidence_search/v1/node_rank_evidence.go",
+            "start_line": 13,
+            "start_column": 1,
+            "end_line": 24,
+            "end_column": 2,
+            "digest": "sha256:5a850482fe19aaa48b97479f7f4946fe4a071e3c2d8d524056f4643b93d86790"
+          },
+          "uses_model": "evidence_ranker",
+          "prompt_source": {
+            "path": "app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl",
+            "start_line": 1,
+            "start_column": 1,
+            "end_line": 11,
+            "end_column": 60,
+            "digest": "sha256:600407cf3f995aef9c2731231fb76ea2452eec066511a6d2efaa32e898d002e4"
+          },
+          "model_view_schema": "acme/contract/context/evidence-search/rank-evidence/view/v1",
+          "model_response_schema": "acme/contract/context/evidence-search/rank-evidence/response/v1"
+        },
+        {
+          "node_id": "acme/context/evidence-search/v1#project_evidence",
+          "kind": "deterministic",
+          "description": "returns only the ranked public evidence contract.",
+          "source": {
+            "path": "app/contexts/evidence_search/v1/node_project_evidence.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 6,
+            "end_column": 2,
+            "digest": "sha256:d20f044fbe5b43b535a3564fb8f52ffdc16a628270f448cc5093bd6333437d4d"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/build_query_to_search_code",
+          "from": "acme/context/evidence-search/v1#build_query",
+          "to": "acme/context/evidence-search/v1#search_code",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/build_query_to_search_docs",
+          "from": "acme/context/evidence-search/v1#build_query",
+          "to": "acme/context/evidence-search/v1#search_docs",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/search_code_to_merge_evidence",
+          "from": "acme/context/evidence-search/v1#search_code",
+          "to": "acme/context/evidence-search/v1#merge_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/search_code_to_merge_evidence_2",
+          "from": "acme/context/evidence-search/v1#search_code",
+          "to": "acme/context/evidence-search/v1#merge_evidence",
+          "on": "failed"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/search_docs_to_merge_evidence",
+          "from": "acme/context/evidence-search/v1#search_docs",
+          "to": "acme/context/evidence-search/v1#merge_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/search_docs_to_merge_evidence_2",
+          "from": "acme/context/evidence-search/v1#search_docs",
+          "to": "acme/context/evidence-search/v1#merge_evidence",
+          "on": "failed"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/merge_evidence_to_rank_evidence",
+          "from": "acme/context/evidence-search/v1#merge_evidence",
+          "to": "acme/context/evidence-search/v1#rank_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/context/evidence-search/v1#edge/rank_evidence_to_project_evidence",
+          "from": "acme/context/evidence-search/v1#rank_evidence",
+          "to": "acme/context/evidence-search/v1#project_evidence",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [
+        {
+          "group_id": "acme/context/evidence-search/v1#parallel/p3",
+          "branch_entry_nodes": [
+            "acme/context/evidence-search/v1#search_code",
+            "acme/context/evidence-search/v1#search_docs"
+          ],
+          "join_node": "acme/context/evidence-search/v1#merge_evidence",
+          "effect_mode": "pure_or_read"
+        }
+      ],
+      "declared_graphs": [],
+      "declared_tools": [
+        "acme/tool/search/code/v1",
+        "acme/tool/search/docs/v1"
+      ],
+      "declared_models": [
+        "evidence_ranker"
+      ],
+      "limits": {
+        "wall_clock_ms": 900000,
+        "transitions": 256,
+        "model_calls": 32,
+        "tool_calls": 64,
+        "retries": 32,
+        "concurrency": 4
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      },
+      "public_contract": {
+        "major_version": 1,
+        "purpose": "Gather issue evidence",
+        "semantics": "Reads code and documentation in parallel, joins in declaration order, and returns bounded ranked evidence without mutation.",
+        "possible_outcomes": [
+          "succeeded",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "succeeded": "The graph returned contract-valid Output through flow.Finish.",
+          "failed": "The graph ended with a structured failure and did not report success."
+        }
+      }
+    },
+    {
+      "graph_id": "acme/orchestrator/issue-triage/v1",
+      "category": "orchestrator",
+      "major_version": 1,
+      "description": "Coordinate issue triage.",
+      "source": {
+        "path": "app/orchestrators/issue_triage/v1/graph.go",
+        "start_line": 5,
+        "start_column": 1,
+        "end_line": 15,
+        "end_column": 2,
+        "digest": "sha256:a4f5463fd97fab5e9e7a1d555a85029433aed933618ad40946179afef466a9da"
+      },
+      "input_schema": "acme/contract/orchestrator/issue-triage/input/v1",
+      "state_schema": "acme/contract/orchestrator/issue-triage/state/v1",
+      "output_schema": "acme/contract/orchestrator/issue-triage/output/v1",
+      "entry_node": "acme/orchestrator/issue-triage/v1#receive_issue",
+      "terminal_nodes": [
+        "acme/orchestrator/issue-triage/v1#summarize"
+      ],
+      "topology": {
+        "kind": "seq",
+        "elements": [
+          {
+            "kind": "init",
+            "mode": "generated",
+            "mappings": [
+              {
+                "input_field": "request_id",
+                "state_field": "request_id"
+              },
+              {
+                "input_field": "repository",
+                "state_field": "repository"
+              },
+              {
+                "input_field": "title",
+                "state_field": "title"
+              },
+              {
+                "input_field": "description",
+                "state_field": "description"
+              }
+            ]
+          },
+          {
+            "kind": "node",
+            "node": "acme/orchestrator/issue-triage/v1#receive_issue"
+          },
+          {
+            "kind": "call",
+            "mapper": "acme/orchestrator/issue-triage/v1#gather_evidence",
+            "child": "acme/context/evidence-search/v1",
+            "merge": "acme/orchestrator/issue-triage/v1#merge_evidence"
+          },
+          {
+            "kind": "switch",
+            "router": "acme/orchestrator/issue-triage/v1#decide_resolution",
+            "cases": [
+              {
+                "key": "create_issue",
+                "branch": {
+                  "kind": "call",
+                  "mapper": "acme/orchestrator/issue-triage/v1#resolve_issue",
+                  "child": "acme/task/resolve-issue/v1",
+                  "merge": "acme/orchestrator/issue-triage/v1#merge_resolution"
+                }
+              }
+            ],
+            "default": {
+              "kind": "node",
+              "node": "acme/orchestrator/issue-triage/v1#skip_resolution"
+            }
+          },
+          {
+            "kind": "node",
+            "node": "acme/orchestrator/issue-triage/v1#commit_summary"
+          },
+          {
+            "kind": "finish",
+            "node": "acme/orchestrator/issue-triage/v1#summarize"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#receive_issue",
+          "kind": "deterministic",
+          "description": "accepts the validated Input-to-State projection.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_receive_issue.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 6,
+            "end_column": 2,
+            "digest": "sha256:5bb0e46ea93b1861875d9e20c156ce08d1b79b171208b9fdf9a7b7a0d38d6130"
+          }
+        },
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "kind": "subgraph",
+          "description": "maps parent state to the Context Graph input.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_gather_evidence.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 9,
+            "end_column": 2,
+            "digest": "sha256:49d3b285dfd207d1b31cd03710dfdc6b0a238a9203db53b915775eab62df4003"
+          },
+          "uses_graph": "acme/context/evidence-search/v1"
+        },
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "kind": "router",
+          "description": "chooses a declared route from validated evidence.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_decide_resolution.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 9,
+            "end_column": 2,
+            "digest": "sha256:e0b17c75d8faa27babcc66311b20111472ec43a575e25d10ce9e5381ff216de1"
+          }
+        },
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "kind": "subgraph",
+          "description": "maps the approved proposal to the Task Graph input.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_resolve_issue.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 11,
+            "end_column": 2,
+            "digest": "sha256:f10d50c999e01aa00cfeab1a43b33e0a4f01df0aed900c77994e5976462e27f2"
+          },
+          "uses_graph": "acme/task/resolve-issue/v1"
+        },
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#skip_resolution",
+          "kind": "deterministic",
+          "description": "leaves state unchanged when no issue should be created.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_skip_resolution.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 6,
+            "end_column": 2,
+            "digest": "sha256:90446b17d4fc5d37dda9e6583e41cdde5515a9463eb9ff1b47fc7df3eb7b13ed"
+          }
+        },
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "kind": "artifact",
+          "description": "commits the run-owned summary before its reference enters state.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_commit_summary.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 16,
+            "end_column": 2,
+            "digest": "sha256:e621f16d17043fb4e25edd3ac1be4b01b29dec1f4580678386285e16a01939f1"
+          }
+        },
+        {
+          "node_id": "acme/orchestrator/issue-triage/v1#summarize",
+          "kind": "deterministic",
+          "description": "projects only the public output and performs no effects.",
+          "source": {
+            "path": "app/orchestrators/issue_triage/v1/node_summarize.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 12,
+            "end_column": 2,
+            "digest": "sha256:e5e8d90b3c4d80fd06c9e56956c6dda0cbad4acdf989c4dd76d328c225c2bcb2"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/receive_issue_to_gather_evidence",
+          "from": "acme/orchestrator/issue-triage/v1#receive_issue",
+          "to": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/gather_evidence_to_decide_resolution",
+          "from": "acme/orchestrator/issue-triage/v1#gather_evidence",
+          "to": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/decide_resolution_to_resolve_issue",
+          "from": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "to": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "on": "route",
+          "route_key": "create_issue",
+          "label": "create issue"
+        },
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/decide_resolution_to_skip_resolution",
+          "from": "acme/orchestrator/issue-triage/v1#decide_resolution",
+          "to": "acme/orchestrator/issue-triage/v1#skip_resolution",
+          "on": "default",
+          "label": "fallback"
+        },
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/resolve_issue_to_commit_summary",
+          "from": "acme/orchestrator/issue-triage/v1#resolve_issue",
+          "to": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/skip_resolution_to_commit_summary",
+          "from": "acme/orchestrator/issue-triage/v1#skip_resolution",
+          "to": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/orchestrator/issue-triage/v1#edge/commit_summary_to_summarize",
+          "from": "acme/orchestrator/issue-triage/v1#commit_summary",
+          "to": "acme/orchestrator/issue-triage/v1#summarize",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "declared_graphs": [
+        "acme/context/evidence-search/v1",
+        "acme/task/resolve-issue/v1"
+      ],
+      "declared_tools": [],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 900000,
+        "transitions": 256,
+        "model_calls": 32,
+        "tool_calls": 64,
+        "retries": 32,
+        "concurrency": 4
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      },
+      "public_contract": {
+        "major_version": 1,
+        "purpose": "Coordinate issue triage",
+        "semantics": "Calls bounded evidence and resolution children, returns empty when no evidence supports creation, commits one summary artifact, and preserves child outcome certainty.",
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "succeeded": "The graph returned contract-valid Output through flow.Finish.",
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed."
+        }
+      }
+    },
+    {
+      "graph_id": "acme/task/resolve-issue/v1",
+      "category": "task",
+      "major_version": 1,
+      "description": "Create a reviewed issue.",
+      "source": {
+        "path": "app/tasks/resolve_issue/v1/graph.go",
+        "start_line": 5,
+        "start_column": 1,
+        "end_line": 12,
+        "end_column": 2,
+        "digest": "sha256:f3cda1659ca9a00d06551bfeb7a4ad502e80bd2b41aef8523f5edf7f14dd120d"
+      },
+      "input_schema": "acme/contract/task/resolve-issue/input/v1",
+      "state_schema": "acme/contract/task/resolve-issue/state/v1",
+      "output_schema": "acme/contract/task/resolve-issue/output/v1",
+      "entry_node": "acme/task/resolve-issue/v1#validate_request",
+      "terminal_nodes": [
+        "acme/task/resolve-issue/v1#confirm_result"
+      ],
+      "topology": {
+        "kind": "seq",
+        "elements": [
+          {
+            "kind": "init",
+            "mode": "generated",
+            "mappings": [
+              {
+                "input_field": "request_id",
+                "state_field": "request_id"
+              },
+              {
+                "input_field": "repository",
+                "state_field": "repository"
+              },
+              {
+                "input_field": "title",
+                "state_field": "title"
+              },
+              {
+                "input_field": "body",
+                "state_field": "body"
+              }
+            ]
+          },
+          {
+            "kind": "node",
+            "node": "acme/task/resolve-issue/v1#validate_request"
+          },
+          {
+            "kind": "node",
+            "node": "acme/task/resolve-issue/v1#create_issue"
+          },
+          {
+            "kind": "finish",
+            "node": "acme/task/resolve-issue/v1#confirm_result"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "node_id": "acme/task/resolve-issue/v1#validate_request",
+          "kind": "deterministic",
+          "description": "revalidates the exact approved proposal before any write.",
+          "source": {
+            "path": "app/tasks/resolve_issue/v1/node_validate_request.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 6,
+            "end_column": 2,
+            "digest": "sha256:4452f5df37d4a7fc5d798712f3ba5f11f548c649b0239de95668abcf84f71f95"
+          }
+        },
+        {
+          "node_id": "acme/task/resolve-issue/v1#create_issue",
+          "kind": "tool",
+          "description": "invokes the declared write tool through the governed capability.",
+          "source": {
+            "path": "app/tasks/resolve_issue/v1/node_create_issue.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 18,
+            "end_column": 2,
+            "digest": "sha256:80bcec917511199ea06c6528414fc2ee88bbe212be500b4aa67209db8d18e30b"
+          },
+          "uses_tool": "acme/tool/issues/create/v1"
+        },
+        {
+          "node_id": "acme/task/resolve-issue/v1#confirm_result",
+          "kind": "deterministic",
+          "description": "projects only confirmed write output across the graph boundary.",
+          "source": {
+            "path": "app/tasks/resolve_issue/v1/node_confirm_result.go",
+            "start_line": 4,
+            "start_column": 1,
+            "end_line": 9,
+            "end_column": 2,
+            "digest": "sha256:e815cb4d8a084a632112882c1f1fcf4ca754b1bc2b7881c0c6c8af19d8d62c8c"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "acme/task/resolve-issue/v1#edge/validate_request_to_create_issue",
+          "from": "acme/task/resolve-issue/v1#validate_request",
+          "to": "acme/task/resolve-issue/v1#create_issue",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "acme/task/resolve-issue/v1#edge/create_issue_to_confirm_result",
+          "from": "acme/task/resolve-issue/v1#create_issue",
+          "to": "acme/task/resolve-issue/v1#confirm_result",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "declared_graphs": [],
+      "declared_tools": [
+        "acme/tool/issues/create/v1"
+      ],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 900000,
+        "transitions": 256,
+        "model_calls": 32,
+        "tool_calls": 64,
+        "retries": 32,
+        "concurrency": 4
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      },
+      "public_contract": {
+        "major_version": 1,
+        "purpose": "Create a reviewed issue",
+        "semantics": "Creates at most one issue after operation-bound authorization and approval, preserving unknown completion.",
+        "possible_outcomes": [
+          "succeeded",
+          "failed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "succeeded": "The graph returned contract-valid Output through flow.Finish.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed."
+        }
+      }
+    }
+  ],
+  "tools": [
+    {
+      "tool_id": "acme/tool/issues/create/v1",
+      "tool_definition_digest": "sha256:276ef1f756fa01adb824101f2abd60ecfdfc90aad4a8fc99618ea1702f7498d1",
+      "description": "Create one issue.",
+      "source": {
+        "path": "app/tools/issues/create/v1/tool.go",
+        "start_line": 5,
+        "start_column": 1,
+        "end_line": 11,
+        "end_column": 2,
+        "digest": "sha256:9e023cc85efe0a9192dbcf64a4ec8b44299547bd1b1e5c1fdb862f6421a035a7"
+      },
+      "input_schema": "acme/contract/tool/issues/create/input/v1",
+      "output_schema": "acme/contract/tool/issues/create/output/v1",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "issues:{repository}"
+      ],
+      "approval_required": true,
+      "retry_policy": "idempotency_key",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "purpose": "Create one issue",
+        "semantics": "Creates at most one issue in the normalized repository scope for a stable request ID.",
+        "possible_outcomes": [
+          "ok",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      }
+    },
+    {
+      "tool_id": "acme/tool/search/code/v1",
+      "tool_definition_digest": "sha256:6333848d98c7eaf5f17d217eefb8d96ffdb4e32e4f85312cbdb22eb475b1329b",
+      "description": "Search repository code.",
+      "source": {
+        "path": "app/tools/search/code/v1/tool.go",
+        "start_line": 5,
+        "start_column": 1,
+        "end_line": 8,
+        "end_column": 2,
+        "digest": "sha256:d38d5fad4aa723a3846788a985afeae4fa6119d13465c0694ef9e74d393b8ee2"
+      },
+      "input_schema": "acme/contract/tool/search/code/input/v1",
+      "output_schema": "acme/contract/tool/search/code/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "repository:{repository}"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "purpose": "Search repository code",
+        "semantics": "Reads bounded matching code excerpts from one normalized repository scope without mutation.",
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output."
+        }
+      }
+    },
+    {
+      "tool_id": "acme/tool/search/docs/v1",
+      "tool_definition_digest": "sha256:38df9bdd9c03c36db0b9db002bf8d8acc07d6b1bbba9798b3259fd2bab789bee",
+      "description": "Search repository documentation.",
+      "source": {
+        "path": "app/tools/search/docs/v1/tool.go",
+        "start_line": 5,
+        "start_column": 1,
+        "end_line": 8,
+        "end_column": 2,
+        "digest": "sha256:d2dfcf17356f8b5414a03f0975a344b517137804f4e2511bf804deda2e889c15"
+      },
+      "input_schema": "acme/contract/tool/search/docs/input/v1",
+      "output_schema": "acme/contract/tool/search/docs/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "repository:{repository}"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "purpose": "Search repository documentation",
+        "semantics": "Reads bounded matching documentation excerpts from one normalized repository scope without mutation.",
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output."
+        }
+      }
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "acme/contract/context/evidence-search/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:acme:context:evidence-search:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:b85910dcad3fe2fe629b02daefb3682a5103c6eeb3952cf8ffc198182e375671"
+    },
+    {
+      "contract_id": "acme/contract/context/evidence-search/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:acme:context:evidence-search:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:db2c7f2aa6b330127095003bcd932a0adcf4098880be999e0f2e10367a127cd1"
+    },
+    {
+      "contract_id": "acme/contract/context/evidence-search/rank-evidence/response/v1",
+      "kind": "model_response",
+      "schema_ref": "urn:wayfoundry:contract:acme:context:evidence-search:rank-evidence:response:v1",
+      "version": "1.0.0",
+      "digest": "sha256:218e0bf7b1b5c96080cf2e8c82cd0f4f390b737d36dde58988216dab7bb0353d"
+    },
+    {
+      "contract_id": "acme/contract/context/evidence-search/rank-evidence/view/v1",
+      "kind": "model_view",
+      "schema_ref": "urn:wayfoundry:contract:acme:context:evidence-search:rank-evidence:view:v1",
+      "version": "1.0.0",
+      "digest": "sha256:03c8f46e0297c74a340bbb683a17a9872d5287915221dd5c2be3182c9f1382dc"
+    },
+    {
+      "contract_id": "acme/contract/context/evidence-search/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:acme:context:evidence-search:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:7d2db8a7ea19bac12475b07156e00659057e47766c2a16e5504f04425c8f9692"
+    },
+    {
+      "contract_id": "acme/contract/orchestrator/issue-triage/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:acme:orchestrator:issue-triage:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:5eed1dc668c68c8f3e28ac724834be1eb03d17065ba4798c83fa58a65e63ba16"
+    },
+    {
+      "contract_id": "acme/contract/orchestrator/issue-triage/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:acme:orchestrator:issue-triage:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:e6378987641ebd56040559a021f3792bbefb9b874dd6f4646ca763806a9cb01b"
+    },
+    {
+      "contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:acme:orchestrator:issue-triage:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:0e86cc72209790448679363bd68512662c1270b5f733528470e185d903c4acd2"
+    },
+    {
+      "contract_id": "acme/contract/task/resolve-issue/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:acme:task:resolve-issue:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:7b4b780a091917d0a0f5c79b6fd43c1adf1c82ca7c4d5825b168c591e3110b7d"
+    },
+    {
+      "contract_id": "acme/contract/task/resolve-issue/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:acme:task:resolve-issue:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:dd0c677802d2e180c4af0da14089bbdbc94d38254bc3c7ac032764a5803de99d"
+    },
+    {
+      "contract_id": "acme/contract/task/resolve-issue/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:acme:task:resolve-issue:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:395cd7ba9e0db67261133883706f0855009942b71cd601498c39a9ffe455b0a5"
+    },
+    {
+      "contract_id": "acme/contract/tool/issues/create/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:acme:tool:issues:create:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:3105dd93f380f115a2e3c343f44cb50e973aeb7e087bae8e05905ffec89b85f0"
+    },
+    {
+      "contract_id": "acme/contract/tool/issues/create/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:acme:tool:issues:create:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:bafd32508977843c8bb8f796f2438a48402dc3fae6eb9397ae9364739c2b9482"
+    },
+    {
+      "contract_id": "acme/contract/tool/search/code/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:acme:tool:search:code:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:9fbd39cd300a06a3d99771abfa6b70166b17a1dd7604d06ebf813ddc1861f53b"
+    },
+    {
+      "contract_id": "acme/contract/tool/search/code/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:acme:tool:search:code:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:51875a190ea3d02fe3c481fa2eceb0dc6cbadd895bc70e8cab80fc2f8d413361"
+    },
+    {
+      "contract_id": "acme/contract/tool/search/docs/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:acme:tool:search:docs:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:bebf1781dea807fda57dbdc9d66670baadaca438021a7cd16dd2e0a09cc8072a"
+    },
+    {
+      "contract_id": "acme/contract/tool/search/docs/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:acme:tool:search:docs:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:f7ffb6d2544bcc3776baa2e4cb218d0356c710efb9a6736cbde0c71a2eca4b2b"
+    }
+  ],
+  "requirement_refs": [
+    "WF-MANIFEST-001",
+    "WF-MANIFEST-002",
+    "WF-TOOL-001"
+  ]
+}

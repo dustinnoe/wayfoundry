@@ -1,0 +1,532 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-EFFECT",
+  "public_page": "docs/operate/effects-and-approvals.md",
+  "records": [
+    {
+      "id": "WF-EFFECT-001",
+      "title": "WF-EFFECT-001 \u2014 One logical non-pure call keeps one operation",
+      "explanation_text": "One logical non-pure call keeps one operation identity across initial execution, retries, and reconciliation so history cannot mistake another attempt for another action.",
+      "worked_example": "Crash issue creation after its first adapter attempt, recover it, and show the retry uses the same operation ID with a later operation-attempt number.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A write-tool invocation has a durable intent and stable operation ID.",
+        "when": "The process fails and recovery continues that invocation.",
+        "observe": "All started, completed, approval, and reconciliation records point to the original operation while attempt numbers advance.",
+        "expect": "No second logical operation is created for the retry.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-001",
+        "assertion_id": "WF-ASSERT-EFFECT-001"
+      }
+    },
+    {
+      "id": "WF-EFFECT-002",
+      "title": "WF-EFFECT-002 \u2014 An operation identity freezes the run attempt",
+      "explanation_text": "An operation identity freezes the run, attempt, tool definition, canonical input, effects, scopes, and retry strategy that were authorized together.",
+      "worked_example": "Change the issue repository or tool digest after intent is recorded and verify the old operation cannot be reused for the changed invocation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/approval-record.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-002-3",
+          "text": "mutate proposal.tool_definition_digest -> operation_binding_mismatch"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "An operation is bound to canonical arguments, one tool digest, effects, scopes, and retry policy.",
+        "when": "Execution presents a changed binding under the same operation ID.",
+        "observe": "The recomputed binding differs before adapter invocation. The evidence is retained for evaluating WF-EFFECT-002 directly.",
+        "expect": "The runtime rejects reuse and requires a new operation and authorization.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-002",
+        "assertion_id": "WF-ASSERT-EFFECT-002"
+      }
+    },
+    {
+      "id": "WF-EFFECT-003",
+      "title": "WF-EFFECT-003 \u2014 An adapter is reached only after intent",
+      "explanation_text": "An adapter is reached only after intent is recorded and current approval, authority, and budget checks all pass. This keeps the WF-EFFECT-003 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Deny authorization after a human approval and confirm the issue adapter call count remains zero even though the approval record is valid.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-003-3",
+          "text": "wayfoundry conformance effect --case approval-then-deny -> adapter_calls=0"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A write operation has durable intent and an approval but its fresh authorization check denies the current principal or scope.",
+        "when": "The scheduler tries to start the effect. The action is evaluated under the exact WF-EFFECT-003 rule.",
+        "observe": "Authorization denial is recorded and no effect.started or adapter call follows.",
+        "expect": "The operation stays uninvoked and terminates through the structured denial path.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-003",
+        "assertion_id": "WF-ASSERT-EFFECT-003"
+      }
+    },
+    {
+      "id": "WF-EFFECT-004",
+      "title": "WF-EFFECT-004 \u2014 Authorization is journaled before intent while preview",
+      "explanation_text": "Authorization is journaled before intent, while preview and external calls happen outside store transactions; an approval binds only a preview digest that is already durable.",
+      "worked_example": "Trace issue creation and verify tool.authorization_decided precedes effect.intent_recorded, preview work holds no transaction, and approval.requested contains the persisted preview digest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A write needs authorization and approval before its adapter runs.",
+        "when": "The runtime prepares the operation and approval request.",
+        "observe": "Journal order is authorization, intent, then approval; transaction tracing shows preview and adapter code outside metadata transactions.",
+        "expect": "The approval references a previously persisted canonical preview digest.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-004",
+        "assertion_id": "WF-ASSERT-EFFECT-004"
+      }
+    },
+    {
+      "id": "WF-EFFECT-005",
+      "title": "WF-EFFECT-005 \u2014 The adapter receives a bounded execution context",
+      "explanation_text": "The adapter receives a bounded execution context for one operation attempt, and journal start/completion facts use that same attempt rather than the process run-attempt number.",
+      "worked_example": "Invoke issue creation on operation attempt two during run attempt three and verify both effect events say operation_attempt 2 while the envelope records run attempt 3.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-data.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-envelope.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-005-3",
+          "text": "effect context vector operation_attempt=2, run_attempt=3 -> paired event fields remain distinct"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A recovered operation begins a later external attempt under a later run attempt.",
+        "when": "The adapter call starts and returns a terminal outcome.",
+        "observe": "The adapter sees operation identity, positive attempt, deadline, effects, scopes, and only the declared idempotency value; paired events share the operation attempt.",
+        "expect": "Operation-attempt and run-attempt ordinals remain separately auditable. The result preserves the safety boundary described by WF-EFFECT-005.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-005",
+        "assertion_id": "WF-ASSERT-EFFECT-005"
+      }
+    },
+    {
+      "id": "WF-EFFECT-006",
+      "title": "WF-EFFECT-006 \u2014 A declared idempotency key comes deterministically from",
+      "explanation_text": "A declared idempotency key comes deterministically from validated input, is protected for reuse, and appears publicly only through its digest.",
+      "worked_example": "Call issue creation twice with the same repository and request ID and confirm the adapter receives the same protected key while events contain only a stable digest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A write tool declares an idempotency derivation over validated repository and request fields.",
+        "when": "The same logical operation is attempted before and after recovery.",
+        "observe": "The protected adapter key is identical and no raw key appears in the journal or inspection records.",
+        "expect": "Only the digest is externally observable, while reuse remains deterministic.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-006",
+        "assertion_id": "WF-ASSERT-EFFECT-006"
+      }
+    },
+    {
+      "id": "WF-EFFECT-007",
+      "title": "WF-EFFECT-007 \u2014 Every tool finishes with one of five",
+      "explanation_text": "Every tool finishes with one of five meanings, and a later cancellation cannot erase the operation's already known result.",
+      "worked_example": "Record a successful issue write, then cancel its run before the next node and verify the operation remains ok while the run reflects cancellation or partial completion separately.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/tool-outcome-create.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/run-projection.schema.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An operation has committed an ok, empty, partial, failed, or unknown outcome.",
+        "when": "The parent node or run is cancelled afterward.",
+        "observe": "The cancellation changes later workflow status without changing the stored tool outcome.",
+        "expect": "Inspection retains the complete original operation evidence. The result preserves the safety boundary described by WF-EFFECT-007.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-007",
+        "assertion_id": "WF-ASSERT-EFFECT-007"
+      }
+    },
+    {
+      "id": "WF-EFFECT-008",
+      "title": "WF-EFFECT-008 \u2014 Partial and uncertain external results carry safe",
+      "explanation_text": "Partial and uncertain external results carry safe evidence and remain visible in the graph or run result unless explicit logic proves a safe resolution.",
+      "worked_example": "Return unknown after a lost acknowledgement and verify the node and run become outcome_unknown rather than ordinary failed or succeeded.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/failure.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An adapter cannot prove whether its external mutation completed and returns safe uncertainty evidence.",
+        "when": "No graph handler resolves the uncertainty with authoritative evidence.",
+        "observe": "The tool is unknown and the enclosing projection exposes outcome_unknown or partially_completed with the operation listed.",
+        "expect": "The result never collapses to ordinary success or failure.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-008",
+        "assertion_id": "WF-ASSERT-EFFECT-008"
+      }
+    },
+    {
+      "id": "WF-EFFECT-009",
+      "title": "WF-EFFECT-009 \u2014 Transport clues count as completion evidence only",
+      "explanation_text": "Transport clues count as completion evidence only when the adapter contract defines their meaning and tests the relevant failure windows.",
+      "worked_example": "Return HTTP 202 and drop the connection before a provider receipt; without a tested receipt rule, classify the effect as unknown rather than successful.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-009-2",
+          "text": "adapter vector http_status=202, receipt=missing, connection=closed -> outcome=unknown"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "The remote transport reports a status or clean close but the adapter contract has no completion-evidence rule for it.",
+        "when": "The runtime classifies the external result. The action is evaluated under the exact WF-EFFECT-009 rule.",
+        "observe": "Only transport metadata exists; there is no authoritative receipt or reconciliation result.",
+        "expect": "The runtime refuses to infer success. The result preserves the safety boundary described by WF-EFFECT-009.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-009",
+        "assertion_id": "WF-ASSERT-EFFECT-009"
+      }
+    },
+    {
+      "id": "WF-EFFECT-010",
+      "title": "WF-EFFECT-010 \u2014 A started operation with no terminal record",
+      "explanation_text": "A started operation with no terminal record stays in doubt after a crash because local silence cannot prove what the external system did.",
+      "worked_example": "Kill the process after effect.started and external commit but before effect.completed, then inspect recovery classification. The recorded result makes the WF-EFFECT-010 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-010-3",
+          "text": "fault inject after remote commit before local outcome -> operation=in_doubt"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "The journal contains effect.started and no committed terminal operation outcome.",
+        "when": "Recovery opens the run after process death. The action is evaluated under the exact WF-EFFECT-010 rule.",
+        "observe": "The operation is classified in doubt regardless of whether the adapter call began locally.",
+        "expect": "Recovery applies the declared safety strategy instead of marking failed or freely retrying.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-010",
+        "assertion_id": "WF-ASSERT-EFFECT-010"
+      }
+    },
+    {
+      "id": "WF-EFFECT-011",
+      "title": "WF-EFFECT-011 \u2014 Each retry policy has one safety meaning",
+      "explanation_text": "Each retry policy has one safety meaning: retry verified reads, reuse one mutation key, reconcile external evidence, or preserve uncertainty without automatic replay.",
+      "worked_example": "Run the same crash window through four tools configured for safe_retry, idempotency_key, reconcile, and never_auto_retry and compare adapter calls and outcomes.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-011-2",
+          "text": "wayfoundry conformance effect --matrix retry-policies --crash after-effect-start -> four policy-specific traces"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "Four operations share a crash point but declare the four different replay policies.",
+        "when": "Recovery classifies and advances each operation. The action is evaluated under the exact WF-EFFECT-011 rule.",
+        "observe": "Read retry, stable-key repeat, read-only reconciliation, and immediate unknown behavior occur only for their matching declarations.",
+        "expect": "No mutation is blindly retried under the wrong policy.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-011",
+        "assertion_id": "WF-ASSERT-EFFECT-011"
+      }
+    },
+    {
+      "id": "WF-EFFECT-012",
+      "title": "WF-EFFECT-012 \u2014 Automatic retry ends as soon as certainty",
+      "explanation_text": "Automatic retry ends as soon as certainty, time, budget, authority, or binding safety is lost. This keeps the WF-EFFECT-012 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Exhaust the remaining tool-call budget before an idempotent retry and verify no new effect attempt starts. The recorded result makes the WF-EFFECT-012 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/failure.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-012-3",
+          "text": "retry vector remaining_tool_calls=0 -> no effect.started and budget_exhausted"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A retryable operation has reached unknown, deadline, budget, authorization, or binding stop conditions.",
+        "when": "The scheduler considers another automatic attempt. The action is evaluated under the exact WF-EFFECT-012 rule.",
+        "observe": "No new operation attempt or adapter call is recorded.",
+        "expect": "The operation follows the corresponding terminal or suspended safe path.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-012",
+        "assertion_id": "WF-ASSERT-EFFECT-012"
+      }
+    },
+    {
+      "id": "WF-EFFECT-013",
+      "title": "WF-EFFECT-013 \u2014 A delayed adapter reply can finish only",
+      "explanation_text": "A delayed adapter reply can finish only the still-current started attempt under the current owner; contradictory late evidence is preserved as an incident, not a history edit.",
+      "worked_example": "Reconcile an operation to completed under owner epoch 8, then deliver a conflicting response from epoch 7 and verify the terminal record is unchanged.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-data.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-013-2",
+          "text": "late-response vector stored_epoch=8, response_epoch=7, reconciled=completed -> incident recorded, outcome unchanged"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "An operation already has a terminal reconciled outcome and a late response belongs to a stale owner epoch or attempt.",
+        "when": "The runtime receives that response. The action is evaluated under the exact WF-EFFECT-013 rule.",
+        "observe": "Security and operations evidence captures the contradiction without updating the operation row or earlier events.",
+        "expect": "The terminal history remains immutable. The result preserves the safety boundary described by WF-EFFECT-013.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-013",
+        "assertion_id": "WF-ASSERT-EFFECT-013"
+      }
+    },
+    {
+      "id": "WF-EFFECT-014",
+      "title": "WF-EFFECT-014 \u2014 Reconciliation is a read-only evidence check scoped",
+      "explanation_text": "Reconciliation is a read-only evidence check scoped to one stable operation and cannot perform or repeat the mutation it is investigating.",
+      "worked_example": "Give reconcile the issue operation ID, key digest, normalized issue scope, and provider receipt contract, then block any write-capable adapter method.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/tool-authoring.md"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-014-3",
+          "text": "analyzer input reconcile handler calling Create -> compile failure effect_capability_forbidden"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A reconciliation handler receives stable operation evidence and attempts to invoke a mutation.",
+        "when": "Static analysis and the runtime capability boundary evaluate the handler.",
+        "observe": "Only read-only reconciliation context is available. The evidence is retained for evaluating WF-EFFECT-014 directly.",
+        "expect": "The mutating call is rejected before execution. The result preserves the safety boundary described by WF-EFFECT-014.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-014",
+        "assertion_id": "WF-ASSERT-EFFECT-014"
+      }
+    },
+    {
+      "id": "WF-EFFECT-015",
+      "title": "WF-EFFECT-015 \u2014 Every reconciliation try is visible as a",
+      "explanation_text": "Every reconciliation try is visible as a start/completion pair and spends the same bounded resources as other external checks.",
+      "worked_example": "Run two unsuccessful reconciliation attempts and verify two start/completion pairs plus two read checks and the corresponding tool-call, retry, and elapsed-time budget charges.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-data.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-015-3",
+          "text": "reconciliation attempts=2 -> two effect.reconciliation_started/completed pairs, read_attempts=2, and matching tool-call, retry, and elapsed-time budget charges"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An in-doubt operation has budget for two reconciliation attempts.",
+        "when": "Both attempts execute and return nonterminal evidence. The action is evaluated under the exact WF-EFFECT-015 rule.",
+        "observe": "The journal contains two correlated reconciliation pairs and reconstructed counters include both attempts and elapsed time.",
+        "expect": "Reconciliation is neither invisible nor free. The result preserves the safety boundary described by WF-EFFECT-015.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-015",
+        "assertion_id": "WF-ASSERT-EFFECT-015"
+      }
+    },
+    {
+      "id": "WF-EFFECT-016",
+      "title": "WF-EFFECT-016 \u2014 Reconciliation reports completed absent or unknown only",
+      "explanation_text": "Reconciliation reports completed, absent, or unknown; only proven absence can open a new effect attempt, and policy plus budgets still gate it.",
+      "worked_example": "Return absent for a stable provider key with one retry remaining, then show a new numbered attempt can start after authorization; return unknown and show it cannot.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/build/tool-authoring.md"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-016-2",
+          "text": "reconcile result matrix completed|absent|unknown -> reuse outcome|conditional new attempt|no automatic attempt"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A reconcile function returns one of the three closed results with validated evidence.",
+        "when": "The runtime decides the operation's next state.",
+        "observe": "Completed restores the original outcome, absent reaches fresh policy and budget checks, and unknown preserves uncertainty.",
+        "expect": "Only the absent branch can lead to another effect attempt.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-016",
+        "assertion_id": "WF-ASSERT-EFFECT-016"
+      }
+    },
+    {
+      "id": "WF-EFFECT-017",
+      "title": "WF-EFFECT-017 \u2014 Reconciliation evidence is retained by digest with",
+      "explanation_text": "Reconciliation evidence is retained by digest with a safe event summary, allowing later verification without placing sensitive provider material in the journal.",
+      "worked_example": "Store a provider receipt as a protected artifact, emit its digest and redacted summary, then verify the retained bytes reproduce that digest.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-data.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-017-3",
+          "text": "reconciliation receipt bytes -> artifact digest plus redacted event summary"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A reconciliation response contains useful evidence and sensitive provider fields.",
+        "when": "The runtime retains it under the effect-evidence policy.",
+        "observe": "Content-addressed protected evidence verifies against the digest while the event exposes only an authorized summary.",
+        "expect": "Auditors can verify evidence without leaking its private contents.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-017",
+        "assertion_id": "WF-ASSERT-EFFECT-017"
+      }
+    },
+    {
+      "id": "WF-EFFECT-018",
+      "title": "WF-EFFECT-018 \u2014 Undoing a completed external action is another",
+      "explanation_text": "Undoing a completed external action is another explicit effect with its own authority and approval, never a rewrite of the original outcome.",
+      "worked_example": "After issue creation succeeds, run a separately declared close-issue tool and show both operations and outcomes remain in history. The recorded result makes the WF-EFFECT-018 distinction visible without relying on an unstated runtime choice.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-018-2",
+          "text": "compensation vector create_issue=ok then close_issue=ok -> two operation IDs and two immutable outcomes"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A completed write needs a compensating business action.",
+        "when": "The graph invokes a declared compensation tool after fresh authorization and any required approval.",
+        "observe": "A new operation records the compensation while the original remains completed.",
+        "expect": "Inspection shows both facts and never describes the first operation as rolled back.",
+        "id": "WF-SCENARIO-EVIDENCE-EFFECT-018",
+        "assertion_id": "WF-ASSERT-EFFECT-018"
+      }
+    }
+  ]
+}

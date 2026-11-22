@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/tool-outcome.schema.json",
+  "title": "Wayfoundry Tool Outcome",
+  "description": "The validated result of one logical tool operation, including partial and uncertain effects.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "outcome_id",
+    "operation_id",
+    "run_id",
+    "tool_id",
+    "status",
+    "effects",
+    "resource_scopes",
+    "observed_at",
+    "retry"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+    "outcome_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "operation_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "run_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "tool_id": { "$ref": "common.schema.json#/$defs/tool_id" },
+    "status": { "$ref": "common.schema.json#/$defs/tool_outcome_status" },
+    "effects": { "$ref": "common.schema.json#/$defs/effects" },
+    "resource_scopes": { "$ref": "common.schema.json#/$defs/resource_scopes" },
+    "observed_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "output": true,
+    "failure": { "$ref": "failure.schema.json" },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy", "attempt", "may_retry_automatically"],
+      "properties": {
+        "policy": {
+          "enum": ["safe_retry", "idempotency_key", "reconcile", "never_auto_retry"]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "may_retry_automatically": { "type": "boolean" }
+      }
+    },
+    "artifact_refs": {
+      "type": "array",
+      "items": { "$ref": "artifact-reference.schema.json" },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "const": "ok" } },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["output"],
+        "not": { "required": ["failure"] }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "partial" } },
+        "required": ["status"]
+      },
+      "then": { "required": ["output", "failure"] }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "empty" } },
+        "required": ["status"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["output"] },
+            { "required": ["failure"] }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "enum": ["failed", "unknown"] } },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["failure"],
+        "not": { "required": ["output"] }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "unknown" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "retry": {
+            "properties": {
+              "may_retry_automatically": { "const": false }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "retry": {
+            "properties": { "policy": { "const": "never_auto_retry" } },
+            "required": ["policy"]
+          }
+        },
+        "required": ["retry"]
+      },
+      "then": {
+        "properties": {
+          "retry": {
+            "properties": {
+              "may_retry_automatically": { "const": false }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "retry": {
+            "properties": { "policy": { "const": "safe_retry" } },
+            "required": ["policy"]
+          }
+        },
+        "required": ["retry"]
+      },
+      "then": {
+        "properties": {
+          "effects": {
+            "items": { "enum": ["pure", "read"] }
+          }
+        }
+      }
+    }
+  ]
+}

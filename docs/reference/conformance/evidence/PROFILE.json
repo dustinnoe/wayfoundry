@@ -1,0 +1,185 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-PROFILE",
+  "public_page": "docs/operate/recovery.md",
+  "records": [
+    {
+      "id": "WF-PROFILE-001",
+      "title": "WF-PROFILE-001 \u2014 L1 keeps the full workflow safety model",
+      "explanation_text": "L1 keeps the full workflow safety model while the process is alive, but its metadata and artifact bytes disappear with that process.",
+      "worked_example": "Start an L1 run in the test environment, commit an event and artifact, stop the process, then show that neither the run nor artifact can be resumed or read by a new process.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-001-2",
+          "text": "wayfoundry conformance profile --level L1 --case process-loss -> exit 0 with resume=unsupported and prior_artifact_read=not_found"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An L1 runtime uses the built-in memory metadata and artifact backends with no storage configuration.",
+        "when": "A run records progress and the hosting process is terminated and restarted.",
+        "observe": "The original process exposed normal events and artifact references, while the new process has no persistent run or bytes.",
+        "expect": "The runtime makes no restart-recovery claim and rejects resume or prior-artifact access.",
+        "id": "WF-SCENARIO-EVIDENCE-PROFILE-001",
+        "assertion_id": "WF-ASSERT-PROFILE-001"
+      }
+    },
+    {
+      "id": "WF-PROFILE-002",
+      "title": "WF-PROFILE-002 \u2014 L2 records every recovery-critical fact so one",
+      "explanation_text": "L2 records every recovery-critical fact so one replacement runtime can continue known work after a process restart. This keeps the WF-PROFILE-002 rule visible as a distinct, testable behavior in the compiled application.",
+      "worked_example": "Terminate the issue-triage process at its approval checkpoint, reopen the same L2 stores, and resume from the recorded run, approval, operation, state, and ready-work identities.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/events.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A nonterminal run has a verified checkpoint and gap-free event prefix in the configured L2 stores.",
+        "when": "The first process exits and a single new runtime performs startup recovery.",
+        "observe": "The recovered projection retains completed work, pending approval, operation identity, counters, and exact ready work.",
+        "expect": "Recovery continues without rerunning any effect already known to be complete.",
+        "id": "WF-SCENARIO-EVIDENCE-PROFILE-002",
+        "assertion_id": "WF-ASSERT-PROFILE-002"
+      }
+    },
+    {
+      "id": "WF-PROFILE-003",
+      "title": "WF-PROFILE-003 \u2014 The integrated restart-recoverable setup is a paired",
+      "explanation_text": "The integrated restart-recoverable setup is a paired SQLite write-ahead-log metadata store and filesystem artifact store; another adapter earns L2 only through equivalent evidence.",
+      "worked_example": "Open the development configuration, verify SQLite write-ahead logging and the filesystem artifact root, then run the L2 fault suite against that exact pair.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/application.yaml"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-003-3",
+          "text": "wayfoundry conformance fault --profile L2 --metadata sqlite --artifacts filesystem -> passing matrix tied to the tested adapter versions and topology"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "The deployment selects the integrated SQLite and filesystem pair.",
+        "when": "Startup verifies write-ahead-log settings and the release runs the L2 fault matrix.",
+        "observe": "The evidence names the exact adapter versions, operating system, filesystem class, and passing crash cases.",
+        "expect": "The deployment may advertise L2 only for the tested pair and topology.",
+        "id": "WF-SCENARIO-EVIDENCE-PROFILE-003",
+        "assertion_id": "WF-ASSERT-PROFILE-003"
+      }
+    },
+    {
+      "id": "WF-PROFILE-004",
+      "title": "WF-PROFILE-004 \u2014 Version 0 1 deliberately stops at one",
+      "explanation_text": "Version 0.1 deliberately stops at one active recoverable runtime and does not present distributed coordination or global effect certainty as solved.",
+      "worked_example": "Attempt to declare an L3 capability with multi-active schedulers and show release checking rejects the claim because no lease, fencing, queue, or distributed fault evidence exists.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-004-2",
+          "text": "wayfoundry check --release --claim L3 -> exit nonzero with capability_not_supported"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L2",
+        "given": "A capability statement requests L3 or describes multi-active scheduling as supported.",
+        "when": "Release conformance evaluates the 0.1 profile and its evidence set.",
+        "observe": "No distributed lease, fencing, durable queue, rolling-run migration, or multi-worker fault record is available.",
+        "expect": "The claim is rejected rather than weakened into an untested promise.",
+        "id": "WF-SCENARIO-EVIDENCE-PROFILE-004",
+        "assertion_id": "WF-ASSERT-PROFILE-004"
+      }
+    },
+    {
+      "id": "WF-PROFILE-005",
+      "title": "WF-PROFILE-005 \u2014 Operators and readers can tell which durability",
+      "explanation_text": "Operators and readers can tell which durability promise applies because build information and each run identify L1 or L2, and unknown profiles stop startup.",
+      "worked_example": "Start with durability L2 and inspect build/run records for L2, then change the value to L3 and observe startup fail before accepting work.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-005-2",
+          "text": "runtime build information plus an accepted run record under L1 or L2 -> both repeat the selected durability profile"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-005-3",
+          "text": "wayfoundry start --durability L3 -> exit nonzero with unsupported_profile before scheduler startup"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "Configuration contains a durability value outside the supported L1 and L2 set.",
+        "when": "The runtime validates configuration and prepares build information.",
+        "observe": "No scheduler, adapter, model, or run is started.",
+        "expect": "Startup fails with a stable unsupported-profile error; supported runs repeat their actual profile.",
+        "id": "WF-SCENARIO-EVIDENCE-PROFILE-005",
+        "assertion_id": "WF-ASSERT-PROFILE-005"
+      }
+    },
+    {
+      "id": "WF-PROFILE-006",
+      "title": "WF-PROFILE-006 \u2014 PostgreSQL plus object storage is the production-shaped",
+      "explanation_text": "PostgreSQL plus object storage is the production-shaped L2 pair, but changing storage technology neither changes recovery meaning nor creates distributed execution.",
+      "worked_example": "Run the same recovery vector once on SQLite/filesystem and once on PostgreSQL/object storage and compare terminal projection, operation identities, and event order.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/application-config.schema.json"
+        },
+        {
+          "kind": "artifact",
+          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
+        },
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-006-3",
+          "text": "wayfoundry conformance compare --baseline sqlite-filesystem --candidate postgres-object -> equivalent L2 semantic report"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L2",
+        "given": "A production deployment selects the closed PostgreSQL and object-storage pair.",
+        "when": "The adapter pair passes the integrated L2 semantic and fault vectors.",
+        "observe": "Recovered state, effect certainty, approval behavior, and journal order match the local baseline.",
+        "expect": "The capability statement says L2 and does not imply L3 or multi-active scheduling.",
+        "id": "WF-SCENARIO-EVIDENCE-PROFILE-006",
+        "assertion_id": "WF-ASSERT-PROFILE-006"
+      }
+    }
+  ]
+}

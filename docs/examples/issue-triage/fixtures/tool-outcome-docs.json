@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1.0-draft",
+  "outcome_id": "01a1fe9f-1180-7303-8000-000000000001",
+  "operation_id": "01a1fe9f-1180-7203-8000-000000000001",
+  "run_id": "01a1fe9f-1180-7000-8000-000000000002",
+  "tool_id": "acme/tool/search/docs/v1",
+  "status": "ok",
+  "effects": [
+    "read"
+  ],
+  "resource_scopes": [
+    "repository:acme/wayfoundry"
+  ],
+  "observed_at": "2026-11-21T15:00:10.1Z",
+  "output": {
+    "hits": [
+      {
+        "path": "docs/operations/recovery.md",
+        "line": 42,
+        "summary": "Resume requires a compatible state snapshot and stable checkpoint sequence."
+      }
+    ]
+  },
+  "retry": {
+    "policy": "safe_retry",
+    "attempt": 1,
+    "may_retry_automatically": true
+  },
+  "artifact_refs": []
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayfoundry.dev/schemas/v0.1/artifact-reference.schema.json",
+  "title": "Wayfoundry Artifact Reference",
+  "description": "An immutable, credential-free reference returned only after an artifact commit succeeds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_id",
+    "version",
+    "media_type",
+    "size_bytes",
+    "digest",
+    "logical_role",
+    "sensitivity_classification",
+    "created_at",
+    "created_by",
+    "access_scope",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+    "artifact_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "media_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$"
+    },
+    "size_bytes": { "$ref": "common.schema.json#/$defs/ijson_uint" },
+    "digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "logical_role": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "sensitivity_classification": {
+      "enum": ["public", "internal", "confidential", "restricted"]
+    },
+    "created_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "created_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "graph_id", "node_id"],
+      "properties": {
+        "run_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "node_id": { "$ref": "common.schema.json#/$defs/node_id" }
+      }
+    },
+    "access_scope": { "$ref": "common.schema.json#/$defs/resource_scopes" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation_ids", "input_artifact_ids"],
+      "properties": {
+        "operation_ids": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+          "uniqueItems": true
+        },
+        "input_artifact_ids": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+          { "type": "number", "not": { "type": "integer" } },
+          { "type": "boolean" },
+          { "type": "null" }
+        ]
+      }
+    }
+  }
+}
