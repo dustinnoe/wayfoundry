@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-CONTRACT-001",
-      "title": "WF-CONTRACT-001 \u2014 Graph and tool boundaries use named exported",
+      "title": "WF-CONTRACT-001 — Graph and tool boundaries use named exported",
       "explanation_text": "Graph and tool boundaries use named exported structs with explicit JSON names, limiting contracts to types that can be represented consistently in generated schemas.",
       "worked_example": "Replace issue-triage Input with an unexported alias lacking a JSON tag; contract generation reports both defects instead of guessing field names.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/contract.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/contract.go"
         },
         {
           "kind": "planned_fixture",
@@ -31,13 +31,13 @@
     },
     {
       "id": "WF-CONTRACT-002",
-      "title": "WF-CONTRACT-002 \u2014 Every boundary contract has a draft 2020-12",
+      "title": "WF-CONTRACT-002 — Every boundary contract has a draft 2020-12",
       "explanation_text": "Every boundary contract has a draft 2020-12 JSON Schema, and shapes that cannot be bounded or represented unambiguously fail at compile time.",
       "worked_example": "Add a self-referential linked-list field and an unbounded byte slice; schema generation rejects the cycle and missing bound. The recorded result makes the WF-CONTRACT-002 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/resolve-issue.input.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -57,13 +57,13 @@
     },
     {
       "id": "WF-CONTRACT-003",
-      "title": "WF-CONTRACT-003 \u2014 External JSON is decoded strictly extra fields",
+      "title": "WF-CONTRACT-003 — External JSON is decoded strictly extra fields",
       "explanation_text": "External JSON is decoded strictly: extra fields, repeated keys, malformed text, non-finite numbers, and out-of-range integers are rejected rather than normalized silently.",
       "worked_example": "Submit an issue input containing issue_id twice and an extra debug field; boundary validation rejects it before run acceptance. The recorded result makes the WF-CONTRACT-003 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.input.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -83,7 +83,7 @@
     },
     {
       "id": "WF-CONTRACT-004",
-      "title": "WF-CONTRACT-004 \u2014 Contract data stays portable by using string",
+      "title": "WF-CONTRACT-004 — Contract data stays portable by using string",
       "explanation_text": "Contract data stays portable by using string object keys and excluding language- or implementation-specific values such as functions, channels, unsafe pointers, complex numbers, and arbitrary values.",
       "worked_example": "Add map[int]string and func() fields to State; the analyzer identifies both unsupported shapes before schema generation. The recorded result makes the WF-CONTRACT-004 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
@@ -105,13 +105,13 @@
     },
     {
       "id": "WF-CONTRACT-005",
-      "title": "WF-CONTRACT-005 \u2014 Optionality is visible in the Go type",
+      "title": "WF-CONTRACT-005 — Optionality is visible in the Go type",
       "explanation_text": "Optionality is visible in the Go type and JSON tags: pointers or Option values are optional, while an ordinary field without omitempty is required; contradictory signals are errors.",
       "worked_example": "Mark a required string with omitempty and a pointer with a conflicting required annotation; compilation reports each inconsistent field. The recorded result makes the WF-CONTRACT-005 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/contract.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/contract.go"
         },
         {
           "kind": "planned_fixture",
@@ -131,7 +131,7 @@
     },
     {
       "id": "WF-CONTRACT-006",
-      "title": "WF-CONTRACT-006 \u2014 The runtime validates contract values on both",
+      "title": "WF-CONTRACT-006 — The runtime validates contract values on both",
       "explanation_text": "The runtime validates contract values on both sides of each handler; invalid input never reaches application code and invalid output becomes a non-retryable validation result.",
       "worked_example": "Have a node return State with confidence 1.5 where the schema maximum is 1; the successor never starts and retry count stays zero.",
       "evidence": [
@@ -141,7 +141,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/evidence-search.state.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         }
       ],
       "scenario": {
@@ -157,13 +157,13 @@
     },
     {
       "id": "WF-CONTRACT-007",
-      "title": "WF-CONTRACT-007 \u2014 Ordinary nodes routers and joins have distinct",
+      "title": "WF-CONTRACT-007 — Ordinary nodes routers and joins have distinct",
       "explanation_text": "Ordinary nodes, routers, and joins have distinct typed semantic signatures, preventing one handler role from being substituted for another by a loose interface.",
-      "worked_example": "Pass a router returning flow.Route where Seq expects an ordinary State handler; Go/type analysis reports the specialized-signature mismatch.",
+      "worked_example": "Pass a router returning flow.Route where Nodes/Edges expects an ordinary State handler; Go/type analysis reports the specialized-signature mismatch.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_merge_evidence.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/nodes.go"
         },
         {
           "kind": "planned_fixture",
@@ -183,13 +183,13 @@
     },
     {
       "id": "WF-CONTRACT-008",
-      "title": "WF-CONTRACT-008 \u2014 Automatic input-to-state initialization occurs only for an",
+      "title": "WF-CONTRACT-008 — Automatic input-to-state initialization occurs only for an",
       "explanation_text": "Automatic input-to-state initialization occurs only for an exact provable field mapping; otherwise the author writes an explicit first initializer, and every successful route ends with a typed output projection.",
       "worked_example": "Rename Input.issue_id to State.ticket_id without an initializer and omit Finish on one branch; checking reports both the unprovable mapping and missing output projection.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -209,21 +209,21 @@
     },
     {
       "id": "WF-CONTRACT-009",
-      "title": "WF-CONTRACT-009 \u2014 Each public graph and tool record publishes",
+      "title": "WF-CONTRACT-009 — Each public graph and tool record publishes",
       "explanation_text": "Each public graph and tool record publishes version, purpose, observable semantics, possible terminal statuses, and status behavior, all derived from path, comments, static analysis, and fixed profile tables.",
       "worked_example": "Inspect resolve-issue in the golden manifest and compare its public contract with v1 path, Graph comment, reachable Finish and tool outcomes, and the fixed status descriptions.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         }
       ],
       "scenario": {
@@ -239,13 +239,13 @@
     },
     {
       "id": "WF-CONTRACT-010",
-      "title": "WF-CONTRACT-010 \u2014 A graph's public interface exposes only versioned",
+      "title": "WF-CONTRACT-010 — A graph's public interface exposes only versioned",
       "explanation_text": "A graph's public interface exposes only versioned input, output, and outcome meaning; internal state, execution contexts, child details, stores, registries, and provider-native objects stay private.",
       "worked_example": "Add NodeContext and an adapter client to Output; the public contract analyzer rejects both even though they are available inside runtime code.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.output.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",

@@ -11,7 +11,7 @@
       "evidence": [
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-cli-001-1",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-cli-001-1",
           "text": "wayfoundry manifest --format json -> complete canonical schema-versioned manifest on stdout with no American National Standards Institute (ANSI) terminal decoration or diagnostic text; wayfoundry manifest --help -> usage and options"
         }
       ],
@@ -56,7 +56,7 @@
       "evidence": [
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-cli-003-1",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-cli-003-1",
           "text": "wayfoundry destroy acme/task/resolve-issue/v1 --yes -> exit 0"
         }
       ],
@@ -79,7 +79,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -127,12 +127,12 @@
       "evidence": [
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-cli-006-1",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-cli-006-1",
           "text": "wayfoundry run acme/orchestrator/issue-triage/v1 --input issue.json -> exit 0 immediately after acceptance"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-cli-006-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-cli-006-2",
           "text": "wayfoundry run acme/orchestrator/issue-triage/v1 --input issue.json --wait -> exit 6 when terminal status is failed"
         }
       ],

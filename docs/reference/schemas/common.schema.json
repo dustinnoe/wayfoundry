@@ -26,7 +26,11 @@
       "maximum": 9007199254740991
     },
     "graph_category": {
-      "enum": ["orchestrator", "task", "context"]
+      "enum": [
+        "orchestrator",
+        "task",
+        "context"
+      ]
     },
     "graph_id": {
       "type": "string",
@@ -36,28 +40,75 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*#[a-z0-9][a-z0-9_]*$"
     },
+    "edge_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*#edge/[a-z0-9][a-z0-9_]*$"
+    },
     "tool_id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_]*/tool/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*$"
     },
     "effect": {
-      "enum": ["pure", "read", "write", "communicate", "destroy"]
+      "enum": [
+        "pure",
+        "read",
+        "write",
+        "communicate",
+        "destroy"
+      ]
     },
     "effects": {
       "type": "array",
       "enum": [
-        ["pure"],
-        ["read"],
-        ["write"],
-        ["communicate"],
-        ["read", "write"],
-        ["read", "communicate"],
-        ["write", "communicate"],
-        ["read", "write", "communicate"],
-        ["write", "destroy"],
-        ["read", "write", "destroy"],
-        ["write", "communicate", "destroy"],
-        ["read", "write", "communicate", "destroy"]
+        [
+          "pure"
+        ],
+        [
+          "read"
+        ],
+        [
+          "write"
+        ],
+        [
+          "communicate"
+        ],
+        [
+          "read",
+          "write"
+        ],
+        [
+          "read",
+          "communicate"
+        ],
+        [
+          "write",
+          "communicate"
+        ],
+        [
+          "read",
+          "write",
+          "communicate"
+        ],
+        [
+          "write",
+          "destroy"
+        ],
+        [
+          "read",
+          "write",
+          "destroy"
+        ],
+        [
+          "write",
+          "communicate",
+          "destroy"
+        ],
+        [
+          "read",
+          "write",
+          "communicate",
+          "destroy"
+        ]
       ]
     },
     "run_status": {
@@ -90,16 +141,43 @@
       ]
     },
     "outcome_status": {
-      "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown"]
+      "enum": [
+        "succeeded",
+        "empty",
+        "failed",
+        "partially_completed",
+        "outcome_unknown"
+      ]
     },
     "tool_outcome_status": {
-      "enum": ["ok", "empty", "partial", "failed", "unknown"]
+      "enum": [
+        "ok",
+        "empty",
+        "partial",
+        "failed",
+        "unknown"
+      ]
     },
     "approval_status": {
-      "enum": ["pending", "approved", "rejected", "expired", "cancelled", "superseded"]
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired",
+        "cancelled"
+      ]
     },
     "graph_status": {
-      "enum": ["running", "waiting_approval", "succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "cancelled"]
+      "enum": [
+        "running",
+        "waiting_approval",
+        "succeeded",
+        "empty",
+        "failed",
+        "partially_completed",
+        "outcome_unknown",
+        "cancelled"
+      ]
     },
     "failure_kind": {
       "enum": [
@@ -164,10 +242,25 @@
     "subject": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id"],
+      "required": [
+        "kind",
+        "id"
+      ],
       "properties": {
         "kind": {
-          "enum": ["run", "graph", "node", "edge", "model", "tool", "approval", "effect", "checkpoint", "artifact", "recovery"]
+          "enum": [
+            "run",
+            "graph",
+            "node",
+            "edge",
+            "model",
+            "tool",
+            "approval",
+            "effect",
+            "checkpoint",
+            "artifact",
+            "recovery"
+          ]
         },
         "id": {
           "type": "string",
@@ -179,16 +272,28 @@
     "definition_pin": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "digest"],
+      "required": [
+        "id",
+        "digest"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/graph_id" },
-        "digest": { "$ref": "#/$defs/sha256" }
+        "id": {
+          "$ref": "#/$defs/graph_id"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256"
+        }
       }
     },
     "principal": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["principal_id", "principal_class", "authentication_method", "assurance"],
+      "required": [
+        "principal_id",
+        "principal_class",
+        "authentication_method",
+        "assurance"
+      ],
       "properties": {
         "principal_id": {
           "type": "string",
@@ -199,10 +304,19 @@
           "pattern": "^[a-z][a-z0-9_]{0,63}$"
         },
         "authentication_method": {
-          "enum": ["oidc", "mtls", "api_key", "workload_identity"]
+          "enum": [
+            "oidc",
+            "mtls",
+            "api_key",
+            "workload_identity"
+          ]
         },
         "assurance": {
-          "enum": ["low", "substantial", "high"]
+          "enum": [
+            "low",
+            "substantial",
+            "high"
+          ]
         }
       }
     }

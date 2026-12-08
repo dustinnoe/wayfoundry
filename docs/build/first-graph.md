@@ -1,150 +1,249 @@
 ---
-title: Your first graph
-summary: Create, read, check, inspect, and run the smallest useful Wayfoundry graph package.
+title: Your First Graph
+summary: Step-by-step tutorial to scaffold, author, compile, visualize, test, and run your first Wayfoundry Context Graph.
 status: validated
 audience: first-time Go workflow author
 normative: false
 requirements: ["WF-GRAPH-001", "WF-DSL-001", "WF-CONTRACT-006", "WF-CONVENTION-004", "WF-CLI-001", "WF-AUTHOR-004", "WF-AUTHOR-015"]
 ---
 
-# Your first graph
+# Your First Graph
 
-> **Explanatory, non-normative.** The authoring interface and commands shown are the specified, proposed design. No Wayfoundry runtime implementation exists yet, so the snippets are not presently executable.
+<div class="wf-prologue" markdown="1">
 
-## What is it?
+In this hands-on tutorial, you will build a small, self-contained **Context Graph** called `normalize_title`. It accepts a messy title string with extra whitespace, cleans it up in plain Go, and returns the tidy title — with zero AI models or external services required.
 
-You will build a small Context Graph named `normalize_title`. It accepts a title, normalizes whitespace through deterministic Go, and returns the result. It has no model and no tool, which keeps the first lesson focused on contract, state, topology, compilation, and inspection.
+After reading this guide, you will know:
 
-## Why does it exist?
+- How to scaffold a new graph package with `wayfoundry generate graph`.
+- How `contract.go`, `graph.go`, `nodes.go`, and `graph_test.go` work together.
+- Why embedding `Input` inside `State` removes boilerplate setup code.
+- How `wayfoundry compile` creates `internal/wayfoundrygen/`, and how to inspect, visualize, run, and test your graph.
+- What happens when inputs, folders, or generated files are wrong.
 
-A graph becomes useful because Wayfoundry can find it, validate its boundary, expand its topology, assign stable identity, and explain it—not because it calls a model. Starting without external input/output (I/O) also makes the distinction between a graph node and a tool clear.
+</div>
 
-## What do I write or configure?
+!!! info "Explanatory, non-normative"
+    This tutorial walks through building a small graph. For exact rules, see the [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md), [Explicit Graph Execution](../reference/specification/GRAPH_EXECUTION.md), and [Authoring API](../reference/specification/AUTHORING_API.md).
 
-### 1. Generate the package
+---
 
-The proposed command-line interface (CLI) command is:
+## 1. Why Start with a Pure Go Graph?
 
-```shell
+You do not need AI models or external APIs to benefit from Wayfoundry. Even a two-step Go graph automatically gets:
+
+- Strict JSON Schema validation of `Input` and `Output` at the boundary.
+- A compiled `manifest.gen.json` and Mermaid flowchart pointing back to exact Go line numbers.
+- Stable node IDs, deterministic execution, and a complete append-only event log.
+- All of that from just **three short Go files** (`contract.go`, `graph.go`, `nodes.go`) plus `graph_test.go`.
+
+We choose a **Context Graph** (`app/contexts/`) here because cleaning a title is a pure read/transform job that never mutates external systems.
+
+---
+
+## 2. Step 1: Scaffold the Graph Package
+
+Inside an existing Wayfoundry project (created with `wayfoundry new acme ./my-workflow`), run the graph generator:
+
+```powershell
 wayfoundry generate graph context normalize_title --major 1
 ```
 
-This creates the conventional package under `app/contexts/normalize_title/v1/`, including contract, graph, node, and test files. The important result is the convention, not the generator; the same package can be reviewed as ordinary Go.
+!!! tip "Preview Before Writing"
+    Add `--pretend` to any `wayfoundry generate` command to print the exact JSON file plan before touching disk.
 
-### 2. Define the data shapes
+The generator creates `app/contexts/normalize_title/v1/` with four starter files:
 
-The specified application programming interface (API) uses typed input, state, and output. A minimal `contract.go` has this shape:
+```text
+app/contexts/normalize_title/v1/
+├── contract.go      # Input, State, and Output structs
+├── graph.go         # var Graph = flow.ContextGraph[...](...)
+├── nodes.go         # Step handler functions
+└── graph_test.go    # Starter unit test
+```
+
+Notice that Wayfoundry automatically derives the graph's durable ID from your `application_id` (`acme`), the folder category (`contexts` → `context`), the folder name (`normalize_title` → `normalize-title`), and the major version (`v1`):
+
+```text
+acme/context/normalize-title/v1
+```
+
+---
+
+## 3. Step 2: Define Your Contracts (`contract.go`)
+
+Think of `contract.go` as the three forms your workflow uses:
+
+- **`Input`** — what callers hand in when starting a run.
+- **`State`** — the private working notebook passed from step to step.
+- **`Output`** — the public result returned when the graph reaches `flow.Finish(...)`.
+
+Replace `app/contexts/normalize_title/v1/contract.go` with:
 
 ```go
-// Specified/proposed API; the runtime is not implemented yet.
+package normalizetitle
+
 type Input struct {
-    Title string `json:"title" validate:"required,max=200"`
+	Title string `json:"title" validate:"required,max=200"`
 }
 
 type State struct {
-    Title      string `json:"title" validate:"required,max=200"`
-    Normalized string `json:"normalized" validate:"max=200"`
+	Input
+	Normalized string `json:"normalized" validate:"max=200"`
 }
 
 type Output struct {
-    Title string `json:"title" validate:"required,max=200"`
+	Title string `json:"title" validate:"required,max=200"`
 }
 ```
 
-The public input/output carry JavaScript Object Notation (JSON) semantics. `State` is private continuation data; a caller does not depend on it.
+Two helpful Wayfoundry conventions are working for you here:
 
-### 3. Declare the topology
+1. **Embedded `Input`:** Because `State` embeds `Input`, Wayfoundry automatically copies the validated `Input` into `State` at startup — you do not need to write an initialization function.
+2. **Safe default bounds:** Every string field in a contract automatically gets a default maximum length (`4096` characters) unless you specify a tighter `validate:"max=..."` tag like `max=200` above.
 
-In `graph.go`, the graph is a short declaration:
+---
+
+## 4. Step 3: Connect Your Steps (`graph.go`)
+
+When steps run sequentially in a straight line with no branches, `flow.Chain(...)` declares the entire graph in one clean expression.
+
+Replace `app/contexts/normalize_title/v1/graph.go` with:
 
 ```go
-// Specified/proposed API; the runtime is not implemented yet.
-// Graph: Normalize one title. Return the whitespace-normalized title without external input or effects.
+package normalizetitle
+
+import "github.com/dustinnoe/wayfoundry/wayfoundry/flow"
+
+// Cleans up extra spaces in a title using plain Go.
+// Trims leading and trailing spaces and collapses internal whitespace runs to a single space.
 var Graph = flow.ContextGraph[Input, State, Output](
-    flow.Seq(NormalizeTitle, flow.Finish(PresentResult)),
+	flow.Chain(
+		NormalizeTitle,
+		flow.Finish(PresentResult),
+	),
 )
 ```
 
-The rigid `Graph:` comment supplies purpose and observable semantics without repeating them in constructor calls. The compiler derives the major version from the path, outcomes from reachable code, and fixed status meanings from the profile. Function names become inspectable node identities under the naming rules. `flow.Seq` makes their order visible, and `flow.Finish` marks the typed public result.
+Notice two important details:
 
-Here, initialization is generated safely: `Input.title` and `State.title` have the same JSON name and schema, while `State.normalized` accepts its empty zero value. Wayfoundry copies `title` and starts `normalized` empty before `NormalizeTitle`. If names, types, or requiredness did not permit that exact proof, the sequence would begin with an explicit `flow.Init(Initialize)` handler. Initialization never silently converts or drops data.
+- **The doc comment above `var Graph` is meaningful:** Its first sentence becomes the graph's short purpose in the manifest, and additional sentences describe its observable behavior. Editing ordinary formatting or plain comments inside handlers never changes your workflow's `definition_digest`.
+- **No duplicate node list:** Wayfoundry discovers `NormalizeTitle` and `PresentResult` directly from `flow.Chain(...)`. You never declare nodes twice.
 
-### 4. Implement one node at a time
+---
 
-Each node uses the canonical shape:
+## 5. Step 4: Write the Step Functions (`nodes.go`)
+
+All step handlers live together in `nodes.go` by default. (If a single step grows large later, you can move it to `node_normalize_title.go` without changing `graph.go`.)
+
+Replace `app/contexts/normalize_title/v1/nodes.go` with:
 
 ```go
-// Specified/proposed API; the runtime is not implemented yet.
-func NormalizeTitle(ctx flow.NodeContext, state State) (State, error) {
-    state.Normalized = triage.NormalizeWhitespace(state.Title)
-    return state, nil
+package normalizetitle
+
+import (
+	"strings"
+
+	"github.com/dustinnoe/wayfoundry/wayfoundry/flow"
+)
+
+// NormalizeTitle trims outer whitespace and collapses internal runs to single spaces.
+func NormalizeTitle(_ flow.NodeContext, state State) (State, error) {
+	state.Normalized = strings.Join(strings.Fields(state.Title), " ")
+	return state, nil
 }
 
+// PresentResult projects private State into the validated public Output contract.
 func PresentResult(_ flow.NodeContext, state State) (Output, error) {
-    return Output{Title: state.Normalized}, nil
+	return Output{Title: state.Normalized}, nil
 }
 ```
 
-`triage.NormalizeWhitespace` is a pure function under `app/core`; it does not need a tool. `PresentResult` is the explicit private `State` to public `Output` boundary. Wayfoundry validates that output before completing the graph; it never guesses the projection.
+Every regular step takes `(ctx flow.NodeContext, state State)` and returns `(State, error)`. The final step inside `flow.Finish(...)` takes `(ctx flow.NodeContext, state State)` and returns `(Output, error)`.
 
-### 5. Check and inspect
+---
 
-The proposed workflow is:
+## 6. Step 5: Write a Unit Test (`graph_test.go`)
 
-```shell
+Update `app/contexts/normalize_title/v1/graph_test.go` to test your handlers directly with ordinary Go testing:
+
+```go
+package normalizetitle
+
+import "testing"
+
+func TestNormalizeTitle(t *testing.T) {
+	st, err := NormalizeTitle(nil, State{Input: Input{Title: "   Wayfoundry   Guides  "}})
+	if err != nil {
+		t.Fatalf("NormalizeTitle failed: %v", err)
+	}
+	out, err := PresentResult(nil, st)
+	if err != nil {
+		t.Fatalf("PresentResult failed: %v", err)
+	}
+	if out.Title != "Wayfoundry Guides" {
+		t.Fatalf("expected %q, got %q", "Wayfoundry Guides", out.Title)
+	}
+}
+```
+
+Run your test with:
+
+```powershell
+go test -v ./app/contexts/normalize_title/v1
+```
+
+---
+
+## 7. Step 6: Compile, Check, Visualize, and Run
+
+Now compile your application so Wayfoundry validates the graph statically and generates `internal/wayfoundrygen/`:
+
+```powershell
 wayfoundry compile
-wayfoundry check
-wayfoundry manifest
+wayfoundry check --release
+```
+
+!!! note "What `wayfoundry compile` Just Created"
+    You did not have to create `internal/wayfoundrygen/` yourself. Running `wayfoundry compile` automatically created `manifest.gen.json`, `registry.gen.go`, `contracts.gen.go`, `source_map.gen.json`, and the typed binding `internal/wayfoundrygen/bindings/contexts/normalize_title/v1/binding.gen.go`.
+
+Render the compiled graph as a Mermaid diagram:
+
+```powershell
 wayfoundry graph acme/context/normalize-title/v1 --format mermaid
 ```
 
-Use the exact graph identifier (ID) emitted by `wayfoundry manifest`; do not guess it from this explanatory page. The graph view expands the sequence, contracts, category, and source locations.
+Now run it with a sample JSON payload:
 
-### 6. Run it
-
-Place public input in a file:
-
-```json
-{"title":"  A   small   title  "}
+```powershell
+'{"title": "   Hello    Wayfoundry   "}' | wayfoundry run acme/context/normalize-title/v1 --input - --wait
 ```
 
-Then the proposed run command is:
+You will receive a structured JSON response containing `"status": "succeeded"` and `"output": {"title": "Hello Wayfoundry"}`, along with the `run_id` you can pass to `wayfoundry inspect <RUN_ID>` and `wayfoundry events <RUN_ID>`.
 
-```shell
-wayfoundry run acme/context/normalize-title/v1 --input input.json
-```
+---
 
-Inspect the returned run ID with `wayfoundry inspect RUN_ID` and view immutable history with `wayfoundry events RUN_ID`.
+## 8. What Wayfoundry Guarantees — and What Can Fail
 
-## What does Wayfoundry guarantee?
+### 8.1 Guarantees
 
-The compiler discovers the package from its conventional path, checks that its declaration and category agree, validates that the topology has a terminal public result, and emits one canonical manifest entry with source locations. The runtime validates input and output at their boundaries and records node attempts as events. As a Context Graph, it cannot bind `write`, `communicate`, or `destroy` tools.
+- The compiler verifies that `flow.ContextGraph` matches `app/contexts/`, every path terminates at `flow.Finish`, and all contract types are valid — without executing your handler code.
+- At run time, Wayfoundry validates `Input` before `NormalizeTitle` runs, validates `Output` after `PresentResult` returns, and records every node start, completion, and edge traversal in the event log.
 
-## What can fail?
+### 8.2 Common Failure Cases
 
-- The path, declared category, ID, or version can disagree.
-- Input can fail contract validation before the first node.
-- A node can return a typed error or exceed a configured limit.
-- The topology can be invalid or fail to produce every required output.
-- Output can fail validation before it reaches the caller.
-- A generated manifest can be stale until `wayfoundry compile` regenerates it; `wayfoundry check` reports that drift without writing files.
-- Because the runtime is not implemented, current commands and imports exist only as specification fixtures.
+| What Went Wrong | When It Fails | How Wayfoundry Responds |
+| --- | --- | --- |
+| Putting `flow.Task` inside `app/contexts/` | Compile time (`wayfoundry compile`) | Stops with a category-mismatch diagnostic (`WF-FILE-002`). |
+| Sending `{"title": ""}` or a 300-char title | Run acceptance (`wayfoundry run`) | Rejects before step 1 with `CONTRACT_VALIDATION_FAILED` (exit code `2`). |
+| Returning `Output{Title: ""}` from `PresentResult` | Runtime finish boundary | Fails the run cleanly because `Output.Title` is `validate:"required"`. |
+| Editing `nodes.go` or `graph.go` without recompiling | Check / startup (`wayfoundry check`) | Reports stale files in `internal/wayfoundrygen/` (exit code `4`). |
+| Exceeding a wall-clock or transition limit | Runtime scheduler | Halts cleanly with a structured `budget` failure. |
 
-## Where is it specified?
+---
 
-- [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md): `WF-GRAPH-*`, `WF-DSL-*`, `WF-CONTRACT-*`, `WF-CLI-*`.
-- [Authoring API](../reference/specification/AUTHORING_API.md): exact proposed constructors, semantic-comment convention, outcome derivation, handler signatures, and finish behavior.
-- [Application Conventions](../reference/specification/APPLICATION_CONVENTIONS.md): `WF-CONVENTION-*`, `WF-NAME-*`, `WF-FILE-*`, `WF-GENERATOR-*`.
-- [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md): manifest identity, source links, and events.
+## 9. Specification Reference and Next Steps
 
-### Terms used here
-
-| Term | Meaning |
-| --- | --- |
-| Entry graph | The graph selected by a caller to start a run. |
-| Node context | Trusted runtime-provided cancellation, identity, and scoped services for a node attempt. |
-| Pure function | Deterministic code with no I/O or ambient mutable dependency. |
-| Boundary validation | Checking public values as they enter or leave a graph or tool. |
-| Source location | The authored file/position recorded for an inspectable manifest element. |
-
-Next, add an external capability in [Your first tool](first-tool.md).
+- **Normative specifications:** [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-GRAPH-*`, `WF-DSL-*`, `WF-CONTRACT-*`, `WF-CLI-*`), [Explicit Graph Execution](../reference/specification/GRAPH_EXECUTION.md) (`WF-FLOW-*`), [Authoring API](../reference/specification/AUTHORING_API.md), and [Application Conventions](../reference/specification/APPLICATION_CONVENTIONS.md).
+- **See a complete runnable version:** Try [Deterministic Hello World](../examples/hello-world/README.md) directly inside this repository.
+- **Continue reading:** Connect your workflows safely to an outside service in [Your First Tool](first-tool.md), or explore branching, parallelism, and AI calls in the [Graph Authoring Guide](graph-authoring.md).

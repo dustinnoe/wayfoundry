@@ -1,0 +1,923 @@
+// Package engine implements the Wayfoundry 0.1 deterministic graph execution engine,
+// durable external-effect and approval protocols, L2 crash recovery, and event-sourced
+// run projections per WF-SCHEDULE-001..009, WF-EFFECT-001..018, WF-APPROVAL-001..013,
+// WF-RECOVERY-001..016, and WF-API-001..007.
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"runtime"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/dustinnoe/wayfoundry/wayfoundry"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/generated"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/prompt"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
+)
+
+// Clock provides injectable time for deterministic L1 testing (WF-PERSIST-007).
+type Clock interface {
+	Now() time.Time
+}
+
+type realClock struct{}
+
+func (realClock) Now() time.Time { return time.Now().UTC() }
+
+// FaultHook allows deterministic crash-recovery tests to halt at specific durable boundaries (WF-FAULT-001..005).
+type FaultHook func(boundary string) error
+
+// Options configures an Engine instance.
+type Options struct {
+	Config                *config.Resolved
+	Manifest              *manifest.ApplicationManifest
+	Registry              generated.Registry
+	Store                 store.Store
+	ContractSchemas       map[string]map[string]any   // contract_id -> parsed JSON schema map
+	PromptTemplates       map[string]*prompt.Template // node_id -> parsed prompt template
+	Clock                 Clock
+	UUIDs                 canon.UUIDSource
+	RandomSeed            uint64
+	AcknowledgeL1DataLoss bool
+	SkipStartupRecovery   bool
+	FaultHook             FaultHook
+}
+
+// Engine is the Wayfoundry 0.1 single-process execution runtime.
+type Engine struct {
+	cfg             *config.Resolved
+	manifest        *manifest.ApplicationManifest
+	registry        generated.Registry
+	store           store.Store
+	contractSchemas map[string]map[string]any
+	promptTemplates map[string]*prompt.Template
+	clock           Clock
+	uuids           canon.UUIDSource
+	randSeed        uint64
+	faultHook       FaultHook
+
+	mu           sync.Mutex
+	activeCancel map[string]context.CancelFunc
+	shuttingDown bool
+}
+
+// PublicError is the transport-safe public API error carrying code, safe message, correlation ID, retry hint, and entity ID (WF-API-006).
+type PublicError struct {
+	Failure       cap.FailureData `json:"failure"`
+	CorrelationID string          `json:"correlation_id,omitempty"`
+	EntityID      string          `json:"entity_id,omitempty"`
+}
+
+func (e *PublicError) Error() string {
+	return fmt.Sprintf("%s (%s): %s", e.Failure.Code, e.Failure.Kind, e.Failure.Message)
+}
+
+// New validates startup bindings, digests, L1 acknowledgment, and runs L2 recovery before accepting work (WF-CONFIG-010, WF-GENERATOR-007).
+func New(opts Options) (*Engine, error) {
+	if opts.Config == nil {
+		return nil, errors.New("WF-CONFIG-010: missing resolved configuration")
+	}
+	if opts.Store == nil {
+		return nil, errors.New("WF-CONFIG-010: missing store backend")
+	}
+	// Verify durability profile agrees with store backend (WF-PROFILE-005)
+	if opts.Config.Durability != opts.Store.Profile() {
+		return nil, fmt.Errorf("WF-PROFILE-005: configured durability %s does not match store profile %s", opts.Config.Durability, opts.Store.Profile())
+	}
+	// WF-PERSIST-008: outside test, L1 requires explicit acknowledgment flag.
+	if opts.Config.Durability == "L1" && opts.Config.Environment != "test" && !opts.AcknowledgeL1DataLoss {
+		return nil, errors.New("WF-PERSIST-008: starting L1 outside test environment requires --acknowledge-l1-data-loss")
+	}
+
+	m := opts.Manifest
+	if m == nil && len(opts.Registry.ManifestJSON) > 0 {
+		var err error
+		m, err = manifest.ParseAndValidate(opts.Registry.ManifestJSON)
+		if err != nil {
+			return nil, fmt.Errorf("WF-CONFORMANCE-005: %w", err)
+		}
+	}
+	if m == nil {
+		return nil, errors.New("WF-GRAPH-003: missing compiled application manifest")
+	}
+	if err := m.Validate(); err != nil {
+		return nil, fmt.Errorf("WF-CONFORMANCE-005: %w", err)
+	}
+	// Verify registry definition digest matches manifest (WF-GRAPH-003, WF-COMPILER-011..012)
+	if opts.Registry.DefinitionDigest != "" && opts.Registry.DefinitionDigest != m.DefinitionDigest {
+		return nil, fmt.Errorf("WF-CONFORMANCE-005: registry definition_digest %s disagrees with manifest %s",
+			opts.Registry.DefinitionDigest, m.DefinitionDigest)
+	}
+
+	// Verify every manifest graph, tool, and referenced model provider is bound in Registry (WF-GENERATOR-007)
+	for _, g := range m.Graphs {
+		if _, ok := opts.Registry.Graphs[g.GraphID]; !ok {
+			return nil, fmt.Errorf("WF-GENERATOR-007: manifest graph %s missing from registry", g.GraphID)
+		}
+		for _, profName := range g.DeclaredModels {
+			if opts.Config.Models == nil {
+				return nil, fmt.Errorf("WF-MODEL-002: graph %s uses model profile %q but models config is missing", g.GraphID, profName)
+			}
+			prof, ok := opts.Config.Models.Profiles[profName]
+			if !ok {
+				return nil, fmt.Errorf("WF-MODEL-002: model profile %q missing from models config", profName)
+			}
+			if _, bound := opts.Registry.ModelProviders[prof.Provider]; !bound {
+				return nil, fmt.Errorf("WF-GENERATOR-007: model provider %q required by profile %q is unbound", prof.Provider, profName)
+			}
+		}
+	}
+	for _, t := range m.Tools {
+		if _, ok := opts.Registry.Tools[t.ToolID]; !ok {
+			return nil, fmt.Errorf("WF-GENERATOR-007: manifest tool %s missing from registry", t.ToolID)
+		}
+	}
+
+	clk := opts.Clock
+	if clk == nil {
+		clk = realClock{}
+	}
+	uuids := opts.UUIDs
+	if uuids == nil {
+		uuids = canon.NewRandomUUIDv7Source(clk.Now)
+	}
+	schemas := opts.ContractSchemas
+	if schemas == nil {
+		schemas = make(map[string]map[string]any)
+	}
+	prompts := opts.PromptTemplates
+	if prompts == nil {
+		prompts = make(map[string]*prompt.Template)
+	}
+
+	e := &Engine{
+		cfg:             opts.Config,
+		manifest:        m,
+		registry:        opts.Registry,
+		store:           opts.Store,
+		contractSchemas: schemas,
+		promptTemplates: prompts,
+		clock:           clk,
+		uuids:           uuids,
+		randSeed:        opts.RandomSeed,
+		faultHook:       opts.FaultHook,
+		activeCancel:    make(map[string]context.CancelFunc),
+	}
+
+	// WF-RECOVERY-001: Startup recovery completes before accepting work on L2.
+	if opts.Store.Profile() == "L2" && !opts.SkipStartupRecovery {
+		if err := e.RecoverAll(context.Background()); err != nil {
+			return nil, fmt.Errorf("WF-RECOVERY-001: startup recovery failed: %w", err)
+		}
+	}
+
+	return e, nil
+}
+
+// StartRunRequest carries validated inputs for StartRun (WF-API-002..003).
+type StartRunRequest struct {
+	GraphID        string
+	InputJSON      []byte
+	Principal      config.Principal
+	IdempotencyKey string
+	CorrelationID  string
+	Wait           bool
+}
+
+// StartRunResponse returns the accepted UUIDv7 workflow and run IDs (WF-API-003).
+type StartRunResponse struct {
+	WorkflowID string `json:"workflow_id"`
+	RunID      string `json:"run_id"`
+	Status     string `json:"status"`
+}
+
+// StartRun validates graph ID, input contract, effective limits, idempotency, persists run.created,
+// and executes (synchronously if Wait is true, or asynchronously in background).
+func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunResponse, error) {
+	e.mu.Lock()
+	if e.shuttingDown {
+		e.mu.Unlock()
+		return StartRunResponse{}, &PublicError{
+			Failure: cap.FailureData{Kind: "unavailable", Code: "RUNTIME_SHUTTING_DOWN", Message: "runtime is shutting down", Retryable: true},
+		}
+	}
+	e.mu.Unlock()
+
+	graphRec, ok := e.manifest.FindGraph(req.GraphID)
+	if !ok {
+		return StartRunResponse{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "not_found", Code: "GRAPH_NOT_FOUND", Message: fmt.Sprintf("graph %q not found in manifest", req.GraphID)},
+			EntityID: req.GraphID,
+		}
+	}
+	if req.Principal.PrincipalID == "" || req.Principal.PrincipalClass == "" {
+		return StartRunResponse{}, &PublicError{
+			Failure: cap.FailureData{Kind: "authentication", Code: "UNAUTHENTICATED_PRINCIPAL", Message: "authenticated principal is required"},
+		}
+	}
+
+	// Strictly validate input JSON and check contract schema (WF-API-003, WF-CONTRACT-003..006)
+	inputDigest, canonInput, err := canon.DigestRawJSON(req.InputJSON)
+	if err != nil {
+		return StartRunResponse{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "validation", Code: "INVALID_INPUT_JSON", Message: err.Error()},
+			EntityID: req.GraphID,
+		}
+	}
+	if int64(len(canonInput)) > config.MaxStateBytes {
+		return StartRunResponse{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "validation", Code: "INPUT_TOO_LARGE", Message: "input exceeds size ceiling"},
+			EntityID: req.GraphID,
+		}
+	}
+	if err := e.validateContract(graphRec.InputSchema, canonInput); err != nil {
+		return StartRunResponse{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "validation", Code: "INPUT_CONTRACT_VIOLATION", Message: err.Error()},
+			EntityID: req.GraphID,
+		}
+	}
+
+	// Check caller idempotency key (WF-API-002..003, WF-PERSIST-026)
+	reqDigest, _, err := canon.DigestJSON(map[string]any{
+		"graph_id":     req.GraphID,
+		"input_digest": inputDigest,
+	})
+	if err != nil {
+		return StartRunResponse{}, err
+	}
+	if req.IdempotencyKey != "" {
+		cached, found, err := e.store.CheckIdempotency("start_run", req.Principal.PrincipalID, req.IdempotencyKey, reqDigest)
+		if err != nil {
+			return StartRunResponse{}, &PublicError{
+				Failure: cap.FailureData{Kind: "conflict", Code: "IDEMPOTENCY_CONFLICT", Message: err.Error()},
+			}
+		}
+		if found {
+			var prev StartRunResponse
+			if err := json.Unmarshal(cached, &prev); err == nil {
+				if cur, gerr := e.store.GetRun(prev.RunID); gerr == nil {
+					prev.Status = cur.Status
+				}
+				return prev, nil
+			}
+		}
+	}
+
+	now := e.clock.Now().UTC()
+	nowStr := canon.FormatTimestamp(now)
+	deadlineStr := canon.FormatTimestamp(now.Add(time.Duration(graphRec.Limits.WallClockMS) * time.Millisecond))
+
+	workflowID := e.uuids.NewUUIDv7()
+	runID := e.uuids.NewUUIDv7()
+	attemptID := e.uuids.NewUUIDv7()
+	var corrPtr *string
+	if req.CorrelationID != "" && canon.IsValidUUIDv7(req.CorrelationID) {
+		c := req.CorrelationID
+		corrPtr = &c
+	}
+
+	evID := e.uuids.NewUUIDv7()
+	createdEv := store.EventEnvelope{
+		SchemaVersion: wayfoundry.SpecVersion,
+		EventID:       evID,
+		RunID:         runID,
+		Sequence:      1,
+		OccurredAt:    nowStr,
+		Type:          "run.created",
+		Subject:       store.EventSubject{Kind: "run", ID: runID},
+		Execution:     store.EventExecution{GraphID: req.GraphID, Attempt: 1},
+		Data: map[string]any{
+			"workflow_id":       workflowID,
+			"status":            "queued",
+			"definition_digest": e.manifest.DefinitionDigest,
+		},
+		CausationEventID: nil,
+		CorrelationID:    corrPtr,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+
+	runRec := store.RunRecord{
+		WorkflowID:          workflowID,
+		RunID:               runID,
+		GraphID:             req.GraphID,
+		Environment:         e.cfg.Environment,
+		Durability:          e.cfg.Durability,
+		ApplicationID:       e.manifest.ApplicationID,
+		RuntimeSpecVersion:  wayfoundry.SpecVersion,
+		CoreSourceCommit:    wayfoundry.CoreSourceCommit,
+		DefinitionDigest:    e.manifest.DefinitionDigest,
+		ConfigurationDigest: e.cfg.ConfigurationDigest,
+		BuildID:             e.manifest.BuildID,
+		Status:              "queued",
+		Principal:           req.Principal,
+		CorrelationID:       corrPtr,
+		InputJSON:           canonInput,
+		Limits:              graphRec.Limits,
+		AttemptNumber:       1,
+		AttemptID:           attemptID,
+		OwnerEpoch:          e.store.OwnerEpoch(),
+		LastSequence:        1,
+		LastEventID:         evID,
+		CreatedAt:           nowStr,
+		DeadlineAt:          deadlineStr,
+	}
+
+	resp := StartRunResponse{WorkflowID: workflowID, RunID: runID, Status: "queued"}
+	respBytes, _ := json.Marshal(resp)
+
+	if err := e.triggerFault("before_run_accept"); err != nil {
+		return StartRunResponse{}, err
+	}
+	if err := e.store.CreateRun(runRec, "start_run", req.IdempotencyKey, reqDigest, respBytes, []store.EventEnvelope{createdEv}); err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			return StartRunResponse{}, &PublicError{
+				Failure: cap.FailureData{Kind: "conflict", Code: "RUN_CREATE_CONFLICT", Message: err.Error()},
+			}
+		}
+		return StartRunResponse{}, err
+	}
+	if err := e.triggerFault("after_run_accept"); err != nil {
+		return resp, err
+	}
+
+	if req.Wait {
+		if err := e.executeRun(ctx, runID); err != nil {
+			// Execution errors are persisted as terminal run status; still fetch latest status.
+			if cur, gerr := e.store.GetRun(runID); gerr == nil {
+				resp.Status = cur.Status
+			}
+			return resp, err
+		}
+		if cur, gerr := e.store.GetRun(runID); gerr == nil {
+			resp.Status = cur.Status
+		}
+		return resp, nil
+	}
+
+	// Non-blocking execution
+	go func() {
+		_ = e.executeRun(context.Background(), runID)
+	}()
+	return resp, nil
+}
+
+// GetRun returns the persisted RunRecord summary (WF-API-001).
+func (e *Engine) GetRun(runID string) (store.RunRecord, error) {
+	rec, err := e.store.GetRun(runID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return store.RunRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "not_found", Code: "RUN_NOT_FOUND", Message: fmt.Sprintf("run %q not found", runID)},
+				EntityID: runID,
+			}
+		}
+		return store.RunRecord{}, err
+	}
+	return rec, nil
+}
+
+// CancelRun durably cancels a run, cancelling pending approvals and unstarted work (WF-API-001, WF-APPROVAL-013, WF-PERSIST-045).
+func (e *Engine) CancelRun(runID string, principal config.Principal, idempotencyKey, reason string) (store.RunRecord, error) {
+	if reason == "" {
+		reason = "cancelled by operator"
+	}
+	run, err := e.GetRun(runID)
+	if err != nil {
+		return store.RunRecord{}, err
+	}
+	if store.IsTerminalRunStatus(run.Status) {
+		return run, nil
+	}
+
+	// Signal cooperative in-process cancellation if active
+	e.mu.Lock()
+	if cancelFn, ok := e.activeCancel[runID]; ok {
+		cancelFn()
+	}
+	e.mu.Unlock()
+
+	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
+
+	// Cancel any pending approvals atomically (WF-APPROVAL-013)
+	pendingApprovals, _ := e.store.ListApprovals(runID, true)
+	for _, ap := range pendingApprovals {
+		run, _ = e.store.GetRun(runID)
+		seq := run.LastSequence + 1
+		evID := e.uuids.NewUUIDv7()
+		cause := run.LastEventID
+		ev := store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       evID,
+			RunID:         runID,
+			Sequence:      seq,
+			OccurredAt:    nowStr,
+			Type:          "approval.decided",
+			Subject:       store.EventSubject{Kind: "approval", ID: ap.ApprovalID},
+			Execution:     store.EventExecution{GraphID: ap.RequestedBy.GraphID, NodeID: ap.RequestedBy.NodeID, OperationID: ap.Proposal.OperationID, Attempt: run.AttemptNumber},
+			Data: map[string]any{
+				"status":                "cancelled",
+				"source":                "runtime",
+				"binding_digest":        ap.BindingDigest,
+				"resume_id":             nil,
+				"principal":             nil,
+				"policy_digest":         nil,
+				"authorization_rule_id": nil,
+				"reason":                reason,
+			},
+			CausationEventID: &cause,
+			CorrelationID:    run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		}
+		dec := store.ApprovalDecision{
+			Status:        "cancelled",
+			DecidedAt:     nowStr,
+			Source:        "runtime",
+			Reason:        reason,
+			BindingDigest: ap.BindingDigest,
+		}
+		_, _ = e.store.DecideApprovalCAS(ap.ApprovalID, ap.BindingDigest, dec, "cancelled",
+			principal.PrincipalID, "", "", e.store.OwnerEpoch(), []store.EventEnvelope{ev}, &run, nil)
+	}
+
+	// Check if any external effect was already started and remains uncertain (WF-EVENT-019)
+	run, _ = e.store.GetRun(runID)
+	if store.IsTerminalRunStatus(run.Status) {
+		return run, nil
+	}
+	ops, _ := e.store.ListOperations(runID)
+	hasStartedUncertain := false
+	hasCompleted := false
+	for _, op := range ops {
+		if op.Status == "started" || op.Status == "unknown" || op.Status == "reconciling" {
+			hasStartedUncertain = true
+		}
+		if op.Status == "completed" && op.OutcomeStatus == "ok" {
+			hasCompleted = true
+		}
+	}
+
+	targetStatus := "cancelled"
+	var failData *cap.FailureData
+	if hasStartedUncertain {
+		if hasCompleted {
+			targetStatus = "partially_completed"
+		} else {
+			targetStatus = "outcome_unknown"
+		}
+		failData = &cap.FailureData{
+			Kind:      "cancelled",
+			Code:      "CANCELLED_WITH_IN_DOUBT_EFFECT",
+			Message:   "run cancelled while an external effect remained uncertain",
+			Retryable: false,
+		}
+	}
+
+	prevStatus := run.Status
+	run.Status = targetStatus
+	run.CompletedAt = &nowStr
+	run.Failure = failData
+	ev1ID := e.uuids.NewUUIDv7()
+	ev2ID := e.uuids.NewUUIDv7()
+	cause1 := run.LastEventID
+	ev1 := store.EventEnvelope{
+		SchemaVersion:    wayfoundry.SpecVersion,
+		EventID:          ev1ID,
+		RunID:            runID,
+		Sequence:         run.LastSequence + 1,
+		OccurredAt:       nowStr,
+		Type:             "run.status_changed",
+		Subject:          store.EventSubject{Kind: "run", ID: runID},
+		Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
+		Data:             map[string]any{"from": prevStatus, "to": targetStatus, "attempt_id": run.AttemptID},
+		CausationEventID: &cause1,
+		CorrelationID:    run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+	compData := map[string]any{"status": targetStatus}
+	if failData != nil {
+		compData["failure"] = failData
+	}
+	ev2 := store.EventEnvelope{
+		SchemaVersion:    wayfoundry.SpecVersion,
+		EventID:          ev2ID,
+		RunID:            runID,
+		Sequence:         run.LastSequence + 2,
+		OccurredAt:       nowStr,
+		Type:             "run.completed",
+		Subject:          store.EventSubject{Kind: "run", ID: runID},
+		Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
+		Data:             compData,
+		CausationEventID: &ev1ID,
+		CorrelationID:    run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+	if err := e.store.UpdateRunAndAppendEvents(run, e.store.OwnerEpoch(), []store.EventEnvelope{ev1, ev2}, nil); err != nil {
+		return store.RunRecord{}, err
+	}
+	return e.store.GetRun(runID)
+}
+
+// ListReadyApprovals returns pending approval records (optionally filtered by runID) (WF-API-001).
+func (e *Engine) ListReadyApprovals(runID string) ([]store.ApprovalRecord, error) {
+	return e.store.ListApprovals(runID, true)
+}
+
+// DecideApprovalRequest holds caller arguments for DecideApproval (WF-APPROVAL-005..007).
+type DecideApprovalRequest struct {
+	ApprovalID     string
+	Approve        bool
+	BindingDigest  string
+	Principal      config.Principal
+	IdempotencyKey string
+	Reason         string
+	ResumeNow      bool
+}
+
+// DecideApproval executes an atomic CAS approval decision with authorization and self-approval checks (WF-APPROVAL-005..012).
+func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) (store.ApprovalRecord, error) {
+	if req.IdempotencyKey == "" {
+		return store.ApprovalRecord{}, &PublicError{
+			Failure: cap.FailureData{Kind: "validation", Code: "MISSING_IDEMPOTENCY_KEY", Message: "WF-APPROVAL-007: approve/reject requires an idempotency key"},
+		}
+	}
+	if req.Principal.PrincipalID == "" || req.Principal.PrincipalClass == "" {
+		return store.ApprovalRecord{}, &PublicError{
+			Failure: cap.FailureData{Kind: "authentication", Code: "UNAUTHENTICATED_PRINCIPAL", Message: "authenticated principal is required"},
+		}
+	}
+	ap, err := e.store.GetApproval(req.ApprovalID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return store.ApprovalRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "not_found", Code: "APPROVAL_NOT_FOUND", Message: "approval record not found"},
+				EntityID: req.ApprovalID,
+			}
+		}
+		return store.ApprovalRecord{}, err
+	}
+
+	// Check expiry against persisted UTC deadline (WF-APPROVAL-010)
+	now := e.clock.Now().UTC()
+	expTime, err := time.Parse(time.RFC3339Nano, ap.ExpiresAt)
+	if err == nil && now.After(expTime) {
+		_, _ = e.expireApproval(ap, now)
+		return store.ApprovalRecord{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "conflict", Code: "APPROVAL_EXPIRED", Message: "approval request has expired"},
+			EntityID: req.ApprovalID,
+		}
+	}
+
+	// Verify binding_digest (WF-APPROVAL-001)
+	if req.BindingDigest != "" && req.BindingDigest != ap.BindingDigest {
+		return store.ApprovalRecord{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "conflict", Code: "APPROVAL_BINDING_MISMATCH", Message: "binding_digest does not match approval request"},
+			EntityID: req.ApprovalID,
+		}
+	}
+
+	// Check authorization for action "approve" & self-approval policy (WF-APPROVAL-006)
+	isWorkflowGate := ap.IsWorkflowGate || ap.MatchedRuleID == "workflow_approve_gate"
+	authzRuleID := "workflow_gate_approve"
+	policyDigest := e.cfg.PolicyDigest
+	if !isWorkflowGate {
+		authz := e.cfg.Authorize(req.Principal, ap.RequestedBy.GraphID, ap.Proposal.ToolID, ap.Proposal.Effects, ap.Proposal.ResourceScopes, "approve")
+		if !authz.Allowed {
+			return store.ApprovalRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "authorization", Code: "APPROVAL_UNAUTHORIZED", Message: authz.Reason},
+				EntityID: req.ApprovalID,
+			}
+		}
+		authzRuleID = authz.MatchedRuleID
+		policyDigest = authz.PolicyDigest
+		appReq := e.cfg.EvaluateApproval(ap.RequestingPrincipal, ap.RequestedBy.GraphID, ap.Proposal.ToolID, ap.Proposal.Effects, ap.Proposal.ResourceScopes)
+		if req.Principal.PrincipalID == ap.RequestingPrincipal.PrincipalID && !appReq.SelfApprovalAllowed {
+			return store.ApprovalRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "authorization", Code: "SELF_APPROVAL_DENIED", Message: "WF-APPROVAL-006: self-approval is denied by policy"},
+				EntityID: req.ApprovalID,
+			}
+		}
+		if len(appReq.DeciderPrincipalClasses) > 0 {
+			allowedClass := false
+			for _, c := range appReq.DeciderPrincipalClasses {
+				if c == req.Principal.PrincipalClass {
+					allowedClass = true
+					break
+				}
+			}
+			if !allowedClass {
+				return store.ApprovalRecord{}, &PublicError{
+					Failure:  cap.FailureData{Kind: "authorization", Code: "APPROVER_CLASS_DENIED", Message: "principal class not permitted to decide this approval"},
+					EntityID: req.ApprovalID,
+				}
+			}
+		}
+	} else if req.Principal.PrincipalID == ap.RequestingPrincipal.PrincipalID && e.cfg.Environment == "production" {
+		return store.ApprovalRecord{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "authorization", Code: "SELF_APPROVAL_DENIED", Message: "self-approval is denied by default"},
+			EntityID: req.ApprovalID,
+		}
+	}
+
+	newStatus := "rejected"
+	if req.Approve {
+		newStatus = "approved"
+	}
+	reason := req.Reason
+	if reason == "" {
+		reason = newStatus + " by " + req.Principal.PrincipalID
+	}
+	reason, _ = canon.RedactString(reason)
+
+	reqDigest, _, _ := canon.DigestJSON(map[string]any{
+		"approval_id":    req.ApprovalID,
+		"status":         newStatus,
+		"binding_digest": ap.BindingDigest,
+	})
+
+	run, err := e.store.GetRun(ap.RunID)
+	if err != nil {
+		return store.ApprovalRecord{}, err
+	}
+
+	nowStr := canon.FormatTimestamp(now)
+	resumeID := e.uuids.NewUUIDv7()
+	pCopy := req.Principal
+	dec := store.ApprovalDecision{
+		Status:              newStatus,
+		DecidedAt:           nowStr,
+		Source:              "authenticated_principal",
+		Principal:           &pCopy,
+		ResumeID:            &resumeID,
+		Reason:              reason,
+		BindingDigest:       ap.BindingDigest,
+		PolicyDigest:        &policyDigest,
+		AuthorizationRuleID: &authzRuleID,
+	}
+
+	evID := e.uuids.NewUUIDv7()
+	cause := run.LastEventID
+	ev := store.EventEnvelope{
+		SchemaVersion: wayfoundry.SpecVersion,
+		EventID:       evID,
+		RunID:         ap.RunID,
+		Sequence:      run.LastSequence + 1,
+		OccurredAt:    nowStr,
+		Type:          "approval.decided",
+		Subject:       store.EventSubject{Kind: "approval", ID: ap.ApprovalID},
+		Execution: store.EventExecution{
+			GraphID:     ap.RequestedBy.GraphID,
+			NodeID:      ap.RequestedBy.NodeID,
+			ToolID:      ap.Proposal.ToolID,
+			OperationID: ap.Proposal.OperationID,
+			Attempt:     run.AttemptNumber,
+		},
+		Data: map[string]any{
+			"status":                newStatus,
+			"source":                "authenticated_principal",
+			"binding_digest":        ap.BindingDigest,
+			"resume_id":             resumeID,
+			"principal":             pCopy,
+			"policy_digest":         policyDigest,
+			"authorization_rule_id": authzRuleID,
+			"reason":                reason,
+		},
+		CausationEventID: &cause,
+		CorrelationID:    run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+
+	if err := e.triggerFault("before_approval_decide"); err != nil {
+		return store.ApprovalRecord{}, err
+	}
+	updated, err := e.store.DecideApprovalCAS(
+		ap.ApprovalID, ap.BindingDigest, dec, newStatus,
+		req.Principal.PrincipalID, req.IdempotencyKey, reqDigest,
+		e.store.OwnerEpoch(), []store.EventEnvelope{ev}, &run, nil,
+	)
+	if err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			return store.ApprovalRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "conflict", Code: "APPROVAL_CONFLICT", Message: err.Error()},
+				EntityID: ap.ApprovalID,
+			}
+		}
+		return store.ApprovalRecord{}, err
+	}
+	if err := e.triggerFault("after_approval_decide"); err != nil {
+		return updated, err
+	}
+
+	if req.ResumeNow {
+		_ = e.executeRun(ctx, ap.RunID)
+	}
+	return updated, nil
+}
+
+// ResumeRun resumes a suspended or waiting_approval run when compatible (WF-API-001, WF-RECOVERY-008..011).
+func (e *Engine) ResumeRun(ctx context.Context, runID string) (store.RunRecord, error) {
+	if e.store.Profile() == "L1" {
+		// L1 forbids resume of suspended runs after restart (WF-PERSIST-006, WF-RECOVERY-009)
+		run, err := e.GetRun(runID)
+		if err != nil {
+			return store.RunRecord{}, err
+		}
+		if run.Status == "suspended" {
+			return store.RunRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "incompatible_definition", Code: "L1_RESUME_FORBIDDEN", Message: "WF-PERSIST-006: L1 durability forbids resume of suspended runs"},
+				EntityID: runID,
+			}
+		}
+		// Still allow continuing an in-process waiting_approval run after approval decision
+		if run.Status == "waiting_approval" {
+			if err := e.executeRun(ctx, runID); err != nil {
+				return store.RunRecord{}, err
+			}
+			return e.store.GetRun(runID)
+		}
+		return run, nil
+	}
+
+	run, err := e.GetRun(runID)
+	if err != nil {
+		return store.RunRecord{}, err
+	}
+	if store.IsTerminalRunStatus(run.Status) {
+		return run, nil
+	}
+	if err := e.checkRunCompatibility(run); err != nil {
+		return store.RunRecord{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "incompatible_definition", Code: "INCOMPATIBLE_DEFINITION", Message: err.Error()},
+			EntityID: runID,
+		}
+	}
+
+	if run.Status == "suspended" {
+		// WF-EVENT-018: suspended -> queued, then scheduler transitions queued -> running.
+		nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
+		evID := e.uuids.NewUUIDv7()
+		cause := run.LastEventID
+		run.Status = "queued"
+		run.AttemptNumber++
+		run.AttemptID = e.uuids.NewUUIDv7()
+		run.OwnerEpoch = e.store.OwnerEpoch()
+		ev := store.EventEnvelope{
+			SchemaVersion:    wayfoundry.SpecVersion,
+			EventID:          evID,
+			RunID:            runID,
+			Sequence:         run.LastSequence + 1,
+			OccurredAt:       nowStr,
+			Type:             "run.status_changed",
+			Subject:          store.EventSubject{Kind: "run", ID: runID},
+			Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
+			Data:             map[string]any{"from": "suspended", "to": "queued", "attempt_id": run.AttemptID},
+			CausationEventID: &cause,
+			CorrelationID:    run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		}
+		if err := e.store.UpdateRunAndAppendEvents(run, e.store.OwnerEpoch(), []store.EventEnvelope{ev}, nil); err != nil {
+			return store.RunRecord{}, err
+		}
+	}
+
+	if err := e.executeRun(ctx, runID); err != nil {
+		// Return latest persisted run even on terminal failure
+		if cur, gerr := e.store.GetRun(runID); gerr == nil {
+			return cur, nil
+		}
+		return store.RunRecord{}, err
+	}
+	return e.store.GetRun(runID)
+}
+
+// StreamEvents returns events strictly after afterSeq in ascending sequence order (WF-API-005, WF-INSPECT-008).
+func (e *Engine) StreamEvents(runID string, afterSeq int64) ([]store.EventEnvelope, error) {
+	evs, err := e.store.ListEvents(runID, afterSeq)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, &PublicError{
+				Failure:  cap.FailureData{Kind: "not_found", Code: "RUN_NOT_FOUND", Message: fmt.Sprintf("run %q not found", runID)},
+				EntityID: runID,
+			}
+		}
+		return nil, err
+	}
+	return evs, nil
+}
+
+// InspectRun rebuilds the canonical RunProjection from the event stream (WF-INSPECT-001..007).
+func (e *Engine) InspectRun(runID string) (*RunProjection, error) {
+	run, err := e.GetRun(runID)
+	if err != nil {
+		return nil, err
+	}
+	events, err := e.store.ListEvents(runID, 0)
+	if err != nil {
+		return nil, err
+	}
+	approvals, _ := e.store.ListApprovals(runID, false)
+	outcomes, _ := e.store.ListToolOutcomes(runID)
+	artifacts, _ := e.store.ListArtifacts(runID)
+	return BuildProjection(e.uuids.NewUUIDv7(), run, events, approvals, outcomes, artifacts)
+}
+
+// Shutdown stops accepting new runs, cancels active in-process runs after deadline, and closes the store (WF-PERSIST-043..044).
+func (e *Engine) Shutdown(ctx context.Context) error {
+	e.mu.Lock()
+	e.shuttingDown = true
+	for _, cancel := range e.activeCancel {
+		cancel()
+	}
+	e.mu.Unlock()
+	return e.store.Close()
+}
+
+// CapabilityStatement returns the machine-readable build & capability metadata (WF-SPEC-006, WF-CONFORMANCE-001, WF-CONFORMANCE-008).
+type CapabilityStatement struct {
+	ProfileIdentity     string   `json:"profile_identity"`
+	RuntimeSpecVersion  string   `json:"runtime_spec_version"`
+	CoreSpecVersion     string   `json:"core_spec_version"`
+	CoreSourceCommit    string   `json:"core_source_commit"`
+	GoVersion           string   `json:"go_version"`
+	DurabilityProfile   string   `json:"durability_profile"`
+	StoreSchemaVersion  int      `json:"store_schema_version"`
+	DefinitionDigest    string   `json:"definition_digest"`
+	ConfigurationDigest string   `json:"configuration_digest"`
+	EnabledCapabilities []string `json:"enabled_capabilities"`
+	Unsupported         []string `json:"unsupported_capabilities"`
+}
+
+func (e *Engine) CapabilityStatement() CapabilityStatement {
+	enabled := []string{"L1_in_memory", "static_compiler", "durable_effects", "approvals", "artifacts", "structured_models", "projections", "visualization"}
+	if e.cfg.Durability == "L2" {
+		enabled = append(enabled, "L2_sqlite_wal", "L2_filesystem_artifacts", "L2_crash_recovery")
+	}
+	sort.Strings(enabled)
+	return CapabilityStatement{
+		ProfileIdentity:     wayfoundry.ProfileIdentity,
+		RuntimeSpecVersion:  wayfoundry.SpecVersion,
+		CoreSpecVersion:     wayfoundry.CoreSpecVersion,
+		CoreSourceCommit:    wayfoundry.CoreSourceCommit,
+		GoVersion:           runtime.Version(),
+		DurabilityProfile:   e.cfg.Durability,
+		StoreSchemaVersion:  store.CurrentStoreSchemaVersion,
+		DefinitionDigest:    e.manifest.DefinitionDigest,
+		ConfigurationDigest: e.cfg.ConfigurationDigest,
+		EnabledCapabilities: enabled,
+		Unsupported: []string{
+			"distributed_multi_active_scheduling",
+			"cross_region_failover",
+			"globally_exactly_once_external_effects",
+			"dynamic_topology_mutation",
+			"cross_major_automatic_migration",
+		},
+	}
+}
+
+func (e *Engine) Manifest() *manifest.ApplicationManifest { return e.manifest }
+func (e *Engine) Config() *config.Resolved                { return e.cfg }
+func (e *Engine) Store() store.Store                      { return e.store }
+
+func (e *Engine) validateContract(contractID string, rawJSON []byte) error {
+	if sch, ok := e.contractSchemas[contractID]; ok && sch != nil {
+		return validateSchemaMap(sch, rawJSON)
+	}
+	// If no explicit schema map was registered (e.g., direct SDK unit tests without codegen),
+	// still enforce strict JSON decoding (duplicate keys, I-JSON bounds, UTF-8).
+	_, err := canon.DecodeStrict(rawJSON)
+	return err
+}
+
+func (e *Engine) triggerFault(boundary string) error {
+	if e.faultHook != nil {
+		return e.faultHook(boundary)
+	}
+	return nil
+}
+
+func (e *Engine) checkRunCompatibility(run store.RunRecord) error {
+	if run.RuntimeSpecVersion != wayfoundry.SpecVersion {
+		return fmt.Errorf("runtime_spec_version mismatch: run=%s runtime=%s", run.RuntimeSpecVersion, wayfoundry.SpecVersion)
+	}
+	if run.CoreSourceCommit != wayfoundry.CoreSourceCommit {
+		return fmt.Errorf("core_source_commit mismatch: run=%s runtime=%s", run.CoreSourceCommit, wayfoundry.CoreSourceCommit)
+	}
+	if run.ApplicationID != e.manifest.ApplicationID {
+		return fmt.Errorf("application_id mismatch: run=%s manifest=%s", run.ApplicationID, e.manifest.ApplicationID)
+	}
+	if run.DefinitionDigest != e.manifest.DefinitionDigest {
+		return fmt.Errorf("definition_digest mismatch: run=%s manifest=%s", run.DefinitionDigest, e.manifest.DefinitionDigest)
+	}
+	if run.ConfigurationDigest != e.cfg.ConfigurationDigest {
+		return fmt.Errorf("configuration_digest mismatch: run=%s config=%s", run.ConfigurationDigest, e.cfg.ConfigurationDigest)
+	}
+	return nil
+}

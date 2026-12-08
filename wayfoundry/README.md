@@ -1,0 +1,60 @@
+# WayFoundry
+
+WayFoundry is a convention-first Go framework, static compiler, durable runtime (`L1`/`L2`), and CLI for building **durable, inspectable workflow graphs**.
+
+- **Go module:** `github.com/dustinnoe/wayfoundry/wayfoundry`
+- **Specification version:** `WAYFOUNDRY-RUNTIME 0.1.0-draft`
+- **Target Go version:** Go 1.26+ (specification minimum Go 1.24+)
+- **Documentation & specification:** [`../docs/`](../docs/index.md)
+- **Visual inspection interface:** [`../wayfoundry-ui/`](../wayfoundry-ui/README.md)
+
+## Quick Start
+
+From this directory (`wayfoundry/`):
+
+```powershell
+go test ./...
+go build -o wayfoundry.exe ./cmd/wayfoundry
+```
+
+Compile, verify, and run the deterministic Hello World tutorial in `../docs/examples/hello-world`:
+
+```powershell
+.\wayfoundry.exe compile --repo ..\docs\examples\hello-world
+.\wayfoundry.exe check --repo ..\docs\examples\hello-world --release
+.\wayfoundry.exe run hello/task/greet/v1 `
+  --repo ..\docs\examples\hello-world `
+  --input input.json `
+  --wait `
+  --fixed-clock 2026-01-01T00:00:00Z `
+  --acknowledge-l1-data-loss
+```
+
+Running `wayfoundry compile` automatically generates `internal/wayfoundrygen/` inside your application directory (manifest, contract schemas, typed bindings, and registry).
+
+## Package Layout
+
+- `wayfoundry.go` — Profile constants (`0.1.0-draft`) and semantic contract wrapper types (`Option`, `URI`, `UUID`, `Decimal`).
+- `flow/` — Explicit workflow graph authoring DSL (`Orchestrator`, `Task`, `ContextGraph`, `Chain`, `Edges`, `Parallel`, `Loop`, `Finish`).
+- `tool/` — Governed tool declaration API (`Pure`, `Read`, `Write`, `Communicate`, `Destroy`, resource scopes, retry policies).
+- `model/` — Logical model call contracts and providers (including Ollama).
+- `artifact/` — Content-addressed, sensitivity-classified run artifacts.
+- `runtime/` & `generated/` — Application runtime startup and compiled registry interfaces.
+- `cmd/wayfoundry/` — The `wayfoundry` CLI (`new`, `generate`, `destroy`, `compile`, `check`, `manifest`, `graph`, `run`, `inspect`, `events`, `approvals`, `resume`, `doctor`, `conformance`, `version`).
+- `internal/` — Static compiler, config loader, manifest validator, execution engine, recovery projections, `L1`/`L2` SQLite store, and deterministic DOT/Mermaid/JSON visualizers.
+- `tests/` — End-to-end compiler, runtime capability, governance, and CLI test suites.
+
+## Exporting a Run Bundle for WayFoundry-UI
+
+Export canonical JSON files from any compiled `L2` WayFoundry application for read-only inspection in `wayfoundry-ui`:
+
+```powershell
+mkdir bundle
+.\wayfoundry.exe manifest --repo ..\docs\examples\issue-triage > bundle\manifest.json
+.\wayfoundry.exe events <RUN_ID> --repo ..\docs\examples\issue-triage > bundle\events.json
+.\wayfoundry.exe inspect <RUN_ID> --repo ..\docs\examples\issue-triage > bundle\run-projection.json
+```
+
+## Independent Versioning & Releases
+
+Tag releases as `wayfoundry/vX.Y.Z` to publish the `github.com/dustinnoe/wayfoundry/wayfoundry` Go module and trigger `.github/workflows/release-wayfoundry.yml`.

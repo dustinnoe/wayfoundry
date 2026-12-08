@@ -1,284 +1,212 @@
 ---
-title: Graphs, nodes, and flow
-summary: The three graph categories, their boundaries, and the small language used to describe topology.
+title: Graphs, Nodes, and Flow
+summary: The three graph categories, their strict capability boundaries, and the unified explicit Go vocabulary for describing workflow topology.
 status: validated
 audience: workflow authors and application reviewers
 normative: false
 requirements: ["WF-GRAPH-004", "WF-CATEGORY-001", "WF-CATEGORY-002", "WF-CATEGORY-003", "WF-DSL-003", "WF-CONTRACT-007", "WF-CONTRACT-008", "WF-STATE-005", "WF-AUTHOR-052"]
 ---
 
-# Graphs, nodes, and flow
+# Graphs, Nodes, and Flow
 
-> **Explanatory, non-normative.** If this page and the specification differ, the specification wins.
->
-> Wayfoundry is a proposed, unimplemented design. Governing rules: [runtime specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md), especially `WF-GRAPH-*`, `WF-CATEGORY-*`, `WF-DSL-*`, `WF-CONTRACT-*`, and `WF-STATE-*`.
+<div class="wf-prologue" markdown="1">
 
-## What is it?
+This guide explains how Wayfoundry models workflows as explicit, statically checkable graphs — and how splitting graphs into three categories makes complex applications safe and easy to audit.
 
-A **graph** is an independently invocable workflow component with a public input/output contract and a capability boundary. Its implementation has named **nodes** connected by declared flow. It can be visually rendered as boxes and edges, but its essential meaning is the contract and execution behavior, not the picture.
+After reading this guide, you will know:
 
-Wayfoundry has three graph categories:
+- The three graph categories (`Orchestrator`, `ContextGraph`, and `Task`) and what each is allowed to call.
+- How `Input`, private `State`, and `Output` flow through a graph.
+- Every building block in Wayfoundry's unified `flow` vocabulary (`Chain`, `Edges`, `Router`, `Parallel`, `Collection`, `Loop`, `Call`, `Approve`, and `Finish`).
+- What the compiler checks before a graph can ever run, and what can fail at compile time or runtime.
 
-| Category | Job | Domain capability shape |
-| --- | --- | --- |
-| Orchestrator | Coordinate child graphs and decide workflow-level routing. | Calls Context or Task Graphs; never calls domain tools directly. |
-| Context Graph | Acquire and transform information for a caller. | Calls only Context Graphs and uses only pure/read capabilities; never calls a Task or Orchestrator. |
-| Task Graph | Complete one bounded objective. | Calls Context Graphs and explicitly authorized tools; never calls a Task or Orchestrator in version 1. |
+</div>
 
-A node is not a fourth category. It inherits the category restrictions of the graph containing it.
+!!! info "Explanatory, non-normative"
+    This guide explains graph concepts in plain English. Official normative rules live in the [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-GRAPH-*`, `WF-CATEGORY-*`, `WF-DSL-*`) and [Explicit Graph Execution](../reference/specification/GRAPH_EXECUTION.md) (`WF-FLOW-*`).
 
-## Why does it exist?
+---
 
-The split makes responsibility visible. A reviewer can tell whether code decides, informs, or causes domain change from its path and manifest entry. It also prevents an orchestration prompt or a read-oriented context workflow from quietly gaining write access.
+## 1. What Is a Graph?
 
-### Who defines and invokes graphs?
+A **graph** is a standalone workflow unit that you can compile, inspect, test, and run. Every graph has three typed Go structs defined in `contract.go`:
 
-Application authors define graphs. The runtime invokes an entry graph after validating its input. An orchestrator invokes child graphs through their public contracts. Callers receive declared output and do not reach into child-private state.
+1. **`Input`** — the validated data a caller hands in to start the graph.
+2. **`State`** — the graph's private working scratchpad, passed from step to step as the workflow runs.
+3. **`Output`** — the validated public result returned when the graph completes via `flow.Finish(...)`.
 
-In version 1, Task-to-Task composition is deliberately indirect: an Orchestrator calls each Task and passes only validated public output into the next Task's input. This keeps task sequencing and cross-task failure handling visible at the coordination layer.
+Inside a graph, work is broken into **nodes** (steps) connected by **edges** (arrows). Each node is a plain Go function, an AI model call, a child graph call, or an approval gate.
 
-### When do you choose each category?
+!!! note "Private State Stays Private"
+    A child graph's `State` never leaks into its parent graph or into public run summaries. Only a child graph's validated `Output` crosses back to the parent through an optional `.Reduce(...)` function.
 
-- Choose an **Orchestrator** when the unit’s primary purpose is coordinating multiple child graphs, branches, or fan-out/fan-in.
-- Choose a **Context Graph** when the result is information and the unit has no reason to mutate a domain system.
-- Choose a **Task Graph** when the unit has a bounded deliverable or authorized domain effect.
-- Choose a plain function in `app/core` when the work is pure calculation and needs no graph lifecycle.
+---
 
-### Where does graph code live?
+## 2. The Three Graph Categories
 
-Category, identity, and major contract version are visible in the path:
+Think of Wayfoundry's three graph categories like distinct roles on an engineering team. Every graph belongs to exactly one category, determined by both its directory under `app/` and its `flow.*` constructor in `graph.go`:
+
+| Category | Directory & Constructor | Role | Allowed Child Graphs | Allowed Tools |
+| --- | --- | --- | --- | --- |
+| **Orchestrator** | `app/orchestrators/<name>/v1/`<br>`flow.Orchestrator` | **The Coordinator.** Sequences bigger jobs, branches on results, and coordinates child graphs. | Context Graphs and Task Graphs | **None directly.** Keeps external side effects isolated inside Tasks and Contexts. |
+| **Context Graph** | `app/contexts/<name>/v1/`<br>`flow.ContextGraph` | **The Researcher.** Gathers, searches, cleans, and ranks information. | Other Context Graphs | **`pure` and `read` tools only.** Never mutates external systems. |
+| **Task Graph** | `app/tasks/<name>/v1/`<br>`flow.Task` | **The Worker.** Performs one bounded unit of real-world work (such as opening a ticket or updating records). | Context Graphs | **Any declared tool** (`pure`, `read`, `write`, `communicate`, `destroy`) allowed by policy. |
+
+### 2.1 Why Split Graphs into Three Categories?
+
+Splitting responsibilities gives reviewers and operators instant, compiler-enforced confidence:
+
+- Open `app/contexts/` and you know **by construction** that nothing inside can delete records, send emails, or charge a credit card — even if an AI model produces unexpected output.
+- Open `app/orchestrators/` and you see high-level coordination without low-level HTTP or SDK clutter.
+- Open `app/tasks/` and you immediately locate every place in your application capable of changing the outside world.
+
+!!! tip "One Language for All Three Categories"
+    Even though the three categories have different permission boundaries, **they all use the exact same `flow` Go syntax**. Learn how to write one graph, and you already know how to write Orchestrators, Context Graphs, and Task Graphs.
+
+### 2.2 Child Graphs and Budget Inheritance
+
+When a parent graph calls a child graph (for example, an Orchestrator calling a Context Graph or Task Graph):
+
+- The parent references the child through its **generated typed binding** (e.g., `evidencesearch.V1`), never a dynamic string ID read from user input.
+- The child inherits the parent's **remaining resource envelope** (wall-clock deadline, transitions, model calls, tool calls, retries). A child can tighten its own limits with `flow.Limits(...)`, but it can never regain budget the parent has already spent.
+- If a child ends in a failure or uncertain outcome (`failed`, `partially_completed`, `outcome_unknown`), that typed outcome surfaces cleanly at the call boundary — the parent cannot silently treat a failed child as a success.
+
+---
+
+## 3. Where Graph Files Live
+
+Every graph lives in a versioned package directory with a **three-file default** (plus tests and optional prompt templates):
 
 ```text
-app/orchestrators/<name>/v1/
-app/tasks/<name>/v1/
-app/contexts/<name>/v1/
+app/tasks/resolve_issue/v1/
+  contract.go                # Input, State, and Output structs
+  graph.go                   # var Graph = flow.Task[Input, State, Output](...)
+  nodes.go                   # Step functions (optional split: node_<step>.go)
+  prompt_<step>.md.tmpl      # Optional: only when a step calls an AI model
+  graph_test.go              # Unit tests for this graph (required in --release mode)
 ```
 
-Each package has a canonical `graph.go`, `contract.go`, `node_<name>.go` files, optional prompt templates, and tests. See [Application layout](../build/application-layout.md).
+For the full explanation of every directory, generated file, and naming rule, see the [Application Layout](../build/application-layout.md) guide.
 
-### How is flow expressed?
+---
 
-The Go domain-specific language (DSL) uses a small set of constructs with stable visual meaning:
+## 4. The Unified `flow` Vocabulary
 
-- `flow.Seq` places steps in order.
-- `flow.Init` is required first only when Wayfoundry cannot safely generate the public `Input` to private `State` mapping.
-- `flow.Par(...).Join(...)` fans out and identifies the join.
-- `flow.Switch(...).Case(...).Default(...)` declares exclusive routing.
-- `flow.ForEach(...).Key(...).Join(...)` declares bounded fan-out with deterministic identity and a join.
-- `flow.Repeat(...).Max(...)` declares bounded iteration.
-- Direct handler references declare local nodes; `flow.Call` declares an explicit child-graph call boundary.
-- `flow.Approve` creates a wait before protected work.
-- `flow.Finish` declares a terminal result.
-- `flow.Uses` and `flow.Models` make dependencies inspectable.
+Wayfoundry keeps topology small, readable, and statically analyzable with one compact set of primitives:
 
-These declarations expand into manifest nodes and edges. Private state carries bounded continuation data between nodes. Public input and output cross validated contracts; a parent does not read a child’s scratch fields, message history, or retry counters.
+### 4.1 Straight-Line Graphs: `flow.Chain`
 
-Before the first node, Wayfoundry validates public `Input`. It can generate the initial private `State` only when equal JavaScript Object Notation (JSON) field names have identical schemas and every other state field accepts its zero value; otherwise the graph explicitly begins with `flow.Init(Initialize)`. Every successful path ends with `flow.Finish`, whose handler deliberately converts private `State` into public `Output`. Output is never guessed.
+When steps run one after another with no branches, `flow.Chain` expresses the entire graph in a single call:
 
-### A useful reading order
+```go
+var Graph = flow.ContextGraph[Input, State, Output](
+	flow.Chain(
+		LoadInput,
+		CleanText,
+		flow.Finish(PresentResult),
+	),
+)
+```
 
-When reviewing a graph, read:
+Wayfoundry discovers every node directly from the arguments — you never list steps twice in a separate registration block.
 
-1. its path for category, identifier (ID), and version;
-2. `contract.go` for public meaning;
-3. `graph.go` for topology, tools, models, limits, and finish paths;
-4. individual node files for local behavior;
-5. compiled inspection output for the fully expanded result.
+### 4.2 Branching Graphs: `flow.Edges` and `flow.Router`
 
-## What do I write or configure?
+When a workflow branches, use `flow.Edges(...)` with `flow.StartAt`, `flow.Edge`, and `flow.Router`:
 
-Write `Input`, `State`, and `Output` contracts; choose one category constructor; declare topology and dependencies in `graph.go`; implement each referenced handler in its matching node file; add prompt templates for model nodes; and define finite limits where defaults need narrowing. A model node makes one typed `model.Structured` call using a statically resolved profile listed by `flow.Models`. Configuration resolves that profile and policy but does not create hidden topology.
+```go
+var Graph = flow.Orchestrator[Input, State, Output](
+	flow.Edges(
+		flow.StartAt(GatherEvidence),
+		flow.Edge(GatherEvidence, flow.Router(DecideResolution)),
+		flow.Edge(DecideResolution, ResolveIssue).Route("create_issue"),
+		flow.Edge(DecideResolution, SkipResolution).Default(),
+		flow.Edge(ResolveIssue, flow.Finish(Summarize)),
+		flow.Edge(SkipResolution, Summarize),
+	),
+)
+```
 
-## What does Wayfoundry guarantee?
+Every `flow.Router` is a plain Go function returning a route key string, and the compiler requires a `.Default()` fallback edge so no run can ever get stranded on an unhandled route.
 
-The compiler derives a complete topology without executing handlers and rejects ambiguous routes, unjoined branches, implicit cycles, undeclared bindings, or incompatible category capabilities. The runtime executes only the matching generated registry/manifest and keeps child-private state behind public contracts.
+### 4.3 Calling Child Graphs: `flow.Call(...).Reduce(...)`
 
-## What can fail?
+To invoke another graph, pair an input-mapper function with the child's generated binding and an optional `.Reduce(...)` function to fold the child's `Output` back into your `State`:
 
-A graph can be structurally invalid, violate its category, contain an unsupported contract, return an invalid state/output, exhaust limits, or receive a typed child/tool/model failure. Parallel joins can fail if the application does not explicitly resolve conflicting branch fields. A historical run can become non-resumable after an incompatible identity or contract change.
+```go
+var GatherEvidence = flow.Call(BuildSearchInput, evidencesearch.V1).
+	Reduce(MergeEvidence)
+```
 
-## Where is it specified?
+### 4.4 Parallel Execution: `flow.Parallel`
 
-- [Runtime specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md): `WF-GRAPH-*`, `WF-DSL-*`, `WF-CONTRACT-*`, `WF-STATE-*`, `WF-CATEGORY-*`.
-- [Application conventions](../reference/specification/APPLICATION_CONVENTIONS.md): graph package, node, prompt, and compiler rules.
-- [Manifest, events, and inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md): compiled topology representation.
+To run multiple branches concurrently (such as searching code and searching docs at the same time), use `flow.Parallel`:
 
-### Terms used here
+```go
+flow.Parallel("search_sources", PrepareSearch, SearchCode, SearchDocs).
+	Join(MergeSearchResults)
+```
 
-| Term | Meaning |
-| --- | --- |
-| Topology | The declared nodes, edges, branches, joins, loops, and terminal paths of a graph. |
-| Contract | A versioned description and schema for public input, output, and failure meaning. |
-| Private state | Bounded execution data owned by one graph and not exposed as a child’s public output. |
-| Child graph | A graph invoked through its contract by another graph. |
-| Join | The declared point where parallel or fan-out work is combined. |
-| Terminal path | A route ending in a declared finish outcome. |
+- Each branch receives an **isolated copy of `State`**, preventing data races.
+- The compiler automatically creates the fork and join edges — you do not repeat them inside `flow.Edges`.
+- Results always arrive at `MergeSearchResults` in the deterministic order you listed the branches, regardless of which branch finished first.
+- If parallel branches invoke effectful tools, their resource scopes have to be provably disjoint.
 
-Next: [Your first graph](../build/first-graph.md) or the deeper [Graph authoring guide](../build/graph-authoring.md).
+### 4.5 Fan-Out Over Lists: `flow.Collection`
 
-<!-- BEGIN GENERATED SEMANTIC REQUIREMENT EVIDENCE -->
-### Requirement evidence
+To run the same bounded sub-workflow across a slice of items in `State`:
 
-The prose and examples below are rendered from the authored evidence records. The linked specification remains authoritative.
+```go
+flow.Collection("triage_items", SelectItems, ItemKey, HandleItem).
+	Max(256).
+	Join(MergeItems)
+```
 
-#### WF-CATEGORY-001 — An orchestrator coordinates child graphs and decisions
+Each item gets a stable key from `ItemKey` so checkpoints and event traces stay deterministic across retries and restarts.
 
-<span id="explanation-wf-category-001"></span>
-**Plain-language explanation.** An orchestrator coordinates child graphs and decisions but has no direct tool capability, keeping effects inside bounded task or context definitions. This explains [WF-CATEGORY-001](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-category-001).
+### 4.6 Bounded Cycles: `flow.Loop`
 
-<span id="example-wf-category-001"></span>
-**Worked example.** Add tool.Call(createIssue.Tool) to the issue-triage orchestrator; category checking reports the direct tool edge and removes no restriction based on flow.Uses.
+Wayfoundry allows iterative refinement loops, but **never infinite loops**. Every cycle in a graph has to pass through a declared `flow.Loop` header with an explicit `MaxVisits` cap:
 
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go), planned fixture `docs/reference/conformance/cases/category/orchestrator-tool/node_create.go` (implementation gate).
+```go
+flow.Loop("refine_draft").Header(CheckQuality).MaxVisits(5)
+```
 
-#### WF-CATEGORY-002 — A context graph gathers or transforms information
+If the graph visits `CheckQuality` more than 5 times, the runtime halts cleanly with a budget limit failure rather than spinning forever.
 
-<span id="explanation-wf-category-002"></span>
-**Plain-language explanation.** A context graph gathers or transforms information: it can call context children and use pure or read tools, but it cannot call tasks or orchestrators or bind mutating effects. This explains [WF-CATEGORY-002](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-category-002).
+### 4.7 Human Checkpoints and Termination: `flow.Approve` and `flow.Finish`
 
-<span id="example-wf-category-002"></span>
-**Worked example.** Change evidence-search to call resolve-issue and bind issues/create; compilation reports both the task child and write effect as category violations.
+- `flow.Approve(BuildApprovalRequest)` inserts an explicit human approval gate in a graph (in addition to automatic policy-driven tool approvals).
+- `flow.Finish(PresentOutput)` marks a terminal node that projects private `State` into the graph's validated public `Output`. Every path in a valid graph can reach a terminal outcome.
 
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go), planned fixture `docs/reference/conformance/cases/category/context-write-and-task/graph.go` (implementation gate).
+---
 
-#### WF-CATEGORY-003 — A task performs one bounded unit of
+## 5. Compile-Time Guarantees vs. Runtime Failures
 
-<span id="explanation-wf-category-003"></span>
-**Plain-language explanation.** A task performs one bounded unit of work and can use declared tools or context children; task-to-task and task-to-orchestrator composition are routed through an orchestrator in this version. This explains [WF-CATEGORY-003](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-category-003).
+### 5.1 Caught at Compile Time (`wayfoundry compile` / `wayfoundry check`)
 
-<span id="example-wf-category-003"></span>
-**Worked example.** A task fixture that calls evidence-search and its declared issues/create tool passes; adding a direct call to another task is rejected and must instead be coordinated by an orchestrator.
+Before a single line of your handler code runs, the compiler rejects:
 
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go), planned fixture `docs/reference/conformance/cases/category/task-calls-context-and-tool/graph.go` (implementation gate), planned fixture `docs/reference/conformance/cases/category/task-calls-task/graph.go` (implementation gate).
+- A category mismatch between folder and constructor (e.g., `flow.Task` inside `app/contexts/`).
+- A category capability violation (e.g., an Orchestrator calling a tool directly, or a Context Graph declaring a `write` tool, or a Task calling another Task directly).
+- Dynamic topology construction (building graphs inside loops, using reflection, or selecting child graphs from runtime strings).
+- Unreachable nodes, dangling edges, missing `flow.StartAt`, or a `flow.Router` without `.Default()`.
+- Unjoined `flow.Parallel` branches or cycles without a bounded `flow.Loop`.
+- A step calling a tool or AI model profile that was not declared in `flow.Uses(...)` or `flow.Models(...)`.
 
-#### WF-CATEGORY-004 — Child calls use a generated exact-major reference
+### 5.2 Caught at Runtime
 
-<span id="explanation-wf-category-004"></span>
-**Plain-language explanation.** Child calls use a generated exact-major reference and typed mapper and merger, so runtime data cannot choose an arbitrary definition. This explains [WF-CATEGORY-004](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-category-004).
+Even with a cleanly compiled graph, a run can still fail gracefully at runtime when:
 
-<span id="example-wf-category-004"></span>
-**Worked example.** Replace evidenceSearch.V1 with a string graph ID read from input; checking rejects both dynamic selection and the missing typed contract mapping.
+- Caller `Input` or final `Output` violates contract validation tags.
+- A step handler returns an error or exceeds a resource limit (`wall_clock`, `transitions`, `model_calls`, `tool_calls`, `retries`).
+- Policy denies a tool call or a human reviewer rejects an approval.
+- A child graph or external tool fails or ends in `outcome_unknown`.
 
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go), planned fixture `docs/reference/conformance/cases/category/dynamic-child-id/graph.go` (implementation gate).
+---
 
-#### WF-CATEGORY-005 — A child shares the parent's remaining resource
+## 6. Specification Reference and Next Steps
 
-<span id="explanation-wf-category-005"></span>
-**Plain-language explanation.** A child shares the parent's remaining resource envelope and can tighten it, but cannot regain time, calls, transitions, or other budget the parent no longer has. This explains [WF-CATEGORY-005](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-category-005).
-
-<span id="example-wf-category-005"></span>
-**Worked example.** Call a child with ten model calls requested when the parent has three remaining; the child resolves to at most three rather than ten.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/category/child-budget-narrowing/expected.json` (implementation gate).
-
-#### WF-CATEGORY-006 — A child terminal failure remains a typed
-
-<span id="explanation-wf-category-006"></span>
-**Plain-language explanation.** A child terminal failure remains a typed outcome at the call boundary; the parent either handles or propagates it and cannot silently report success. This explains [WF-CATEGORY-006](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-category-006).
-
-<span id="example-wf-category-006"></span>
-**Worked example.** Make resolve-issue fail validation; the orchestrator call node records failed and its success merge does not run. The recorded result makes the WF-CATEGORY-006 distinction visible without relying on an unstated runtime choice.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/fixtures/events.json), planned fixture `docs/reference/conformance/cases/category/child-failure/expected-events.json` (implementation gate).
-
-#### WF-GRAPH-001 — A graph declaration is inspectable data compilation
-
-<span id="explanation-wf-graph-001"></span>
-**Plain-language explanation.** A graph declaration is inspectable data: compilation can recover every node, edge, binding, contract, and source location without running application behavior or contacting an external system. This explains [WF-GRAPH-001](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-001).
-
-<span id="example-wf-graph-001"></span>
-**Worked example.** Compile the issue-triage source with handlers replaced by functions that panic if called; compilation still emits the same canonical manifest and the panic markers remain untouched.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go), [artifact](../examples/issue-triage/fixtures/manifest.json), planned fixture `docs/reference/conformance/cases/graph/no-execution-during-compile/expected-trace.json` (implementation gate).
-
-#### WF-GRAPH-002 — Compilation stops when any execution-relevant fact depends
-
-<span id="explanation-wf-graph-002"></span>
-**Plain-language explanation.** Compilation stops when any execution-relevant fact depends on runtime computation, because an incomplete static model could not support reliable validation or visualization. This explains [WF-GRAPH-002](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-002).
-
-<span id="example-wf-graph-002"></span>
-**Worked example.** Choose a branch from os.Getenv and place the resulting builder in Graph; wayfoundry check reports the dynamic topology and emits no definition.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/graph/dynamic-topology/app/tasks/sample/v1/graph.go` (implementation gate).
-
-#### WF-GRAPH-003 — Production execution begins from the generated registry
-
-<span id="explanation-wf-graph-003"></span>
-**Plain-language explanation.** Production execution begins from the generated registry and its matching manifest, never from package scanning or late registration, and a digest mismatch prevents work from starting. This explains [WF-GRAPH-003](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-003).
-
-<span id="example-wf-graph-003"></span>
-**Worked example.** Alter one edge in the issue-triage manifest without regenerating registry.gen.go; bootstrap compares definition digests and refuses the first run.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go), [artifact](../examples/issue-triage/fixtures/manifest.json), planned fixture `docs/reference/conformance/cases/graph/registry-manifest-mismatch/expected.json` (implementation gate).
-
-#### WF-GRAPH-004 — Every graph has one and only one
-
-<span id="explanation-wf-graph-004"></span>
-**Plain-language explanation.** Every graph has one and only one capability category, making its allowed children and effects decidable before execution. This keeps the WF-GRAPH-004 rule visible as a distinct, testable behavior in the compiled application. This explains [WF-GRAPH-004](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-004).
-
-<span id="example-wf-graph-004"></span>
-**Worked example.** Place flow.Task in app/contexts/sample/v1; the constructor and path disagree, so compilation reports the category conflict instead of treating the graph as both context and task.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/graph/category-conflict/app/contexts/sample/v1/graph.go` (implementation gate).
-
-#### WF-GRAPH-005 — A graph starts at one known node
-
-<span id="explanation-wf-graph-005"></span>
-**Plain-language explanation.** A graph starts at one known node and every possible route either reaches a terminal or is bounded by an explicit finite limit. This explains [WF-GRAPH-005](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-005).
-
-<span id="example-wf-graph-005"></span>
-**Worked example.** Create a switch with two independent entries and a repeat path with no maximum; checking reports both the entry ambiguity and unbounded path.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/graph/entry-and-bound/invalid-graph.go` (implementation gate).
-
-#### WF-GRAPH-006 — Structural mistakes that would make execution or
-
-<span id="explanation-wf-graph-006"></span>
-**Plain-language explanation.** Structural mistakes that would make execution or inspection ambiguous are compile-time errors, including unreachable work, reused identities, missing declarations, ambiguous routing, unjoined fan-out, and hidden cycles. This explains [WF-GRAPH-006](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-006).
-
-<span id="example-wf-graph-006"></span>
-**Worked example.** Add an unreachable CreateIssue node and remove MergeEvidence from a parallel declaration; the compiler reports both facts before generating the registry.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go), planned fixture `docs/reference/conformance/cases/graph/structural-errors/app/contexts/evidence_search/v1/graph.go` (implementation gate).
-
-#### WF-GRAPH-007 — A graph's canonical identity comes from application
-
-<span id="explanation-wf-graph-007"></span>
-**Plain-language explanation.** A graph's canonical identity comes from application, category, name, and major directories; source code cannot supply a competing identifier. This explains [WF-GRAPH-007](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-007).
-
-<span id="example-wf-graph-007"></span>
-**Worked example.** Compile app/tasks/resolve_issue/v1 in the acme application and observe acme/task/resolve-issue/v1; adding an ID option to Graph is rejected rather than overriding that path-derived value.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go), [artifact](../examples/issue-triage/fixtures/manifest.json), planned fixture `docs/reference/conformance/cases/graph/id-override/app/tasks/resolve_issue/v1/graph.go` (implementation gate).
-
-#### WF-GRAPH-008 — Breaking contract state effect or observable behavior
-
-<span id="explanation-wf-graph-008"></span>
-**Plain-language explanation.** Breaking contract, state, effect, or observable behavior changes create a new major identity, while a compatible addition can stay in the same major and changes the definition digest. This explains [WF-GRAPH-008](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-008).
-
-<span id="example-wf-graph-008"></span>
-**Worked example.** Add an optional output field under v1 and compare manifests to see a new digest; then make a required input incompatible under v1 and observe a compatibility error directing the author to v2.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/graph/versioning/compatible-v1/manifest.json` (implementation gate), planned fixture `docs/reference/conformance/cases/graph/versioning/breaking-v1/expected.json` (implementation gate).
-
-#### WF-GRAPH-009 — A persisted run carries the exact specification
-
-<span id="explanation-wf-graph-009"></span>
-**Plain-language explanation.** A persisted run carries the exact specification, core source, build, definition, contract, and resolved configuration identities that gave it meaning; resume checks every one. This explains [WF-GRAPH-009](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-009).
-
-<span id="example-wf-graph-009"></span>
-**Worked example.** Change only the prompt or resolved environment configuration after saving the issue-triage checkpoint; resume reports the mismatched digest and does not execute a node.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/fixtures/checkpoints.json), [artifact](../examples/issue-triage/fixtures/resume-record.json), planned fixture `docs/reference/conformance/cases/graph/pinned-run-mismatch/expected.json` (implementation gate).
-
-#### WF-GRAPH-010 — Human-facing labels can evolve but durable control
-
-<span id="explanation-wf-graph-010"></span>
-**Plain-language explanation.** Human-facing labels can evolve, but durable control decisions use canonical identities, so wording changes cannot alter joins, recovery, authorization, or event linkage. This explains [WF-GRAPH-010](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-graph-010).
-
-<span id="example-wf-graph-010"></span>
-**Worked example.** Rename a node display label from Merge evidence to Combine findings while keeping its path and symbol; both compiled definitions retain the same node ID, and their joins, policy keys, and events refer to that ID rather than either label.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/fixtures/manifest.json), [artifact](../examples/issue-triage/fixtures/events.json), planned fixture `docs/reference/conformance/cases/graph/display-label-change/expected.json` (implementation gate).
-
-<!-- END GENERATED SEMANTIC REQUIREMENT EVIDENCE -->
+- **Normative specifications:** [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-GRAPH-*`, `WF-CATEGORY-*`, `WF-DSL-*`, `WF-CONTRACT-*`, `WF-STATE-*`), [Explicit Graph Execution](../reference/specification/GRAPH_EXECUTION.md) (`WF-FLOW-*`), and [Authoring API](../reference/specification/AUTHORING_API.md).
+- **Requirement evidence:** [Graphs, Nodes, and Flow requirements](../reference/conformance/REQUIREMENT_EVIDENCE.md#guide-graphs) in the Requirement Evidence Catalog.
+- **Continue reading:** [The Life of a Run](lifecycle.md) traces what happens from `wayfoundry compile` through checkpoints, approvals, and final outcomes — or jump straight into hands-on code with [Your First Graph](../build/first-graph.md).

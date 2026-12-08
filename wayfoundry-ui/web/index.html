@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="WayFoundry-UI: inspect compiled WayFoundry graphs and recorded runs.">
+    <title>WayFoundry-UI — Graph &amp; Run Inspector</title>
+    <link rel="stylesheet" href="viewer.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to run details</a>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">WayFoundry-UI · Contract 0.1.0-draft</p>
+        <h1>Graph &amp; run inspector</h1>
+      </div>
+      <div class="topbar-actions" aria-label="Inspector controls">
+        <span id="source-badge" class="docs-link">Loading source…</span>
+        <button id="refresh-btn" type="button" class="topbar-btn">Refresh</button>
+      </div>
+    </header>
+
+    <main id="main" class="shell">
+      <section class="source-bar panel" aria-label="Database and source selector">
+        <div class="source-bar-row">
+          <div class="source-field-group">
+            <label class="field-label" for="source-path-input">Database or app directory</label>
+            <div class="path-input-row">
+              <input
+                id="source-path-input"
+                type="text"
+                class="text-input"
+                placeholder="Path to WayFoundry app dir, var/wayfoundry dir, runtime.db, or JSON bundle"
+                autocomplete="off"
+                spellcheck="false">
+              <button id="load-path-btn" type="button" class="btn btn-primary">Load</button>
+              <button id="browse-dir-btn" type="button" class="btn">Browse…</button>
+              <button id="load-demo-btn" type="button" class="btn">Embedded demo</button>
+            </div>
+          </div>
+
+          <div class="run-field-group">
+            <label class="field-label" for="run-select">Recorded run</label>
+            <select id="run-select" disabled></select>
+          </div>
+        </div>
+
+        <div class="source-bar-meta">
+          <p id="source-meta" class="source-meta-copy">Connecting to WayFoundry-UI server…</p>
+          <div id="recent-sources" class="recent-chips" aria-label="Recent databases and sources"></div>
+        </div>
+        <p id="source-feedback" class="source-feedback" role="status" aria-live="polite" hidden></p>
+      </section>
+
+      <section class="intro" aria-labelledby="run-title">
+        <div>
+          <p id="example-name" class="eyebrow">Issue-triage example</p>
+          <h2 id="run-title">Loading recorded run</h2>
+          <p id="run-description" class="lede">Reading the canonical manifest, event journal, and run projection.</p>
+        </div>
+        <div id="run-status" class="status-badge status-loading" aria-live="polite">Loading</div>
+      </section>
+
+      <section class="summary-grid" aria-label="Run summary">
+        <article><span>Current graph</span><strong id="summary-graph">—</strong></article>
+        <article><span>Current work</span><strong id="summary-current">—</strong></article>
+        <article><span>Events</span><strong id="summary-events">—</strong></article>
+        <article><span>Definition</span><strong id="summary-definition">—</strong></article>
+      </section>
+
+      <section class="ledger-grid" aria-label="Recorded run facts">
+        <article><span>Visited nodes</span><strong id="ledger-visited">—</strong><small>completed or attempted</small></article>
+        <article><span>Pending work</span><strong id="ledger-pending">—</strong><small>ready, running, or waiting</small></article>
+        <article><span>Approvals</span><strong id="ledger-approvals">—</strong><small id="ledger-approval-note">recorded decisions</small></article>
+        <article><span>Attempts</span><strong id="ledger-attempts">—</strong><small>run / node</small></article>
+        <article><span>Failures</span><strong id="ledger-failures">—</strong><small id="ledger-failure-note">recorded in this journal</small></article>
+        <article><span>Artifacts</span><strong id="ledger-artifacts">—</strong><small>durable references</small></article>
+      </section>
+
+      <section class="workspace">
+        <div id="graph-panel" class="graph-panel panel">
+          <div id="graph-workspace-host" class="graph-host">
+            <div id="graph-content" class="graph-content">
+              <div class="panel-heading graph-panel-heading">
+                <div class="graph-heading-title">
+                  <p class="eyebrow">What can happen</p>
+                  <h2 id="graph-panel-title">Graph topology</h2>
+                </div>
+                <div class="graph-heading-controls">
+                  <label class="select-label graph-select-label" for="graph-select">
+                    Graph
+                    <select id="graph-select" disabled></select>
+                  </label>
+                  <div class="graph-heading-actions">
+                    <button id="graph-inspector-toggle" type="button" class="btn graph-modal-only" aria-pressed="false" hidden>
+                      Inspector
+                    </button>
+                    <button id="graph-expand-btn" type="button" class="btn graph-expand-btn" aria-expanded="false" aria-controls="graph-modal" title="Expand graph to fill the viewport">
+                      <svg id="graph-expand-icon" class="btn-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                        <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                      </svg>
+                      <svg id="graph-collapse-icon" class="btn-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" hidden>
+                        <path d="M6 2.5V6H2.5M10 2.5V6h3.5M13.5 10H10v3.5M2.5 10H6v3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                      </svg>
+                      <span id="graph-expand-label">Expand</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="graph-subbar">
+                <div class="legend" aria-label="Node status legend">
+                  <span><i class="legend-dot status-succeeded"></i>Visited</span>
+                  <span><i class="legend-dot status-running"></i>Current</span>
+                  <span><i class="legend-dot status-waiting_approval"></i>Approval</span>
+                  <span><i class="legend-dot status-pending"></i>Not reached</span>
+                  <span><i class="legend-dot status-failed"></i>Failed</span>
+                  <span><i class="legend-dot status-partially_completed"></i>Partially completed</span>
+                </div>
+                <div class="graph-toolbar" role="toolbar" aria-label="Graph zoom and pan controls">
+                  <button id="graph-zoom-out" type="button" class="graph-ctrl-btn" aria-label="Zoom out" title="Zoom out (-)">−</button>
+                  <button id="graph-zoom-reset" type="button" class="graph-ctrl-btn graph-zoom-readout" aria-label="Reset zoom to 100%" title="Reset zoom to 100% (1)">100%</button>
+                  <button id="graph-zoom-in" type="button" class="graph-ctrl-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+                  <button id="graph-zoom-fit" type="button" class="graph-ctrl-btn" aria-label="Fit graph to view" title="Fit graph to view (0)">Fit</button>
+                </div>
+              </div>
+              <div class="graph-stage-layout">
+                <div class="graph-viewport-shell">
+                  <div id="graph-canvas" class="graph-canvas" role="group" aria-label="Interactive workflow graph" tabindex="0">
+                    <p class="loading-copy">Building graph view…</p>
+                  </div>
+                  <p class="graph-hint" aria-hidden="true">Drag to pan · Scroll to zoom</p>
+                </div>
+                <aside id="graph-modal-inspector" class="graph-modal-inspector" aria-labelledby="modal-detail-title" hidden>
+                  <div class="graph-modal-inspector-header">
+                    <div>
+                      <p class="eyebrow">Selected step</p>
+                      <h3 id="modal-detail-title">Choose a node</h3>
+                    </div>
+                    <button id="graph-inspector-close" type="button" class="graph-ctrl-btn" aria-label="Hide node inspector" title="Hide inspector">×</button>
+                  </div>
+                  <dl id="modal-node-details" class="detail-list">
+                    <div><dt>Status</dt><dd>—</dd></div>
+                    <div><dt>Kind</dt><dd>—</dd></div>
+                    <div><dt>Source</dt><dd>—</dd></div>
+                  </dl>
+                  <p id="modal-node-note" class="detail-note">Select a node to see how static source identity connects to the recorded run.</p>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="detail-panel panel" aria-labelledby="detail-title">
+          <p class="eyebrow">Selected step</p>
+          <h2 id="detail-title">Choose a node</h2>
+          <dl id="node-details" class="detail-list">
+            <div><dt>Status</dt><dd>—</dd></div>
+            <div><dt>Kind</dt><dd>—</dd></div>
+            <div><dt>Source</dt><dd>—</dd></div>
+          </dl>
+          <p id="node-note" class="detail-note">Select a node to see how static source identity connects to the recorded run.</p>
+        </aside>
+      </section>
+
+      <section class="timeline-panel panel" aria-labelledby="timeline-title">
+        <div class="panel-heading timeline-heading">
+          <div>
+            <p class="eyebrow">What happened</p>
+            <h2 id="timeline-title">Event timeline</h2>
+          </div>
+          <div id="event-filters" class="filter-group" aria-label="Filter events">
+            <button type="button" class="active" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="graph" aria-pressed="false">Graphs</button>
+            <button type="button" data-filter="tool" aria-pressed="false">Tools</button>
+            <button type="button" data-filter="approval" aria-pressed="false">Approvals</button>
+            <button type="button" data-filter="failure" aria-pressed="false">Failures</button>
+            <button type="button" data-filter="recovery" aria-pressed="false">Recovery</button>
+          </div>
+        </div>
+        <ol id="timeline" class="timeline" aria-live="polite"></ol>
+      </section>
+
+      <section id="error-panel" class="error-panel" hidden>
+        <h2>The source could not be loaded</h2>
+        <p id="error-message"></p>
+        <p>Use the directory selector above to pick a WayFoundry app directory, <code>var/wayfoundry</code> directory, <code>runtime.db</code>, or JSON bundle matching contract <code>0.1.0-draft</code>.</p>
+      </section>
+    </main>
+
+    <dialog id="dir-modal" class="dir-modal" aria-labelledby="dir-modal-title">
+      <div class="dir-modal-header">
+        <div>
+          <p class="eyebrow">Runtime source picker</p>
+          <h2 id="dir-modal-title">Select database directory</h2>
+        </div>
+        <button id="dir-modal-close" type="button" class="btn">Close</button>
+      </div>
+
+      <div class="dir-modal-nav">
+        <button id="browse-up-btn" type="button" class="btn">Up</button>
+        <input id="browse-path-input" type="text" class="text-input" spellcheck="false" autocomplete="off">
+        <button id="browse-go-btn" type="button" class="btn">Go</button>
+      </div>
+
+      <div id="browse-current-match" class="browse-match" hidden>
+        <div>
+          <strong id="browse-match-title">WayFoundry database detected</strong>
+          <small id="browse-match-detail"></small>
+        </div>
+        <button id="browse-select-current" type="button" class="btn btn-primary">Load this directory</button>
+      </div>
+
+      <p id="browse-error" class="source-feedback source-feedback-error" hidden></p>
+      <ul id="browse-list" class="browse-list" aria-label="Subdirectories"></ul>
+    </dialog>
+
+    <dialog id="graph-modal" class="graph-modal" aria-labelledby="graph-panel-title">
+      <div id="graph-modal-host" class="graph-modal-host"></div>
+    </dialog>
+
+    <footer>
+      WayFoundry-UI reads canonical WayFoundry JSON contracts and L2 SQLite databases strictly read-only. It never executes application source.
+    </footer>
+    <script src="viewer.js"></script>
+  </body>
+</html>

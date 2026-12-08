@@ -4,7 +4,7 @@
   "title": "Wayfoundry application configuration",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "application_id", "runtime_spec_version", "durability"],
+  "required": ["schema_version", "application_id", "runtime_spec_version"],
   "properties": {
     "schema_version": { "const": "0.1.0-draft" },
     "application_id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "maxLength": 63 },
@@ -49,18 +49,19 @@
       "maxLength": 1024,
       "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$"
     },
-    "host": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 253,
-      "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*$"
-    },
     "https_endpoint": {
       "type": "string",
       "minLength": 9,
       "maxLength": 2048,
       "format": "uri",
       "pattern": "^https://(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$"
+    },
+    "http_or_https_endpoint": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 2048,
+      "format": "uri",
+      "pattern": "^https?://(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$"
     },
     "limits": {
       "type": "object",
@@ -75,15 +76,6 @@
         "state_bytes": { "type": "integer", "minimum": 1024, "maximum": 16777216 }
       }
     },
-    "tls": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["mode"],
-      "properties": {
-        "mode": { "const": "verify_full" },
-        "ca_certificate_ref": { "$ref": "#/$defs/secret_ref" }
-      }
-    },
     "sqlite_metadata": {
       "type": "object",
       "additionalProperties": false,
@@ -91,20 +83,6 @@
       "properties": {
         "kind": { "const": "sqlite" },
         "path": { "$ref": "#/$defs/relative_path" }
-      }
-    },
-    "postgres_metadata": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["kind", "host", "port", "database", "username", "password_ref", "tls"],
-      "properties": {
-        "kind": { "const": "postgres" },
-        "host": { "$ref": "#/$defs/host" },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "database": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,62}$" },
-        "username": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,62}$" },
-        "password_ref": { "$ref": "#/$defs/secret_ref" },
-        "tls": { "$ref": "#/$defs/tls" }
       }
     },
     "filesystem_artifacts": {
@@ -116,93 +94,40 @@
         "root": { "$ref": "#/$defs/relative_path" }
       }
     },
-    "object_encryption": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["mode"],
-          "properties": { "mode": { "const": "provider_managed" } }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["mode", "key_ref"],
-          "properties": {
-            "mode": { "const": "customer_provided" },
-            "key_ref": { "$ref": "#/$defs/secret_ref" }
-          }
-        }
-      ]
-    },
-    "object_artifacts": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["kind", "host", "port", "bucket", "prefix", "region", "addressing_style", "access_key_id_ref", "secret_access_key_ref", "tls", "encryption"],
-      "properties": {
-        "kind": { "const": "object" },
-        "host": { "$ref": "#/$defs/host" },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "bucket": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$" },
-        "prefix": { "$ref": "#/$defs/relative_path" },
-        "region": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
-        "addressing_style": { "enum": ["virtual_hosted", "path"] },
-        "access_key_id_ref": { "$ref": "#/$defs/secret_ref" },
-        "secret_access_key_ref": { "$ref": "#/$defs/secret_ref" },
-        "session_token_ref": { "$ref": "#/$defs/secret_ref" },
-        "tls": { "$ref": "#/$defs/tls" },
-        "encryption": { "$ref": "#/$defs/object_encryption" }
-      },
-      "allOf": [
-        {
-          "if": { "properties": { "addressing_style": { "const": "virtual_hosted" } }, "required": ["addressing_style"] },
-          "then": { "properties": { "bucket": { "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$" } } }
-        }
-      ]
-    },
-    "metadata_storage": {
-      "oneOf": [
-        { "$ref": "#/$defs/sqlite_metadata" },
-        { "$ref": "#/$defs/postgres_metadata" }
-      ]
-    },
-    "artifact_storage": {
-      "oneOf": [
-        { "$ref": "#/$defs/filesystem_artifacts" },
-        { "$ref": "#/$defs/object_artifacts" }
-      ]
-    },
     "storage": {
       "type": "object",
       "additionalProperties": false,
       "required": ["metadata", "artifacts"],
       "properties": {
-        "metadata": { "$ref": "#/$defs/metadata_storage" },
-        "artifacts": { "$ref": "#/$defs/artifact_storage" }
-      },
-      "oneOf": [
-        {
-          "properties": {
-            "metadata": { "$ref": "#/$defs/sqlite_metadata" },
-            "artifacts": { "$ref": "#/$defs/filesystem_artifacts" }
-          }
-        },
-        {
-          "properties": {
-            "metadata": { "$ref": "#/$defs/postgres_metadata" },
-            "artifacts": { "$ref": "#/$defs/object_artifacts" }
-          }
-        }
-      ]
+        "metadata": { "$ref": "#/$defs/sqlite_metadata" },
+        "artifacts": { "$ref": "#/$defs/filesystem_artifacts" }
+      }
     },
     "adapter": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "endpoint": { "$ref": "#/$defs/https_endpoint" },
+        "driver": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "endpoint": { "$ref": "#/$defs/http_or_https_endpoint" },
+        "allow_insecure_connection": { "type": "boolean" },
         "credential": { "$ref": "#/$defs/secret_ref" },
         "timeout": { "$ref": "#/$defs/duration" }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "properties": { "allow_insecure_connection": { "const": true } },
+              "required": ["allow_insecure_connection"]
+            }
+          },
+          "then": {
+            "properties": {
+              "endpoint": { "$ref": "#/$defs/https_endpoint" }
+            }
+          }
+        }
+      ]
     }
   }
 }

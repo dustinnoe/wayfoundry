@@ -11,11 +11,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
@@ -41,11 +41,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+          "target": "docs/examples/issue-triage/config/policies.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
@@ -75,12 +75,12 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-003-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-003-2",
           "text": "destroy preview {summary:'allow all'} -> invalid_approval_preview"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-003-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-003-3",
           "text": "communicate preview missing destination_class -> invalid_approval_preview"
         }
       ],
@@ -103,7 +103,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
@@ -111,7 +111,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-004-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-004-3",
           "text": "approval preview secret field -> redacted classification+digest+reason"
         }
       ],
@@ -138,7 +138,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
@@ -164,11 +164,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+          "target": "docs/examples/issue-triage/config/policies.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         }
       ],
       "scenario": {
@@ -190,11 +190,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/resume-record.json"
+          "target": "docs/reference/schemas/resume-record.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-007-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-007-2",
           "text": "approve(key=decision-42), approve(key=decision-42), reject(key=decision-42) -> same record, same record, conflict"
         }
       ],
@@ -217,7 +217,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
@@ -243,11 +243,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+          "target": "docs/examples/issue-triage/config/policies.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
@@ -273,15 +273,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-010-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-010-3",
           "text": "recovery clock=after expires_at -> approval.expired before effect scheduling"
         }
       ],
@@ -304,15 +304,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -342,7 +342,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-012-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-012-3",
           "text": "reject golden approval -> node failed approval_required, adapter_calls=0, successors=0"
         }
       ],
@@ -373,7 +373,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-013-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-approval-013-3",
           "text": "cancellation timing matrix before-start|after-start -> cancelled|classify external outcome"
         }
       ],
@@ -386,64 +386,6 @@
         "expect": "Cancellation never erases possible external work. The result preserves the safety boundary described by WF-APPROVAL-013.",
         "id": "WF-SCENARIO-EVIDENCE-APPROVAL-013",
         "assertion_id": "WF-ASSERT-APPROVAL-013"
-      }
-    },
-    {
-      "id": "WF-APPROVAL-014",
-      "title": "WF-APPROVAL-014 \u2014 Any material change to what is being",
-      "explanation_text": "Any material change to what is being approved retires the old request and creates a new approval identity rather than editing consent in place.",
-      "worked_example": "Change the issue body after approval.requested and verify the first record becomes superseded and a new approval ID binds the new argument digest.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/approval-record.schema.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-014-3",
-          "text": "mutate bound preview -> old status=superseded and new approval_id"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L1",
-        "given": "A pending request's input, preview, scope, tool digest, policy binding, or expiry needs to change.",
-        "when": "The runtime prepares the changed proposal. The action is evaluated under the exact WF-APPROVAL-014 rule.",
-        "observe": "The old request gets a runtime-sourced superseded decision and the replacement has a distinct ID and digest.",
-        "expect": "No decision on the old request authorizes the changed operation.",
-        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-014",
-        "assertion_id": "WF-ASSERT-APPROVAL-014"
-      }
-    },
-    {
-      "id": "WF-APPROVAL-015",
-      "title": "WF-APPROVAL-015 \u2014 Approval request and decision evidence remains available",
-      "explanation_text": "Approval request and decision evidence remains available for at least as long as the operation it justified, even if ordinary run events expire sooner.",
-      "worked_example": "Apply a retention policy that compacts normal events after 30 days but keeps operation evidence for 90 days and verify its approval evidence is still queryable on day 60.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-approval-015-2",
-          "text": "retention sweep event_retention=30d, operation_retention=90d at day 60 -> approval retained"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "Operation evidence has a longer retention horizon than ordinary run events.",
-        "when": "Compaction reaches an approval-linked event and record before the operation horizon.",
-        "observe": "The approval request, terminal decision, binding, and authorization evidence remain accessible.",
-        "expect": "An auditor can reconstruct why the retained operation was allowed.",
-        "id": "WF-SCENARIO-EVIDENCE-APPROVAL-015",
-        "assertion_id": "WF-ASSERT-APPROVAL-015"
       }
     }
   ]

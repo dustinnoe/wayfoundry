@@ -15,7 +15,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-001-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-001-2",
           "text": "wayfoundry run start --durability L1 issue-triage -> accepted run metadata contains durability=L1"
         }
       ],
@@ -42,7 +42,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-002-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-002-2",
           "text": "conformance persist/atomic-accept-lost-response with StartRun key triage-42 -> retry returns original run_id and accepted event"
         }
       ],
@@ -81,7 +81,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-003-5",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-003-5",
           "text": "persisted-record validation matrix state|event|operation|approval|artifact with unsupported-version, schema-invalid, and definition-pin mutations -> every case rejected before use"
         }
       ],
@@ -108,11 +108,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-004-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-004-3",
           "text": "conformance persist/no-exactly-once-label -> release metadata rejects exactly_once=true"
         }
       ],
@@ -139,12 +139,12 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-005-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-005-2",
           "text": "wayfoundry conformance parity --fixture issue-triage --profiles L1,L2 -> equivalent live-process decisions and projection"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-005-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-005-3",
           "text": "L1 configuration matrix with storage path|secret|adapter -> each rejected before backend construction"
         }
       ],
@@ -171,7 +171,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-006-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-006-2",
           "text": "conformance persist/l1-process-loss -> resume and artifact get both reject prior-process IDs"
         }
       ],
@@ -198,7 +198,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-007-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-007-2",
           "text": "wayfoundry test --durability L1 --clock recorded.json --uuids recorded.json --adapters recorded.json --schedule recorded.json -> byte-stable transcript"
         }
       ],
@@ -225,7 +225,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-008-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-008-2",
           "text": "non-test L1 acknowledgement matrix absent|config-key|environment-alias|--acknowledge-l1-data-loss=true -> reject; bare --acknowledge-l1-data-loss -> start, protected audit=true, configuration digest unchanged"
         }
       ],
@@ -252,7 +252,7 @@
         },
         {
           "kind": "command",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-009-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-009-2",
           "text": "wayfoundry store verify --adapter sqlite --expect journal_mode=WAL,foreign_keys=ON,synchronous=FULL,busy_timeout<=5000ms"
         }
       ],
@@ -279,7 +279,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-010-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-010-2",
           "text": "active-owner matrix second normal startup -> ownership conflict; read-only inspect -> succeeds; read-only approve|cancel|claim -> each rejected with store bytes unchanged"
         }
       ],
@@ -306,7 +306,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-011-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-011-2",
           "text": "conformance persist/stale-owner-epoch with owners A@11 and B@12 -> A commit conflict, B remains authoritative"
         }
       ],
@@ -333,7 +333,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-012-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-012-2",
           "text": "wayfoundry store verify --artifact-root D:/wf --staging-root C:/tmp -> atomic-publication boundary error"
         }
       ],
@@ -360,7 +360,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-013-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-013-2",
           "text": "wayfoundry store backup --store ./data --output backup.wfbundle then wayfoundry store verify-backup backup.wfbundle -> all manifest entries verified"
         }
       ],
@@ -378,7 +378,7 @@
     {
       "id": "WF-PERSIST-014",
       "title": "WF-PERSIST-014 \u2014 L2 is a single-active-runtime profile multi-scheduler coordination",
-      "explanation_text": "L2 is a single-active-runtime profile; multi-scheduler coordination, clusters, and similar distributed behavior belong to a future L3 claim. This keeps the WF-PERSIST-014 rule visible as a distinct, testable behavior in the compiled application.",
+      "explanation_text": "L2 is a single-active-runtime profile; multi-scheduler coordination, clusters, and distributed scheduling are outside Wayfoundry 0.1. This keeps the WF-PERSIST-014 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Configure two active schedulers for one L2 store and see configuration validation reject the topology before either accepts a run.",
       "evidence": [
         {
@@ -387,7 +387,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-014-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-014-2",
           "text": "wayfoundry check --durability L2 --active-schedulers 2 -> unsupported distributed topology"
         }
       ],
@@ -414,7 +414,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-015-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-015-2",
           "text": "UUIDv7 allocation matrix workflow|run|run_attempt|graph_instance|node_attempt|model_call|event|operation|approval|checkpoint|artifact|recovery with forced accepting-transaction rollback -> every accepted identity is UUIDv7 and no abandoned value is reused"
         }
       ],
@@ -441,7 +441,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-016-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-016-2",
           "text": "uniqueness matrix (run_id,sequence)|event_id|operation_id|approval_id|checkpoint_id|caller_key_in_scope -> same-scope duplicate rejected; caller key in distinct declared scope accepted"
         }
       ],
@@ -468,11 +468,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-017-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-017-3",
           "text": "immutable ownership matrix attempt->node|node_value->attempt/key/kind/random_bound|model_call->node/profile|model_attempt->call|operation->run/tool|approval->operation -> every reassignment rejected"
         }
       ],
@@ -489,21 +489,21 @@
     },
     {
       "id": "WF-PERSIST-018",
-      "title": "WF-PERSIST-018 \u2014 Materialized status and counters are event-constrained caches",
-      "explanation_text": "Materialized status and counters are event-constrained caches: every node attempt has one matching started/completed pair, call nodes span their child, usage follows the defined started-attempt counts, and elapsed time includes approval waits, suspension, and downtime.",
+      "title": "WF-PERSIST-018 \u2014 Materialized status and counters are caches constrained by canonical event transactions",
+      "explanation_text": "Materialized status and counters are caches constrained by canonical event transactions. A conformance check rebuilds them from retained records: every node attempt has paired node.started and node.completed events, transition usage counts node.started, model and tool usage count provider and effect starts, retries count admitted repeats, and wall-clock usage includes waits and downtime.",
       "worked_example": "Delete the issue-triage projection and rebuild it from canonical events, checking one node.started and one node.completed per attempt across a restart, child-spanning call completion, transition/model/tool/retry counts, and elapsed time including approval wait.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-018-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-018-3",
           "text": "projection rebuild vector -> exactly one node.started/completed pair per node_attempt_id across run attempts; call completion follows child; transitions=node.started count; model/tool usage=started attempts; retries=attempts after first; elapsed time includes ordinary waits"
         }
       ],
@@ -513,7 +513,7 @@
         "given": "A complete canonical journal includes ordinary, call, tool, model, retry, wait, and cross-restart node attempts while its materialized view is absent.",
         "when": "The projection builder validates attempt pairs and replays events in sequence order.",
         "observe": "Every attempt has one matched pair with a stable node_attempt_id, and each counter and elapsed-time value follows its specified event rule.",
-        "expect": "The rebuilt projection matches the original cache exactly and requires no discarded process memory.",
+        "expect": "Materialized status and counters rebuild exactly from paired node.started/node.completed, model.started, effect.started, and retry events across all parent and child executions.",
         "id": "WF-SCENARIO-EVIDENCE-PERSIST-018",
         "assertion_id": "WF-ASSERT-PERSIST-018"
       }
@@ -530,7 +530,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-019-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-019-2",
           "text": "conformance persist/sensitive-state-encryption with marker secret-value-42 -> marker absent from database, WAL, backup, and logs"
         }
       ],
@@ -553,7 +553,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "artifact",
@@ -561,7 +561,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-020-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-020-3",
           "text": "conformance persist/no-locator-in-public-records -> scan durable state and event JSON for adapter locator fields returns none"
         }
       ],
@@ -588,7 +588,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-021-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-021-2",
           "text": "conformance persist/single-sqlite-transaction --fault after_event_insert -> zero logical-commit rows visible"
         }
       ],
@@ -615,7 +615,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-022-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-022-2",
           "text": "conformance persist/sequence-rollback --head 40 --rollback-next -> next committed event sequence=41"
         }
       ],
@@ -642,7 +642,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-023-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-023-2",
           "text": "conformance persist/commit-preconditions --mutate configuration_digest before commit -> incompatible pin conflict and no event"
         }
       ],
@@ -669,7 +669,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-024-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-024-2",
           "text": "conformance persist/no-external-work-in-transaction with blocking serializer and network trap -> zero open write transaction during block"
         }
       ],
@@ -696,7 +696,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-025-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-025-2",
           "text": "conformance persist/multi-event-order --head 72 -> effect.completed, node.completed, checkpoint.committed at consecutive sequences 73,74,75 in one transaction"
         }
       ],
@@ -713,7 +713,7 @@
     },
     {
       "id": "WF-PERSIST-026",
-      "title": "WF-PERSIST-026 \u2014 Repeating StartRun with the same principal idempotency",
+      "title": "WF-PERSIST-026 \u2014 Looping StartRun with the same principal idempotency",
       "explanation_text": "Repeating StartRun with the same principal, idempotency key, and canonical arguments returns the original run; changing those arguments under the same identity produces a conflict.",
       "worked_example": "Submit issue 42 twice with key `triage-42` and receive one run ID, then submit issue 43 with that key and receive an argument-mismatch conflict.",
       "evidence": [
@@ -723,7 +723,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-026-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-026-2",
           "text": "conformance persist/start-run-idempotency --principal alice --key triage-42 --input issue-42 repeated then issue-43 -> same ID then conflict"
         }
       ],
@@ -750,7 +750,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-027-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-027-2",
           "text": "conformance persist/acceptance-boundary --faults before_commit,after_commit_before_response -> no ID then recover original ID"
         }
       ],
@@ -777,11 +777,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-028-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-028-3",
           "text": "conformance persist/successor-readiness-atomicity --pause before commit -> successor unclaimable"
         }
       ],
@@ -808,7 +808,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-029-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-029-2",
           "text": "conformance persist/no-handler-database-retry --inject commit conflict -> handler_invocations=1 and prepared commit retried only if attempt current"
         }
       ],
@@ -835,7 +835,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-030-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-030-2",
           "text": "conformance persist/attempt-immutability --complete attempt 1 then retry -> immutable row 1 plus new row 2"
         }
       ],
@@ -858,7 +858,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
@@ -866,7 +866,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-031-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-031-3",
           "text": "checkpoint boundary matrix retry-safe-read-terminal|mutation-intent|approval-wait|mutation-terminal|successor-ready -> post-read checkpoint plus every named mutation and frontier checkpoint present"
         }
       ],
@@ -893,11 +893,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-032-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-032-3",
           "text": "checkpoint mutation matrix missing-graph-state|schema-invalid-state|bad-state-digest|bad-snapshot-digest|dropped-branch-result|retained-completed-finish|duplicate-attempt-or-key|ready-work-mismatch|broken-call-path -> every checkpoint invalid"
         }
       ],
@@ -924,11 +924,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-033-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-033-3",
           "text": "conformance persist/checkpoint-prefix-digest --tamper event before after_sequence -> digest mismatch"
         }
       ],
@@ -955,7 +955,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-034-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-034-2",
           "text": "conformance persist/checkpoint-event-ready-atomicity --fault before ready insertion -> none of three records visible"
         }
       ],
@@ -982,7 +982,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-035-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-035-2",
           "text": "wayfoundry compact --run <id> with verified checkpoint@40 and active recovery|export|retention hold on checkpoint@20 -> older retained; after all holds release -> older eligible, active-run required events retained"
         }
       ],
@@ -1009,7 +1009,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-036-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-036-2",
           "text": "conformance persist/checkpoint-portable-data --state includes connection handle -> contract/serialization rejection before commit"
         }
       ],
@@ -1036,7 +1036,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-037-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-037-2",
           "text": "conformance persist/artifact-stage-flush-close-hash --crash before close -> no public artifact or metadata"
         }
       ],
@@ -1063,7 +1063,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-038-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-038-2",
           "text": "conformance persist/artifact-no-clobber --force conflicting final target -> conditional publish fails and original digest bytes unchanged"
         }
       ],
@@ -1086,15 +1086,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-039-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-039-3",
           "text": "conformance persist/artifact-commit-order --fault after_publish and after_metadata_commit -> orphan-only then one committed artifact record/event"
         }
       ],
@@ -1110,33 +1110,6 @@
       }
     },
     {
-      "id": "WF-PERSIST-040",
-      "title": "WF-PERSIST-040 \u2014 If a handler fails after committing an",
-      "explanation_text": "If a handler fails after committing an artifact but before linking it, the artifact remains durable and unlinked until reachability-based garbage collection observes grace periods and legal or operational holds; history and identities stay unchanged.",
-      "worked_example": "Commit an artifact, fail its node, place a hold on the run, and verify garbage collection retains the artifact until both the hold and grace period end, then tombstones it without reusing its ID.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-040-2",
-          "text": "wayfoundry artifacts gc --now <recorded-time> with unlinked artifact, grace period, and run hold -> retain then tombstone after eligibility"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "A committed artifact is unreachable because its handler failed, and a durable hold covers its run.",
-        "when": "Garbage collection runs before the hold release and again after release plus the grace period.",
-        "observe": "The first pass retains bytes; the eligible pass records deletion or tombstone evidence without editing earlier events.",
-        "expect": "Cleanup is reachability- and policy-driven, audit-preserving, and never recycles the artifact identity.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-040",
-        "assertion_id": "WF-ASSERT-PERSIST-040"
-      }
-    },
-    {
       "id": "WF-PERSIST-041",
       "title": "WF-PERSIST-041 \u2014 Artifact reads verify recorded size and digest",
       "explanation_text": "Artifact reads verify recorded size and digest; mismatches quarantine the object and raise a dependency alert instead of returning corrupt bytes.",
@@ -1144,11 +1117,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-041-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-041-2",
           "text": "wayfoundry artifact get <id>@<version> after byte truncation -> dependency corruption error and quarantine record"
         }
       ],
@@ -1175,7 +1148,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-042-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-042-2",
           "text": "conformance persist/artifact-version-immutability --publish bytes A then B -> distinct digest/version tuples; old tuple unchanged"
         }
       ],
@@ -1202,7 +1175,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-043-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-043-2",
           "text": "conformance persist/graceful-shutdown-order --signal during commit -> stop accepts/claims, finish commit, suspend, release owner"
         }
       ],
@@ -1229,7 +1202,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-044-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-044-2",
           "text": "conformance persist/shutdown-deadline-inflight-effect --effect response blocked -> local cancellation then crash-recovery classification"
         }
       ],
@@ -1256,7 +1229,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-045-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-045-2",
           "text": "conformance persist/cancel-idempotent-atomic --cancel twice -> one cancellation transition, no ready work or pending approval"
         }
       ],
@@ -1283,7 +1256,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-046-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-046-2",
           "text": "conformance persist/late-effect-after-cancel --remote confirms creation -> late outcome event and partially_completed projection"
         }
       ],
@@ -1296,118 +1269,6 @@
         "expect": "The final status reflects the known completed effect plus incomplete promises and never implies that cancellation rolled the effect back.",
         "id": "WF-SCENARIO-EVIDENCE-PERSIST-046",
         "assertion_id": "WF-ASSERT-PERSIST-046"
-      }
-    },
-    {
-      "id": "WF-PERSIST-047",
-      "title": "WF-PERSIST-047 \u2014 A PostgreSQL L2 adapter preserves the same",
-      "explanation_text": "A PostgreSQL L2 adapter preserves the same journal, projection, identity, transaction, and compare-and-swap rules as local L2, with stale-write protection enforced by database predicates.",
-      "worked_example": "Run the stale-attempt conformance case against SQLite and PostgreSQL and verify both reject the outdated commit without adding an event or changing ready work.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-047-2",
-          "text": "wayfoundry conformance storage --adapter postgres --case stale-attempt-cas -> zero-row conditional update and unchanged journal head"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "A PostgreSQL store contains a run whose durable version advanced after a worker read it.",
-        "when": "That worker attempts the standard conditional logical commit.",
-        "observe": "Database-enforced status, version, epoch, and pin predicates reject the stale write atomically.",
-        "expect": "The production adapter gives the same logical protection as the integrated local adapter.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-047",
-        "assertion_id": "WF-ASSERT-PERSIST-047"
-      }
-    },
-    {
-      "id": "WF-PERSIST-048",
-      "title": "WF-PERSIST-048 \u2014 PostgreSQL claims ready work through one deterministic",
-      "explanation_text": "PostgreSQL claims ready work through one deterministic atomic selection-and-update that records attempt and owner epoch; if the result is lost, recovery checks the stable work identity before executing anything.",
-      "worked_example": "Drop the connection after a claim commits but before its response, reconnect, and verify the worker discovers the existing claim by ready-work ID rather than running a second claim.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-048-2",
-          "text": "wayfoundry conformance storage --adapter postgres --case lost-claim-response -> reconcile stable ready_work_id and single current attempt"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A PostgreSQL ready-work claim may have committed when its connection is lost before the claimant receives a response.",
-        "when": "The claimant reconnects and reconciles using the stable ready-work identity.",
-        "observe": "It finds either the one committed claim with its attempt and epoch or definitive absence; it does not infer from the transport error.",
-        "expect": "Handler execution begins only after the claim state is known.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-048",
-        "assertion_id": "WF-ASSERT-PERSIST-048"
-      }
-    },
-    {
-      "id": "WF-PERSIST-049",
-      "title": "WF-PERSIST-049 \u2014 An object-storage adapter uploads to a nonpublic",
-      "explanation_text": "An object-storage adapter uploads to a nonpublic staging key, verifies byte count and digest, conditionally creates the final content-addressed key, and exposes metadata only afterward; it never depends on bucket listing for correctness.",
-      "worked_example": "Hide the new object from list results after conditional publication, then commit metadata and retrieve it by exact key; the flow succeeds without consulting a listing.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-049-2",
-          "text": "wayfoundry conformance storage --adapter object --case listing-delay -> exact-key publish/read succeeds and metadata follows verified conditional finalization"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "An object backend delays list visibility but supports exact-key reads and conditional create.",
-        "when": "The adapter stages, verifies, finalizes, and records an artifact.",
-        "observe": "All decisions use exact keys and returned object metadata; no list operation determines existence or completion.",
-        "expect": "Listing consistency cannot create a missing reference or duplicate publication.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-049",
-        "assertion_id": "WF-ASSERT-PERSIST-049"
-      }
-    },
-    {
-      "id": "WF-PERSIST-050",
-      "title": "WF-PERSIST-050 \u2014 Production storage adapters pass the same L2",
-      "explanation_text": "Production storage adapters pass the same L2 crash matrix plus their own lost-connection, retry, conditional-write, stale-owner, and unavailable-dependency cases; passing that evidence still does not create an L3 claim.",
-      "worked_example": "Run the PostgreSQL/object-store matrix with a connection loss after commit and an unavailable bucket, publish the results as L2 adapter evidence, and leave distributed lease and fencing capabilities unadvertised.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/conformance/CONFORMANCE_MATRIX.md"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-050-3",
-          "text": "wayfoundry conformance storage --profile L2 --adapters postgres,object --matrix crash,lost-connection,retry,conditional,stale-owner,unavailable -> complete L2 evidence only"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A production adapter passes all required L2 storage and fault cases but has no lease, fencing, distributed queue, or multi-worker fault evidence.",
-        "when": "Release metadata requests an L3 or distributed-execution claim.",
-        "observe": "The evidence set covers production L2 adapters but lacks the named distributed mechanisms and matrix.",
-        "expect": "The stronger claim is rejected while the supported L2 claim remains valid.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-050",
-        "assertion_id": "WF-ASSERT-PERSIST-050"
       }
     },
     {
@@ -1426,7 +1287,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-051-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-persist-051-3",
           "text": "conformance persist/artifact-auth-before-locator --unauthorized principal -> denial and adapter_lookup_count=0"
         }
       ],
@@ -1439,176 +1300,6 @@
         "expect": "Neither bytes nor backend location information crosses the authorization boundary.",
         "id": "WF-SCENARIO-EVIDENCE-PERSIST-051",
         "assertion_id": "WF-ASSERT-PERSIST-051"
-      }
-    },
-    {
-      "id": "WF-PERSIST-052",
-      "title": "WF-PERSIST-052 \u2014 L2 derives separate metadata and artifact identities",
-      "explanation_text": "L2 derives separate metadata and artifact identities from exact canonical nonsecret locator objects, records both identities with application ID, and rejects a later mismatch before recovery; L1 has no persistent identity record.",
-      "worked_example": "Initialize a local L2 pair, recompute its Request for Comments (RFC) 8785 canonical metadata and artifact identity digests, then change the canonical artifact root while retaining the metadata database; startup stops before recovery, while L1 creates no identity record.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/build/configuration.md"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-052-3",
-          "text": "wayfoundry store verify --durability L2 after artifact-root change -> store identity mismatch; --durability L1 -> no storage marker"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "L2 metadata records its canonical metadata identity, paired artifact identity, and application ID.",
-        "when": "Startup resolves configuration to a different canonical artifact location.",
-        "observe": "The recomputed nonsecret store identity differs from the durable marker before recovery starts.",
-        "expect": "The mismatched pair is not opened for work.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-052",
-        "assertion_id": "WF-ASSERT-PERSIST-052"
-      }
-    },
-    {
-      "id": "WF-PERSIST-053",
-      "title": "WF-PERSIST-053 \u2014 The integrated local pair resolves database and",
-      "explanation_text": "The integrated local pair resolves database and artifact paths beneath the repository root, creates only missing private directories, verifies exact canonical marker bytes, and never follows a symlink after validation.",
-      "worked_example": "Place a symlink below the repository root whose target escapes the repository and configure the artifact path through it; startup rejects the resolved path before creating SQLite, directories, or marker files.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/build/configuration.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-053-2",
-          "text": "local-store matrix escaped database symlink|escaped artifact symlink|malformed marker|different canonical marker -> startup error before data access; valid missing private directories and marker created with create-new semantics"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A configured local database or artifact path resolves through a symlink outside the repository root, or an existing marker differs from its exact canonical bytes.",
-        "when": "The adapter resolves containment and validates the `.wayfoundry-storage.json` identity marker.",
-        "observe": "The path or marker mismatch is detected before SQLite initialization, directory writes, or artifact access.",
-        "expect": "The local adapter refuses every escaped, malformed, or identity-mismatched layout.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-053",
-        "assertion_id": "WF-ASSERT-PERSIST-053"
-      }
-    },
-    {
-      "id": "WF-PERSIST-054",
-      "title": "WF-PERSIST-054 \u2014 Remote storage connections use Transport Layer Security",
-      "explanation_text": "Remote storage connections use Transport Layer Security 1.2 or newer with certificate-chain and hostname checks, explicit Server Name Indication rules, and optional certificate-authority references appended to the system pool; credentials stay in memory and out of connection strings and logs.",
-      "worked_example": "Connect to PostgreSQL with a certificate for the wrong hostname and a password containing a unique marker; connection fails hostname validation and the marker appears in neither the data source name (DSN) nor logs.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/build/configuration.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-054-2",
-          "text": "wayfoundry store verify --adapter postgres --tls-min 1.2 --host db.internal with wrong-host certificate and secret marker -> TLS rejection, marker absent from diagnostics"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A remote endpoint presents a trusted certificate whose name does not match the configured host, and credentials arrive through secret references.",
-        "when": "The adapter establishes its startup probe connection. The action is evaluated under the exact WF-PERSIST-054 rule.",
-        "observe": "Chain validation alone is insufficient; hostname or Server Name Indication validation rejects the endpoint, and diagnostics redact credentials.",
-        "expect": "No insecure connection or secret-bearing data-source name is used.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-054",
-        "assertion_id": "WF-ASSERT-PERSIST-054"
-      }
-    },
-    {
-      "id": "WF-PERSIST-055",
-      "title": "WF-PERSIST-055 \u2014 The S3-compatible object adapter signs exact requests",
-      "explanation_text": "The S3-compatible object adapter signs exact requests with Signature Version 4, applies safe bucket-addressing rules, uses an existing nonpublic bucket and bounded marker probes, and protects stored bytes with provider encryption or an in-memory 32-byte customer key whose value and checksum are not persisted.",
-      "worked_example": "Configure a dotted bucket for virtual-host addressing and a 31-byte customer key; validation rejects both before probing, while a valid existing bucket passes a bounded exact-marker and conditional-write test without changing policy.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/build/configuration.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-055-2",
-          "text": "wayfoundry store verify --adapter s3 --bucket dotted.name --addressing virtual -> validation error; --sse-c-key-ref key31 -> exact-length error"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Object storage configuration selects virtual-host addressing for a dotted bucket and supplies a customer encryption key of the wrong decoded length.",
-        "when": "Preflight validates addressing, encryption, marker, and bounded probe rules.",
-        "observe": "Validation stops before network use and neither key bytes nor their MD5 checksum enter metadata or logs.",
-        "expect": "The adapter cannot open with an unsafe address or invalid customer-provided encryption key.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-055",
-        "assertion_id": "WF-ASSERT-PERSIST-055"
-      }
-    },
-    {
-      "id": "WF-PERSIST-056",
-      "title": "WF-PERSIST-056 \u2014 PostgreSQL uses explicit host port database username",
-      "explanation_text": "PostgreSQL uses explicit host, port, database, username, bounded password, verify-full TLS, a fixed ten-second connection deadline, application name `wayfoundry`, and schema `wayfoundry`; database and role creation remain operator work.",
-      "worked_example": "Point to a missing database with `password_ref: secret://test/db-password`; startup uses the fixed ten-second deadline, never creates the database or role, fixes application name and schema, and omits the resolved password from every diagnostic.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/build/configuration.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-056-2",
-          "text": "PostgreSQL open vector host=db.internal port=5432 database=absent username=wayfoundry password_ref=secret://test/db-password -> verify-full TLS, fixed 10s deadline, application_name=wayfoundry, schema=wayfoundry, no database/role creation, secret absent from diagnostics"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Configuration identifies a PostgreSQL database and role that the operator has not provisioned.",
-        "when": "The adapter performs its fixed ten-second startup connection and owned-schema probe.",
-        "observe": "The attempt uses verify-full TLS, fixed application/schema names, ends by ten seconds, reports the operator-managed dependency, and reveals no credential value.",
-        "expect": "Wayfoundry neither creates privileged database resources nor persists connection secrets.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-056",
-        "assertion_id": "WF-ASSERT-PERSIST-056"
-      }
-    },
-    {
-      "id": "WF-PERSIST-057",
-      "title": "WF-PERSIST-057 \u2014 After canonical secret resolution L2 opens metadata",
-      "explanation_text": "After canonical secret resolution, L2 opens metadata, probes artifacts, assembles the generated registry, verifies metadata schema/integrity, acquires ownership, and recovers in that order; failure unwinds resources, while L1 performs only its memory and registry sequence.",
-      "worked_example": "Inject one failure at every L2 opening stage and verify artifact then metadata cleanup plus ownership release where acquired; no recovery or run acceptance precedes full success, and L1 makes no secret, locator, ownership, or recovery call.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/build/configuration.md"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/specification/PERSISTENCE_AND_RECOVERY.md"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-persist-057-3",
-          "text": "opening-order fault matrix metadata-connect|artifact-probe|registry-assembly|schema-integrity|owner-acquire|recovery -> exact order, artifact-then-metadata cleanup, owner release when acquired, accepted_runs=0; L1 -> memory pair, registry, in-memory checks only"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Separate L2 startups fail at each stage after canonical secret resolution, and an L1 startup uses no storage configuration.",
-        "when": "Each startup executes the profile-specific opening sequence and unwinds on failure.",
-        "observe": "Stage order, artifact-before-metadata cleanup, ownership release, registry calls, recovery calls, probes, secret calls, and accepted runs are recorded.",
-        "expect": "L2 accepts no work until the full ordered sequence succeeds, while L1 performs only memory initialization and resolves no storage secret or locator.",
-        "id": "WF-SCENARIO-EVIDENCE-PERSIST-057",
-        "assertion_id": "WF-ASSERT-PERSIST-057"
       }
     }
   ]

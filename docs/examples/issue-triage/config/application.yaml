@@ -1,0 +1,16 @@
+schema_version: "0.1.0-draft"
+application_id: acme
+runtime_spec_version: "0.1.0-draft"
+limits:
+  wall_clock: 5m
+  transitions: 64
+  model_calls: 4
+  tool_calls: 16
+  concurrency: 4
+  retries: 4
+model_providers:
+  ollama:
+    driver: ollama
+    endpoint: http://localhost:11434
+    allow_insecure_connection: true
+    timeout: 2m

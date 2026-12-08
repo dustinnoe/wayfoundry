@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-CATEGORY-001",
-      "title": "WF-CATEGORY-001 \u2014 An orchestrator coordinates child graphs and decisions",
+      "title": "WF-CATEGORY-001 — An orchestrator coordinates child graphs and decisions",
       "explanation_text": "An orchestrator coordinates child graphs and decisions but has no direct tool capability, keeping effects inside bounded task or context definitions.",
       "worked_example": "Add tool.Call(createIssue.Tool) to the issue-triage orchestrator; category checking reports the direct tool edge and removes no restriction based on flow.Uses.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -31,13 +31,13 @@
     },
     {
       "id": "WF-CATEGORY-002",
-      "title": "WF-CATEGORY-002 \u2014 A context graph gathers or transforms information",
+      "title": "WF-CATEGORY-002 — A context graph gathers or transforms information",
       "explanation_text": "A context graph gathers or transforms information: it can call context children and use pure or read tools, but it cannot call tasks or orchestrators or bind mutating effects.",
       "worked_example": "Change evidence-search to call resolve-issue and bind issues/create; compilation reports both the task child and write effect as category violations.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -57,13 +57,13 @@
     },
     {
       "id": "WF-CATEGORY-003",
-      "title": "WF-CATEGORY-003 \u2014 A task performs one bounded unit of",
+      "title": "WF-CATEGORY-003 — A task performs one bounded unit of",
       "explanation_text": "A task performs one bounded unit of work and can use declared tools or context children; task-to-task and task-to-orchestrator composition are routed through an orchestrator in this version.",
       "worked_example": "A task fixture that calls evidence-search and its declared issues/create tool passes; adding a direct call to another task is rejected and must instead be coordinated by an orchestrator.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -87,13 +87,13 @@
     },
     {
       "id": "WF-CATEGORY-004",
-      "title": "WF-CATEGORY-004 \u2014 Child calls use a generated exact-major reference",
-      "explanation_text": "Child calls use a generated exact-major reference and typed mapper and merger, so runtime data cannot choose an arbitrary definition.",
+      "title": "WF-CATEGORY-004 — Child calls use a generated exact-major reference",
+      "explanation_text": "Child calls use a generated exact-major reference and typed mapper and reducer, so runtime data cannot choose an arbitrary definition.",
       "worked_example": "Replace evidenceSearch.V1 with a string graph ID read from input; checking rejects both dynamic selection and the missing typed contract mapping.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -113,7 +113,7 @@
     },
     {
       "id": "WF-CATEGORY-005",
-      "title": "WF-CATEGORY-005 \u2014 A child shares the parent's remaining resource",
+      "title": "WF-CATEGORY-005 — A child shares the parent's remaining resource",
       "explanation_text": "A child shares the parent's remaining resource envelope and can tighten it, but cannot regain time, calls, transitions, or other budget the parent no longer has.",
       "worked_example": "Call a child with ten model calls requested when the parent has three remaining; the child resolves to at most three rather than ten.",
       "evidence": [
@@ -135,13 +135,13 @@
     },
     {
       "id": "WF-CATEGORY-006",
-      "title": "WF-CATEGORY-006 \u2014 A child terminal failure remains a typed",
+      "title": "WF-CATEGORY-006 — A child terminal failure remains a typed",
       "explanation_text": "A child terminal failure remains a typed outcome at the call boundary; the parent either handles or propagates it and cannot silently report success.",
       "worked_example": "Make resolve-issue fail validation; the orchestrator call node records failed and its success merge does not run. The recorded result makes the WF-CATEGORY-006 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -154,7 +154,7 @@
         "given": "A called child graph terminates with a structured validation failure.",
         "when": "Control returns to the parent call node. The action is evaluated under the exact WF-CATEGORY-006 rule.",
         "observe": "Merge invocation, parent route, and terminal statuses are recorded.",
-        "expect": "The success merger is skipped and the failure remains visible to or propagates from the parent.",
+        "expect": "The success reducer is skipped and the failure remains visible to or propagates from the parent.",
         "id": "WF-SCENARIO-EVIDENCE-CATEGORY-006",
         "assertion_id": "WF-ASSERT-CATEGORY-006"
       }

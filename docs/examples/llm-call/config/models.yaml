@@ -1,0 +1,13 @@
+schema_version: "0.1.0-draft"
+profiles:
+  assistant:
+    provider: ollama
+    model: ripple-preview:latest
+    parameters:
+      temperature: 0
+      max_output_tokens: 256
+    timeout: 2m
+    retry_ceiling: 1
+    token_ceiling: 4096
+    cost_ceiling_microunits: 0
+    response_contract: required

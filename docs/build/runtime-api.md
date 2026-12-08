@@ -1,79 +1,116 @@
 ---
-title: Runtime API
-summary: How callers start, inspect, control, and follow runs through a small transport-neutral interface.
+title: Runtime API Guide
+summary: How Go callers, CLI commands, and HTTP services start, control, approve, resume, and stream Wayfoundry runs through one transport-neutral interface.
 status: validated
 audience: application developers, transport implementers, and operators
 normative: false
 requirements: ["WF-API-001", "WF-API-002", "WF-API-003", "WF-API-004", "WF-API-005", "WF-API-006", "WF-API-007"]
 ---
 
-# Runtime API
+# Runtime API Guide
 
-> **Explanatory, non-normative.** Wayfoundry and this application programming interface (API) are proposed and unimplemented. If this page and the specification differ, the specification wins.
+<div class="wf-prologue" markdown="1">
 
-## What is it?
+This guide explains the **Wayfoundry Runtime API** — the small, transport-neutral set of eight operations shared by Go callers, CLI commands, and HTTP or gRPC servers.
 
-The runtime API is the small boundary through which another program starts a run, reads its current view, requests cancellation, handles approvals, resumes suspended work, inspects history, or follows new events. It describes operations and data, not a particular network protocol. A command-line interface, an in-process Go adapter, and a remote service can expose the same behavior without changing workflow meaning.
+After reading this guide, you will know:
 
-The proposed operations are `StartRun`, `GetRun`, `CancelRun`, `ListReadyApprovals`, `DecideApproval`, `ResumeRun`, `InspectRun`, and `StreamEvents`. Each accepts or returns versioned data transfer objects (DTOs): validated records intended to cross a process or language boundary. Internal scheduler work, database handles, checkpoints, and provider clients never become public API values.
+- All eight lifecycle operations (`StartRun`, `GetRun`, `CancelRun`, `ListReadyApprovals`, `DecideApproval`, `ResumeRun`, `InspectRun`, `StreamEvents`).
+- How authenticated principals and idempotency keys make retries safe over unreliable networks.
+- What `StartRun` guarantees upon acceptance — and how `acceptance_unknown` handles dropped connections honestly.
+- How `StreamEvents` distinguishes catching up (`current_end`) from trimmed history (`retention_lost`).
+- How safe public failures carry stable machine codes, correlation IDs, and retry hints without leaking secrets.
 
-## Why does it exist?
+</div>
 
-A durable workflow needs a precise acceptance boundary. A caller must know whether a request was rejected, durably accepted, repeated safely, or left ambiguous by an infrastructure failure. The same boundary also keeps transport choices from leaking into graph contracts and gives automation one stable way to inspect progress.
+!!! info "Explanatory, non-normative"
+    This guide explains the Runtime API in plain English. Official normative rules live in the [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-API-001`–`007`), [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md), and [Persistence and Recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md).
 
-Without this interface, every server or command could invent different meanings for “started,” “cancelled,” “resume,” or “current state.” That would make clients, recovery, and visualizations disagree.
+---
 
-## What do I write or configure?
+## 1. Eight Transport-Neutral Operations
 
-Callers provide the exact graph identifier, contract-valid input, an authenticated principal, and a caller-chosen idempotency key for each mutation. A **principal** is the verified person or service on whose authority the request acts. An **idempotency key** names one logical request: repeating it with the same canonical arguments returns the original acceptance result, while reusing it for different arguments is a conflict.
+Whether you invoke Wayfoundry in-process from Go, via the `wayfoundry` CLI, or through an HTTP service wrapper, the runtime exposes the exact same eight operations:
 
-A typical proposed interaction is:
+| Operation | Mutates State? | Purpose |
+| --- | --- | --- |
+| **`StartRun`** | Yes | Validates input, permissions, limits, and build compatibility, then accepts a new run and returns `workflow_id`, `run_id`, and `accepted_sequence`. |
+| **`GetRun`** | No | Returns a lightweight current run summary (`status`, digests, counts, terminal outcome). |
+| **`CancelRun`** | Yes | Requests clean cancellation of an active or waiting run (never claiming committed external effects were rolled back). |
+| **`ListReadyApprovals`** | No | Lists pending human approval records visible to the authenticated principal. |
+| **`DecideApproval`** | Yes | Records an authenticated `approved` or `rejected` decision bound to a specific `approval_id` and `proposal_digest` (`binding_digest`). |
+| **`ResumeRun`** | Yes | Continues a suspended or approved `L2` run from its last durable checkpoint after verifying definition compatibility. |
+| **`InspectRun`** | No | Returns the full authorized run projection (node visits, edge traversals, tool outcomes, approvals, and artifact metadata). |
+| **`StreamEvents`** | No | Streams gap-free canonical events for a run after a caller-supplied `(run_id, after_sequence)` cursor. |
+
+Every operation exchanges plain, validated data records — never raw SQLite handles, internal scheduler queues, private checkpoints, or adapter credentials.
+
+---
+
+## 2. Authenticated Principals and Idempotency Keys
+
+Over any real network, a client can send `StartRun` or `DecideApproval`, lose its connection before receiving the reply, and wonder: *"Did my request go through? If I retry, will I start two runs?"*
+
+Wayfoundry solves this by requiring every mutating operation to supply:
+
+1. **An authenticated `principal`** — the verified person or service making the call (for example, `user:ada` with principal class `operator` or `approver`).
+2. **An `idempotency_key`** — a caller-chosen identifier for one logical request (for example, `start-ISSUE-1042`).
+
+Here is how idempotency behaves:
+
+- **Exact repeat (same key + same canonical arguments):** Wayfoundry returns the **original** `workflow_id`, `run_id`, and `accepted_sequence` without creating a duplicate run.
+- **Mismatched repeat (same key + different arguments):** Wayfoundry rejects the call with a `conflict` failure (`retry_hint: "do_not_retry"`) instead of guessing which payload you meant.
+
+---
+
+## 3. Acceptance Guarantees and `acceptance_unknown`
+
+`StartRun` is a real durability acceptance boundary, not an unchecked fire-and-forget queue write:
+
+1. Before accepting, Wayfoundry validates the target `graph_id`, `Input` schema, caller authorization, effective resource limits, build compatibility, and storage health.
+2. Only after the start intent and `run.created` event commit to the configured durability boundary (memory for `L1`, SQLite WAL for `L2`) does `StartRun` return `accepted_sequence: 1`.
+3. If a pre-commit check fails, the client gets a clear rejection (`CONTRACT_VALIDATION_FAILED`, `authorization_denied`, etc.).
+4. If the transport or storage connection drops in the narrow window where commit cannot be proved, the runtime surfaces an explicit **`acceptance_unknown`** error with a `correlation_id`. The caller can safely inspect or retry with the **exact same `idempotency_key`**.
+
+---
+
+## 4. Resumable Event Streaming (`StreamEvents`)
+
+Event consumers only persist two small values: `run_id` and the last `sequence` number processed. To resume listening after a disconnect or restart, call:
+
+```text
+StreamEvents(run_id, after_sequence)
+```
+
+Wayfoundry returns ordered events together with an explicit boundary marker so consumers never confuse two very different conditions:
+
+- **`boundary: "current_end"`, `history_complete: true`:** You have caught up to the latest event recorded so far — keep polling or waiting.
+- **`retention_lost`:** Your requested cursor points older than retained history that was trimmed by retention policy — recover from a projection or external archive rather than assuming "nothing happened."
+
+---
+
+## 5. Typical Call Sequence and Conformance Vectors
+
+A standard client lifecycle holds only `run_id` and its last event `sequence`:
 
 ```text
 StartRun(graph_id, input, principal, idempotency_key)
   -> workflow_id, run_id, accepted_sequence
 
 StreamEvents(run_id, after_sequence)
-  -> ordered event envelopes, current-stream boundary, or retention-loss notice
+  -> ordered events, current_end marker, or retention_lost notice
 
 ListReadyApprovals(principal)
 DecideApproval(approval_id, proposal_digest, decision, principal, idempotency_key)
 GetRun(run_id)
-  -> materialized run projection
+  -> current run summary
 ```
 
-The caller keeps returned stable identifiers and the last consumed event sequence. It does not submit a checkpoint, choose internal work items, or pass runtime objects back into the system. Deployment configuration selects authentication, authorization, persistence, and transport adapters outside graph code.
+### 5.1 API Conformance Vector
 
-## What does Wayfoundry guarantee?
+<span id="api-conformance-vector"></span>
 
-Before accepting a start, the runtime checks graph identity, input, authority, limits, build compatibility, and the selected durability profile. An accepted mutation is tied to a durable intent and event at the level claimed by that profile. If the runtime cannot prove acceptance or rejection, it reports ambiguity explicitly instead of inventing success.
-
-Event streaming resumes after an exact `(run_id, sequence)` cursor. The consumer can distinguish “no newer event yet” from “the requested history is no longer retained.” Public failures carry a stable code, safe message, correlation identifier, retry hint, and relevant entity identifier. Public values remain contract records, stable identifiers, statuses, safe failures, and credential-free artifact references.
-
-The guarantees differ by durability profile. L1 keeps its journal only for the current process, so process loss ends that history. L2 commits accepted mutations to restart-recoverable storage and supports compatible resume. Neither profile turns an external effect into an exactly-once operation.
-
-## What can fail?
-
-- The graph identifier, input contract, principal, or requested action can be invalid or unauthorized.
-- The same idempotency key can be reused with different arguments.
-- Required persistence can be unavailable before a mutation is accepted.
-- A connection can fail at the acceptance boundary, producing an explicit ambiguous result that requires inspection or safe retry.
-- A stream cursor can point beyond the current end, at a different run, or into permanently removed history.
-- An approval can be stale, already decided, addressed to another principal, or bound to a different proposal digest.
-- A resume can be stale or incompatible with the pinned definition, contract, prompt, configuration, or build.
-- Cancellation can arrive while an external effect is in flight; the runtime preserves uncertainty rather than claiming the effect stopped.
-
-## Where is it specified?
-
-- [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md): `WF-API-001` through `WF-API-007` define the transport-neutral operations and boundary.
-- [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md): event cursors, projections, safe failures, and inspection records.
-- [Persistence and Recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md): acceptance commits, idempotency, ownership, approval, cancellation, and resume behavior.
-- [The life of a run](../learn/lifecycle.md) explains run statuses; [Recovery and replay safety](../operate/recovery.md) explains what happens across process loss.
-
-### API conformance vector
-
-The following proposed calls make the examples below concrete. They are a
-design vector for a future conformance client, not executable runtime code.
+These canonical request/response pairs illustrate exact acceptance, idempotency conflict, and event-stream boundary behavior:
 
 ```text
 StartRun(
@@ -92,83 +129,27 @@ StreamEvents(run_id = "019a9f51-...", after_sequence = 41)
 -> {"events":[{"sequence":42}], "boundary":"current_end", "history_complete":true}
 ```
 
-The conformance scenario mutates one property at a time and checks the exact
-assertion tied to that requirement. It never treats the family name or the
-presence of a requirement ID as proof.
+---
 
-<!-- BEGIN GENERATED SEMANTIC REQUIREMENT EVIDENCE -->
-### Requirement evidence
+## 6. Safe Public Failures and What Can Fail
 
-The prose and examples below are rendered from the authored evidence records. The linked specification remains authoritative.
+Every public API error carries a closed machine `code`, a secret-free `safe_message`, a `correlation_id`, an optional `entity_id`, and a `retry_hint` (`retry_with_same_key`, `retry_later`, or `do_not_retry`). Raw stack traces, internal SQL errors, and credentials are never leaked.
 
-#### Supported operations
+Common failure conditions include:
 
-<span id="explanation-wf-api-001"></span>
-**Plain-language explanation.** A caller gets one small, transport-neutral set of operations for the entire run lifecycle: start, read, cancel, approve, resume, inspect, and follow events. An implementation may choose HTTP or an in-process adapter, but it cannot silently omit an operation or change its meaning. This explains [WF-API-001](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-001).
+- Invalid `graph_id`, invalid `Input`, unauthenticated caller, or denied authorization.
+- Reusing an `idempotency_key` with different arguments (`conflict`).
+- Unavailable `L2` storage during start, approval decision, or resume.
+- Ambiguous commit on network drop (`acceptance_unknown` — safely retry with the same key).
+- Stream cursor past the end of the log or into trimmed retention (`retention_lost`).
+- Expired, already-decided, unauthorized, or digest-mismatched approval decisions.
+- Incompatible `definition_digest` or `configuration_digest` when calling `ResumeRun`.
+- Cancelling a run while a mutating external tool is mid-call, leaving the run honestly marked `outcome_unknown`.
 
-<span id="example-wf-api-001"></span>
-**Worked example.** The proposed interface starts issue triage with StartRun, reads progress with StreamEvents, and returns stable records rather than a server object. A conformance client asks for all eight named operations; deleting CancelRun makes the interface check fail with PUBLIC_OPERATION_MISSING.
+---
 
-**Concrete evidence.** [proposed input output](runtime-api.md#api-conformance-vector).
+## 7. Specification Reference and Next Steps
 
-#### Idempotent authenticated mutations
-
-<span id="explanation-wf-api-002"></span>
-**Plain-language explanation.** Every operation that changes state identifies both the authenticated actor and one logical request. A safe repeat with the same key and arguments refers to the original request. Reusing that key for a different request is a conflict, so the runtime never guesses which mutation the caller intended. This explains [WF-API-002](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-002).
-
-<span id="example-wf-api-002"></span>
-**Worked example.** Ada repeats StartRun with start-ISSUE-1042 and identical canonical input, so both calls return the same workflow and run identifiers. A second call keeps the key but changes issue_id; its exact output is a conflict failure instead of a second run.
-
-**Concrete evidence.** [proposed input output](runtime-api.md#api-conformance-vector).
-
-#### Start acceptance checks
-
-<span id="explanation-wf-api-003"></span>
-**Plain-language explanation.** Starting a run is an acceptance boundary, not just a queue write. Before accepting work, Wayfoundry checks the selected graph, input shape, caller authority, effective limits, build, and required storage. The accepted identity remains stable when the caller safely repeats the same request. This explains [WF-API-003](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-003).
-
-<span id="example-wf-api-003"></span>
-**Worked example.** The proposed input selects the compiled issue-triage graph and supplies its required issue_id. The successful output contains one UUIDv7 workflow identifier and one UUIDv7 run identifier. Removing issue_id causes CONTRACT_VALIDATION_FAILED before either identifier is accepted.
-
-**Concrete evidence.** [proposed input output](runtime-api.md#api-conformance-vector).
-
-#### Unambiguous acceptance
-
-<span id="explanation-wf-api-004"></span>
-**Plain-language explanation.** A successful mutation response means its intent and matching event reached the durability boundary promised by the selected profile. A definite pre-commit failure reports rejection. If a connection dies where neither fact can be proved, the response says acceptance is ambiguous so the caller can inspect or repeat safely. This explains [WF-API-004](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-004).
-
-<span id="example-wf-api-004"></span>
-**Worked example.** StartRun returns accepted_sequence 1 only after the matching start intent and event commit. If the reply is lost after that commit, the client receives acceptance_unknown with a correlation identifier, then reuses its idempotency key to recover the original run instead of creating another one.
-
-**Concrete evidence.** [proposed input output](runtime-api.md#api-conformance-vector).
-
-#### Resumable event streams
-
-<span id="explanation-wf-api-005"></span>
-**Plain-language explanation.** Event consumers save a run identifier and the last sequence they processed. A later stream request continues after that exact position. The response separately describes a temporary current end and a permanent retention gap, because waiting is correct for the first condition and recovery from another source is required for the second. This explains [WF-API-005](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-005).
-
-<span id="example-wf-api-005"></span>
-**Worked example.** The checked-in issue-triage event journal contains ordered sequence numbers. Asking for events after sequence 41 returns sequence 42 and a current_end boundary. Asking for a sequence older than retained history returns retention_lost; it does not return an empty list that could be mistaken for nothing new yet.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/fixtures/events.json).
-
-#### Safe public failures
-
-<span id="explanation-wf-api-006"></span>
-**Plain-language explanation.** Every public failure has the same useful, transport-independent facts: a stable code, a message safe to show, a correlation identifier, retry guidance, and the relevant entity. An HTTP status or Go error can carry that record, but cannot replace it, so clients do not depend on one transport's conventions. This explains [WF-API-006](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-006).
-
-<span id="example-wf-api-006"></span>
-**Worked example.** The conflicting StartRun call returns all five fields: conflict, a safe explanation, corr-24, do_not_retry, and the run identifier. Removing retry_hint from that response makes contract validation fail even if an HTTP adapter would otherwise return status 409.
-
-**Concrete evidence.** [proposed input output](runtime-api.md#api-conformance-vector).
-
-#### Portable public records
-
-<span id="explanation-wf-api-007"></span>
-**Plain-language explanation.** Process and language boundaries carry only versioned contract records and stable public references. Scheduler work, checkpoint internals, storage handles, generated registry objects, provider clients, and other live runtime objects stay inside the implementation. This keeps clients portable and prevents privileged internals from becoming an accidental remote API. This explains [WF-API-007](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-api-007).
-
-<span id="example-wf-api-007"></span>
-**Worked example.** The successful start output contains strings and an integer that any contract client can validate. A mutated response that adds a NodeContext pointer, checkpoint-store handle, or provider client is rejected as PUBLIC_RUNTIME_OBJECT_FORBIDDEN; the caller receives no serializable version of those objects.
-
-**Concrete evidence.** [proposed input output](runtime-api.md#api-conformance-vector).
-
-<!-- END GENERATED SEMANTIC REQUIREMENT EVIDENCE -->
+- **Normative specifications:** [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-API-001`–`007`), [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md), and [Persistence and Recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md).
+- **Requirement evidence:** [Runtime API Guide requirements](../reference/conformance/REQUIREMENT_EVIDENCE.md#guide-runtime-api) in the Requirement Evidence Catalog.
+- **Continue reading:** Learn how builds prove their safety and durability claims in [Testing & Conformance](conformance.md).

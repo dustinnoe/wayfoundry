@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-ERROR-001",
-      "title": "WF-ERROR-001 \u2014 Graphs end with one of five domain",
+      "title": "WF-ERROR-001 — Graphs end with one of five domain",
       "explanation_text": "Graphs end with one of five domain outcomes: success, no qualifying result, failure, partial completion, or uncertain external completion. Run cancellation describes pursuit stopping and does not claim prior effects were undone.",
       "worked_example": "A cancelled run with a possibly committed issue creation ends outcome_unknown, while a search finding nothing can end empty without a failure.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -31,7 +31,7 @@
     },
     {
       "id": "WF-ERROR-002",
-      "title": "WF-ERROR-002 \u2014 Every failure belongs to one closed kind",
+      "title": "WF-ERROR-002 — Every failure belongs to one closed kind",
       "explanation_text": "Every failure belongs to one closed kind shared across tools, graphs, persistence, and public interfaces. Stable categories let policy and clients react without parsing messages.",
       "worked_example": "An invalid input is validation, a denied grant is authorization, an exhausted counter is budget_exhausted, and a stale build is incompatible_definition.",
       "evidence": [
@@ -41,7 +41,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/failure.json"
+          "target": "docs/reference/schemas/failure.schema.json"
         }
       ],
       "scenario": {
@@ -57,13 +57,13 @@
     },
     {
       "id": "WF-ERROR-003",
-      "title": "WF-ERROR-003 \u2014 A failure carries a stable kind code",
+      "title": "WF-ERROR-003 — A failure carries a stable kind code",
       "explanation_text": "A failure carries a stable kind, code, safe message, retryability, bounded safe details, and at most one bounded cause chain. Execution identity remains in the containing record so duplicated fields cannot disagree.",
       "worked_example": "The golden failure names its safe code and retryability while the event envelope identifies the node attempt. The failure does not repeat a conflicting node ID.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/failure.json"
+          "target": "docs/reference/schemas/failure.schema.json"
         },
         {
           "kind": "artifact",
@@ -83,7 +83,7 @@
     },
     {
       "id": "WF-ERROR-004",
-      "title": "WF-ERROR-004 \u2014 Partial completion proves both completed and unmet",
+      "title": "WF-ERROR-004 — Partial completion proves both completed and unmet",
       "explanation_text": "Partial completion proves both completed and unmet promises. Unknown outcome means an external effect may or may not have happened. Neither state is ordinary success or ordinary failure.",
       "worked_example": "If an artifact is committed but issue creation fails, the graph can be partially_completed. If issue creation loses acknowledgement, it becomes outcome_unknown instead.",
       "evidence": [
@@ -105,7 +105,7 @@
     },
     {
       "id": "WF-ERROR-005",
-      "title": "WF-ERROR-005 \u2014 Only rate limits timeouts and deliberately classified",
+      "title": "WF-ERROR-005 — Only rate limits timeouts and deliberately classified",
       "explanation_text": "Only rate limits, timeouts, and deliberately classified dependency failures start as transient. A tool or adapter can be more conservative, but broader retries require a tested policy rather than optimism.",
       "worked_example": "A read timeout can enter retry policy, while validation and authorization failures cannot. An adapter may mark a specific dependency failure permanent.",
       "evidence": [
@@ -127,13 +127,13 @@
     },
     {
       "id": "WF-ERROR-006",
-      "title": "WF-ERROR-006 \u2014 An unhandled panic is a runtime bug",
+      "title": "WF-ERROR-006 — An unhandled panic is a runtime bug",
       "explanation_text": "An unhandled panic is a runtime bug. Corrupt persisted data is classified by who owns the broken dependency or definition, while diagnostics retain correlation without exposing unsafe content.",
       "worked_example": "A panic in a node becomes bug with a safe correlation ID. A checkpoint incompatible with its pinned contract becomes incompatible_definition rather than an arbitrary internal error.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/failure.json"
+          "target": "docs/reference/schemas/failure.schema.json"
         },
         {
           "kind": "planned_fixture",

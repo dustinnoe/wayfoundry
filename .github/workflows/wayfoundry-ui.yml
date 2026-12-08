@@ -1,0 +1,49 @@
+name: WayFoundry-UI CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wayfoundry-ui/**"
+      - ".github/workflows/wayfoundry-ui.yml"
+  pull_request:
+    paths:
+      - "wayfoundry-ui/**"
+      - ".github/workflows/wayfoundry-ui.yml"
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: wayfoundry-ui/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify zero Go dependency on wayfoundry module
+        working-directory: wayfoundry-ui
+        run: |
+          if grep -E 'github\.com/dustinnoe/wayfoundry/wayfoundry([[:space:]]|$)' go.mod; then
+            echo "wayfoundry-ui/go.mod must not depend on wayfoundry"
+            exit 1
+          fi
+
+      - name: Run Go tests (source, server, CLI, offline asset check)
+        working-directory: wayfoundry-ui
+        run: go test -race -v ./...
+
+      - name: Run client-side viewer fixture and cycle-layout tests
+        working-directory: wayfoundry-ui
+        run: node scripts/test_viewer.cjs
+
+      - name: Build standalone wayfoundry-ui binary
+        working-directory: wayfoundry-ui
+        run: |
+          go build -o wayfoundry-ui ./cmd/wayfoundry-ui
+          ./wayfoundry-ui version

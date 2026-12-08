@@ -19,7 +19,7 @@ This family-level matrix points to scenario anchors in [SCENARIO_CATALOG.json](S
 | COMPILER, GENERATOR, MANIFEST | L1 | `WF-SCENARIO-COMPILER-DUPLICATE-001`, `WF-SCENARIO-GENERATOR-DETERMINISTIC-001`, `WF-SCENARIO-MANIFEST-VALID-001` |
 | EVENT, INSPECT, VISUAL | L1 | `WF-SCENARIO-EVENT-VALID-001`, `WF-SCENARIO-RUN-PROJECTION-VALID-001`, `WF-SCENARIO-INSPECT-HISTORY-001`, `WF-SCENARIO-VISUAL-MANIFEST-001` |
 | PERSIST, APPROVAL, RECOVERY, MIGRATION, FAULT | L2 | `WF-SCENARIO-PERSIST-ATOMIC-001`, `WF-SCENARIO-APPROVAL-VALID-001`, `WF-SCENARIO-RECOVERY-CHECKPOINT-VALID-001`, `WF-SCENARIO-MIGRATION-CHECKPOINT-001`, `WF-SCENARIO-FAULT-LOST-ACK-001` |
-| SCHEDULE | L1/L2; explicit L3 non-claim | `WF-SCENARIO-SCHEDULE-LEASE-001`, `WF-SCENARIO-ACCEPT-L3-NO-CLAIM` |
+| SCHEDULE | L1/L2 (single-process) | `WF-SCENARIO-SCHEDULE-LEASE-001`, `WF-SCENARIO-ACCEPT-SINGLE-PROCESS-BOUNDARY` |
 | CONFORMANCE | Claimed level | `WF-SCENARIO-CONFORMANCE-CLAIM-001` |
 
 The acceptance scenarios named `WF-SCENARIO-ACCEPT-*` exercise the complete control-flow set, randomized completion order, contract and persisted-state failures, outcome distinctions, capability closure, approval decisions, artifact ordering, durable effect recovery, cancellation, crash windows, compatibility mismatches, and observation privacy. The `WF-SCENARIO-COMPAT-*` scenarios provide the targeted evidence anchors used by the core compatibility matrix.

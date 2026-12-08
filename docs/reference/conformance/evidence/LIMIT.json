@@ -50,16 +50,16 @@
     {
       "id": "WF-LIMIT-003",
       "title": "WF-LIMIT-003 \u2014 Every durably accepted node attempt spends one",
-      "explanation_text": "Every durably accepted node attempt spends one transition, including retries, branches, loops, and child graphs. The shared parent counter prevents composition from hiding work.",
+      "explanation_text": "One graph transition is charged whenever a node attempt is durably accepted into running, including failed and retried attempts. Child graphs consume the same inherited counters and cannot start when the transition budget is exhausted.",
       "worked_example": "A failed search attempt and its retry cost two transitions. A called Context Graph spends transitions from the orchestrator's remaining total.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -68,7 +68,7 @@
         "given": "The parent has no transitions remaining when a child node becomes ready.",
         "when": "The scheduler attempts to accept that node into running.",
         "observe": "Starting the attempt would exceed the shared parent transition counter.",
-        "expect": "The attempt never starts and reports budget_exhausted for this run.",
+        "expect": "One transition is charged per admitted node attempt across parent and child graphs, and execution stops when the transition budget is exhausted.",
         "id": "WF-SCENARIO-EVIDENCE-LIMIT-003",
         "assertion_id": "WF-ASSERT-LIMIT-003"
       }
@@ -81,11 +81,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         }
       ],
       "scenario": {
@@ -107,7 +107,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -133,11 +133,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/learn/lifecycle.md#evidence-vector-wf-limit-006-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-limit-006-2",
           "text": "accept a run with resolved size and count limits -> run record pins state, value, collection, event-size, transition, model-call, tool-call, retry, concurrency, and wall-clock limits plus configuration digest"
         }
       ],

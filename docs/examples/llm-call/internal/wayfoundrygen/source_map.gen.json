@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1.0-draft",
+  "definition_digest": "sha256:55f0865d972721ba997afbb5fe7c11026bcaa1c1222ec21e946dd2334588114a",
+  "entries": {
+    "demo/context/ask-llm/v1": {
+      "path": "app/contexts/ask_llm/v1/graph.go",
+      "start_line": 6,
+      "start_column": 1,
+      "end_line": 12,
+      "end_column": 2,
+      "digest": "sha256:1126a566429614f21f340157fa0746e2ac35e818e36f915d0ffa8c44cf94a734"
+    },
+    "demo/context/ask-llm/v1#ask_model": {
+      "path": "app/contexts/ask_llm/v1/nodes.go",
+      "start_line": 19,
+      "start_column": 1,
+      "end_line": 28,
+      "end_column": 2,
+      "digest": "sha256:b658b56e2b034bb484f1dfbbc2809ce258e69f5d9ea1720e747b1a03ade31dbd"
+    },
+    "demo/context/ask-llm/v1#present_answer": {
+      "path": "app/contexts/ask_llm/v1/nodes.go",
+      "start_line": 31,
+      "start_column": 1,
+      "end_line": 33,
+      "end_column": 2,
+      "digest": "sha256:b658b56e2b034bb484f1dfbbc2809ce258e69f5d9ea1720e747b1a03ade31dbd"
+    }
+  }
+}

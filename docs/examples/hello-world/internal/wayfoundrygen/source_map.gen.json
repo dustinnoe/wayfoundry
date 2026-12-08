@@ -1,0 +1,38 @@
+{
+  "schema_version": "0.1.0-draft",
+  "definition_digest": "sha256:4d095fb22483d454065989e694397b60af223b809c4de965171797eff286609e",
+  "entries": {
+    "hello/task/greet/v1": {
+      "path": "app/tasks/greet/v1/graph.go",
+      "start_line": 6,
+      "start_column": 1,
+      "end_line": 12,
+      "end_column": 2,
+      "digest": "sha256:eff50946b09719b3a68ec1f360fa41e3354eb299e8772bfff890099e0a9f89dd"
+    },
+    "hello/task/greet/v1#build_greeting": {
+      "path": "app/tasks/greet/v1/nodes.go",
+      "start_line": 18,
+      "start_column": 1,
+      "end_line": 26,
+      "end_column": 2,
+      "digest": "sha256:f024684d21f96f9544214364e2eced27c9e5691d0fd1e287fed882fd8cf71888"
+    },
+    "hello/task/greet/v1#normalize_name": {
+      "path": "app/tasks/greet/v1/nodes.go",
+      "start_line": 12,
+      "start_column": 1,
+      "end_line": 15,
+      "end_column": 2,
+      "digest": "sha256:f024684d21f96f9544214364e2eced27c9e5691d0fd1e287fed882fd8cf71888"
+    },
+    "hello/task/greet/v1#present_greeting": {
+      "path": "app/tasks/greet/v1/nodes.go",
+      "start_line": 29,
+      "start_column": 1,
+      "end_line": 34,
+      "end_column": 2,
+      "digest": "sha256:f024684d21f96f9544214364e2eced27c9e5691d0fd1e287fed882fd8cf71888"
+    }
+  }
+}

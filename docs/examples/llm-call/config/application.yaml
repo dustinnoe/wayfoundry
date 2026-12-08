@@ -1,0 +1,16 @@
+schema_version: "0.1.0-draft"
+application_id: demo
+runtime_spec_version: "0.1.0-draft"
+limits:
+  wall_clock: 3m
+  transitions: 16
+  model_calls: 4
+  tool_calls: 0
+  concurrency: 1
+  retries: 2
+model_providers:
+  ollama:
+    driver: ollama
+    endpoint: http://localhost:11434
+    allow_insecure_connection: true
+    timeout: 2m

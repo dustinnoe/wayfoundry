@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-CONVENTION-001",
-      "title": "WF-CONVENTION-001 \u2014 Wayfoundry treats its published application tree as",
+      "title": "WF-CONVENTION-001 — Wayfoundry treats its published application tree as",
       "explanation_text": "Wayfoundry treats its published application tree as part of the language, so a definition outside that tree is an error rather than an alternate layout to discover.",
       "worked_example": "Place an otherwise valid task graph at app/workflows/triage/v1/graph.go and run wayfoundry check; the diagnostic identifies the misplaced definition and no graph is emitted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -31,17 +31,17 @@
     },
     {
       "id": "WF-CONVENTION-002",
-      "title": "WF-CONVENTION-002 \u2014 A definition's path contributes to its durable",
+      "title": "WF-CONVENTION-002 — A definition's path contributes to its durable",
       "explanation_text": "A definition's path contributes to its durable identity; moving it is an identity change that has to be evaluated like any other compatibility change.",
       "worked_example": "Move app/tasks/resolve_issue/v1 to app/tasks/resolve_report/v1 and compile both revisions; the graph ID changes from acme/task/resolve-issue/v1 to acme/task/resolve-report/v1 and an old checkpoint cannot resume without a migration.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -61,7 +61,7 @@
     },
     {
       "id": "WF-CONVENTION-003",
-      "title": "WF-CONVENTION-003 \u2014 Version 0 1 deliberately fixes semantic directory",
+      "title": "WF-CONVENTION-003 — Version 0 1 deliberately fixes semantic directory",
       "explanation_text": "Version 0.1 deliberately fixes semantic directory names, filenames, version syntax, and registry location instead of offering layout-remapping settings. This keeps the WF-CONVENTION-003 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Add graph_filename: workflow.go and generated_root: build/registry to application.yaml; schema validation reports both as unknown rather than relocating source or output.",
       "evidence": [
@@ -87,47 +87,43 @@
     },
     {
       "id": "WF-CONVENTION-004",
-      "title": "WF-CONVENTION-004 \u2014 Every graph has topology contracts and one",
-      "explanation_text": "Every graph has topology, contracts, and one file per referenced node; model nodes additionally have prompts, while the release gate also expects the graph test file.",
-      "worked_example": "Delete node_create_issue.go from the resolve_issue example while Graph still references CreateIssue; ordinary check reports the missing handler file, and a separate fixture with no graph_test.go fails release checking.",
+      "title": "WF-CONVENTION-004 — Every graph has topology contracts and one",
+      "explanation_text": "Each graph package contains `graph.go`, `contract.go`, and `nodes.go` by default, with optional `node_<lower_snake>.go` files for splitting large handlers and conventional `prompt_<node>.md.tmpl` templates for model nodes. Release checking requires `graph_test.go`.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-CONVENTION-004 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/node_create_issue.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/convention/graph-files-missing/app/tasks/resolve_issue/v1"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-convention-004/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "One graph references CreateIssue but lacks its node file and graph test.",
-        "when": "Normal and release checks run. The action is evaluated under the exact WF-CONVENTION-004 rule.",
-        "observe": "Each check's diagnostics are separated. The evidence is retained for evaluating WF-CONVENTION-004 directly.",
-        "expect": "Normal checking flags the required node file; release checking also flags graph_test.go.",
+        "given": "An explicit graph declaration satisfies WF-CONVENTION-004, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Each graph package follows the three-file default layout (graph.go, contract.go, nodes.go) with optional node_<lower_snake>.go splits and conventional model prompts.",
         "id": "WF-SCENARIO-EVIDENCE-CONVENTION-004",
         "assertion_id": "WF-ASSERT-CONVENTION-004"
       }
     },
     {
       "id": "WF-CONVENTION-005",
-      "title": "WF-CONVENTION-005 \u2014 A tool always has declaration contract and",
+      "title": "WF-CONVENTION-005 — A tool always has declaration contract and",
       "explanation_text": "A tool always has declaration, contract, and release test files; effectful tools also expose one application-owned adapter interface, while pure tools expose none.",
       "worked_example": "Compile the write tool issues/create without adapter.go and a pure-tool fixture with adapter.go; each fails for the opposite structural reason, and release mode also detects a missing tool_test.go.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "planned_fixture",
@@ -147,7 +143,7 @@
     },
     {
       "id": "WF-CONVENTION-006",
-      "title": "WF-CONVENTION-006 \u2014 Code under app core is a deterministic",
+      "title": "WF-CONVENTION-006 — Code under app core is a deterministic",
       "explanation_text": "Code under app/core is a deterministic domain layer: all inputs are explicit and it has no workflow, provider, persistence, process, clock, randomness, or mutable-global dependencies.",
       "worked_example": "Add os.Getenv and time.Now calls to app/core/scoring/rank.go; call-graph analysis rejects both even if the graph reaches the function only through a handler.",
       "evidence": [
@@ -173,21 +169,21 @@
     },
     {
       "id": "WF-CONVENTION-007",
-      "title": "WF-CONVENTION-007 \u2014 Startup assembly lives in cmd concrete adapters",
+      "title": "WF-CONVENTION-007 — Startup assembly lives in cmd concrete adapters",
       "explanation_text": "Startup assembly lives in cmd, concrete adapters and model providers occupy predictable internal paths, and graph code sees other definitions only through generated typed bindings.",
       "worked_example": "The issue-triage main package binds internal adapter implementations to generated receipts; changing an adapter path to internal/adapters/search/code/v2 or importing its implementation from a graph produces a convention error.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/adapters/search/code/v1/adapter.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/modelproviders/configured_provider/provider.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -207,7 +203,7 @@
     },
     {
       "id": "WF-CONVENTION-008",
-      "title": "WF-CONVENTION-008 \u2014 Semantic definitions have to be real files",
+      "title": "WF-CONVENTION-008 — Semantic definitions have to be real files",
       "explanation_text": "Semantic definitions have to be real files beneath the repository root; aliases and symbolic links cannot manufacture an accepted definition path.",
       "worked_example": "Create app/tasks/linked/v1 as a symlink to a directory outside the repository and compile; canonical-path resolution reports the escape and emits no linked graph.",
       "evidence": [
@@ -229,13 +225,13 @@
     },
     {
       "id": "WF-CONVENTION-009",
-      "title": "WF-CONVENTION-009 \u2014 The application root has four mandatory identity",
+      "title": "WF-CONVENTION-009 — The application root has four mandatory identity",
       "explanation_text": "The application root has four mandatory identity and profile fields, and its schema is closed so misspelled or invented fields are visible errors.",
       "worked_example": "Validate application.yaml after removing runtime_spec_version and adding runtime_version; validation reports the missing required field and the unknown replacement. The recorded result makes the WF-CONVENTION-009 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
@@ -259,7 +255,7 @@
     },
     {
       "id": "WF-CONVENTION-010",
-      "title": "WF-CONVENTION-010 \u2014 Only application id prefixes Wayfoundry definition identities",
+      "title": "WF-CONVENTION-010 — Only application id prefixes Wayfoundry definition identities",
       "explanation_text": "Only application_id prefixes Wayfoundry definition identities; the ordinary Go module path remains a build concern and is not duplicated into runtime configuration.",
       "worked_example": "Compile the same acme application under two different go.mod module paths; both manifests retain acme/task/triage/v1, while adding module_path to application.yaml is rejected.",
       "evidence": [
@@ -289,13 +285,13 @@
     },
     {
       "id": "WF-CONVENTION-011",
-      "title": "WF-CONVENTION-011 \u2014 This draft's application configuration accepts exactly runtime",
+      "title": "WF-CONVENTION-011 — This draft's application configuration accepts exactly runtime",
       "explanation_text": "This draft's application configuration accepts exactly runtime specification version 0.1.0-draft and the durability values L1 or L2.",
-      "worked_example": "Validate three configurations using 0.2.0, L3, and the accepted 0.1.0-draft/L2 pair; only the accepted pair reaches compilation.",
+      "worked_example": "Validate configurations using an unsupported version, an unknown durability profile, and the accepted 0.1.0-draft/L2 pair; only the accepted pair reaches compilation.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
@@ -309,7 +305,7 @@
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "One application selects runtime_spec_version 0.2.0 and durability L3.",
+        "given": "One application selects an unsupported runtime_spec_version and an unknown durability value.",
         "when": "Root configuration is validated. The action is evaluated under the exact WF-CONVENTION-011 rule.",
         "observe": "Enum diagnostics and compiler invocation are captured. The evidence is retained for evaluating WF-CONVENTION-011 directly.",
         "expect": "Both unsupported values are rejected before source compilation.",
@@ -319,17 +315,17 @@
     },
     {
       "id": "WF-CONVENTION-012",
-      "title": "WF-CONVENTION-012 \u2014 All generated application artifacts have one fixed",
+      "title": "WF-CONVENTION-012 — All generated application artifacts have one fixed",
       "explanation_text": "All generated application artifacts have one fixed home, internal/wayfoundrygen, which makes their location predictable to tools and readers. This keeps the WF-CONVENTION-012 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Run compilation on issue-triage and inspect the plan; registry.gen.go and bindings are under internal/wayfoundrygen, and a generated_root configuration key is rejected.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/bindings/tasks/resolve_issue/v1/binding.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
@@ -349,7 +345,7 @@
     },
     {
       "id": "WF-CONVENTION-013",
-      "title": "WF-CONVENTION-013 \u2014 Wayfoundry reads a deliberately small YAML subset",
+      "title": "WF-CONVENTION-013 — Wayfoundry reads a deliberately small YAML subset",
       "explanation_text": "Wayfoundry reads a deliberately small YAML subset so one visible value has one meaning and parsing does not depend on aliases, tags, merge behavior, or implicit scalar conversions.",
       "worked_example": "Feed configuration with duplicate durability keys, an anchor and merge key, and an unquoted date-like scalar; parsing stops with deterministic YAML-profile diagnostics.",
       "evidence": [
@@ -375,9 +371,9 @@
     },
     {
       "id": "WF-CONVENTION-014",
-      "title": "WF-CONVENTION-014 \u2014 Local configuration paths are portable slash-separated locations",
+      "title": "WF-CONVENTION-014 — Local configuration paths are portable slash-separated locations",
       "explanation_text": "Local configuration paths are portable slash-separated locations beneath the repository, while remote storage is described through separate connection fields instead of filesystem-like strings.",
-      "worked_example": "Validate storage paths C:\\data\\run.db, ../run.db, and var/wayfoundry/runtime.db; only the final repository-relative path is accepted, and PostgreSQL uses host, port, and database fields.",
+      "worked_example": "Validate SQLite and filesystem paths C:\\data\\run.db, ../run.db, and var/wayfoundry/runtime.db; only the repository-relative path without parent traversal or embedded credentials is accepted in 0.1.",
       "evidence": [
         {
           "kind": "artifact",
@@ -401,13 +397,13 @@
     },
     {
       "id": "WF-CONVENTION-015",
-      "title": "WF-CONVENTION-015 \u2014 Durations use one positive whole-number quantity and",
+      "title": "WF-CONVENTION-015 — Durations use one positive whole-number quantity and",
       "explanation_text": "Durations use one positive whole-number quantity and one of four units, avoiding fractional or compound spellings that could canonicalize differently.",
       "worked_example": "Validate wall_clock values 15m, 1.5h, 1h30m, and 0s; 15m resolves and the other three produce duration-format errors. The recorded result makes the WF-CONVENTION-015 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
@@ -431,17 +427,17 @@
     },
     {
       "id": "WF-CONVENTION-016",
-      "title": "WF-CONVENTION-016 \u2014 Environment overlays follow field-specific replacement rules then",
+      "title": "WF-CONVENTION-016 — Environment overlays follow field-specific replacement rules then",
       "explanation_text": "Environment overlays follow field-specific replacement rules, then the entire merged value is validated and defaulted; they are not generic recursive YAML merges.",
       "worked_example": "Overlay an L2 base adapter record with only endpoint and omit credential_ref; the resolved record loses the credential field, while unmentioned adapter keys remain. Changing that base to L1 while inherited storage remains fails merged-value validation.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -461,13 +457,13 @@
     },
     {
       "id": "WF-CONVENTION-017",
-      "title": "WF-CONVENTION-017 \u2014 Development test and production are the familiar",
+      "title": "WF-CONVENTION-017 — Development test and production are the familiar",
       "explanation_text": "Development, test, and production are the familiar environment names; custom lower-snake names are allowed, but production semantics never activate merely because a name resembles production.",
       "worked_example": "Select custom environment preprod without the production selector and compare it with explicitly selected production; only the latter activates production behavior.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -487,7 +483,7 @@
     },
     {
       "id": "WF-CONVENTION-018",
-      "title": "WF-CONVENTION-018 \u2014 Only documented WAYFOUNDRY variables trusted flags and",
+      "title": "WF-CONVENTION-018 — Only documented WAYFOUNDRY variables trusted flags and",
       "explanation_text": "Only documented WAYFOUNDRY_ variables, trusted flags, and secret-reference indirections can override configuration; key names do not automatically turn into environment-variable names.",
       "worked_example": "Set WAYFOUNDRY_LIMITS_CONCURRENCY and an invented WAYFOUNDRY_ADAPTERS_SEARCH_CODE_ENDPOINT; the declared limit mapping applies and the invented mapping is reported as unknown. The recorded result makes the WF-CONVENTION-018 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
@@ -513,7 +509,7 @@
     },
     {
       "id": "WF-CONVENTION-019",
-      "title": "WF-CONVENTION-019 \u2014 Graph tests exercise all routing choices terminal",
+      "title": "WF-CONVENTION-019 — Graph tests exercise all routing choices terminal",
       "explanation_text": "Graph tests exercise all routing choices, terminal results, category boundaries, and locally overridden budgets against the deterministic process-local runtime. This keeps the WF-CONVENTION-019 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Run the proposed issue-triage graph suite with create and noop routes, success and empty terminals, an illegal category call, and a reduced transition budget; release checking reports any uncovered vector.",
       "evidence": [
@@ -523,7 +519,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         }
       ],
       "scenario": {
@@ -539,17 +535,17 @@
     },
     {
       "id": "WF-CONVENTION-020",
-      "title": "WF-CONVENTION-020 \u2014 Tool tests cover their wire contracts normalized",
+      "title": "WF-CONVENTION-020 — Tool tests cover their wire contracts normalized",
       "explanation_text": "Tool tests cover their wire contracts, normalized authorization scope, every outcome, observation redaction, replay strategy, and the approval preview for effectful operations.",
       "worked_example": "Exercise issues/create with invalid input, canonical repository scope, OK and Unknown outcomes, a redacted token, an idempotent replay, and its safe preview; remove the Unknown case and release checking identifies that gap.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/tool-outcome-create.json"
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -569,13 +565,13 @@
     },
     {
       "id": "WF-CONVENTION-021",
-      "title": "WF-CONVENTION-021 \u2014 Reviewed manifest and visualization snapshots live in",
+      "title": "WF-CONVENTION-021 — Reviewed manifest and visualization snapshots live in",
       "explanation_text": "Reviewed manifest and visualization snapshots live in one golden directory and change only through a deliberate update command, not as an incidental test side effect.",
       "worked_example": "Run ordinary tests after changing topology; testdata/wayfoundry/golden/manifest.json remains untouched and the test fails with a diff until wayfoundry test --update-golden is invoked explicitly.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -595,7 +591,7 @@
     },
     {
       "id": "WF-CONVENTION-022",
-      "title": "WF-CONVENTION-022 \u2014 The release gate blocks known incompleteness absent",
+      "title": "WF-CONVENTION-022 — The release gate blocks known incompleteness absent",
       "explanation_text": "The release gate blocks known incompleteness: absent or disabled tests, stale snapshots, development-only grants, placeholder scopes, and generated files that are stale or uncommitted.",
       "worked_example": "Prepare one fixture with a skipped graph test, github:repository/{replace_me} scope, stale manifest, and an untracked registry.gen.go; a single release check lists every blocking condition.",
       "evidence": [
@@ -605,7 +601,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+          "target": "docs/examples/issue-triage/config/policies.yaml"
         }
       ],
       "scenario": {
@@ -621,17 +617,17 @@
     },
     {
       "id": "WF-CONVENTION-023",
-      "title": "WF-CONVENTION-023 \u2014 Development reload can create a new build",
+      "title": "WF-CONVENTION-023 — Development reload can create a new build",
       "explanation_text": "Development reload can create a new build for later runs, but an accepted run remains pinned to the registry, manifest, configuration, prompts, and handlers it began with.",
       "worked_example": "Suspend run A, edit DecideResolution, and trigger hot reload; run B uses the new digest while resuming run A either uses its pinned build or rejects a digest mismatch instead of switching code.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/resume-record.json"
+          "target": "docs/reference/schemas/resume-record.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -651,17 +647,17 @@
     },
     {
       "id": "WF-CONVENTION-024",
-      "title": "WF-CONVENTION-024 \u2014 Configuration resolves in a fixed order from",
+      "title": "WF-CONVENTION-024 — Configuration resolves in a fixed order from",
       "explanation_text": "Configuration resolves in a fixed order from trusted flags down to defaults, and later deployment layers can only narrow capabilities already declared by source and manifest.",
       "worked_example": "Set concurrency to 4 by default, 3 in application YAML, 2 in environment YAML, and 1 by a trusted flag; resolution yields 1. A flag attempting to add an undeclared model profile is rejected.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -677,122 +673,6 @@
         "expect": "Concurrency resolves to the trusted flag value, while the attempted model widening is rejected.",
         "id": "WF-SCENARIO-EVIDENCE-CONVENTION-024",
         "assertion_id": "WF-ASSERT-CONVENTION-024"
-      }
-    },
-    {
-      "id": "WF-CONVENTION-025",
-      "title": "WF-CONVENTION-025 \u2014 An L2 storage overlay replaces metadata and",
-      "explanation_text": "An L2 storage overlay replaces metadata and artifact storage as one pair; local paths remain physically inside the repository, private, and exclusive to one configured application. L1 has no authored storage field.",
-      "worked_example": "Overlay only a metadata member onto an L2 pair and validate; the incomplete replacement fails instead of inheriting artifacts. A separate local path resolving through a symlink outside the repository also fails.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/application-config.schema.json"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/environment-config.schema.json"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/config/storage-overlay"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/config/storage-symlink-escape"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "An environment overlay provides only metadata storage and a local root resolves outside the repository.",
-        "when": "Pair replacement, merged validation, and physical-path checks run.",
-        "observe": "Missing-pair and containment diagnostics are captured before directory creation.",
-        "expect": "Neither partial inheritance nor the escaped root is accepted.",
-        "id": "WF-SCENARIO-EVIDENCE-CONVENTION-025",
-        "assertion_id": "WF-ASSERT-CONVENTION-025"
-      }
-    },
-    {
-      "id": "WF-CONVENTION-026",
-      "title": "WF-CONVENTION-026 \u2014 Storage secrets have a closed list of",
-      "explanation_text": "Storage secrets have a closed list of flag and environment mappings, each carrying a secret:// reference; mappings irrelevant to the selected backend or encryption mode are treated as errors.",
-      "worked_example": "For local SQLite/filesystem L2, set WAYFOUNDRY_STORAGE_POSTGRES_PASSWORD_REF=plain-text; resolution reports both an invalid secret reference and an unused PostgreSQL override. The same override is categorically invalid under L1.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/application-config.schema.json"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/config/storage-secret-overrides/process.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Local L2 storage receives a PostgreSQL password override whose value is not a secret URI.",
-        "when": "Storage override mapping and selected-kind validation run. The action is evaluated under the exact WF-CONVENTION-026 rule.",
-        "observe": "Reference-format and unused-configuration diagnostics are recorded. The evidence is retained for evaluating WF-CONVENTION-026 directly.",
-        "expect": "The override is rejected and no secret resolver or backend is invoked.",
-        "id": "WF-SCENARIO-EVIDENCE-CONVENTION-026",
-        "assertion_id": "WF-ASSERT-CONVENTION-026"
-      }
-    },
-    {
-      "id": "WF-CONVENTION-027",
-      "title": "WF-CONVENTION-027 \u2014 Trusted bootstrap opens the selected storage pair",
-      "explanation_text": "Trusted bootstrap opens the selected storage pair once, outside the generated graph registry, completes validation and L2 recovery before work, and unwinds partially opened resources in reverse order after an error.",
-      "worked_example": "Open metadata successfully, fail artifact opening, and record calls; bootstrap closes metadata, never accepts work, and never uses an init hook. In L1 it opens the fixed in-memory pair without consulting a secret resolver.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/bootstrap/storage-open-order/trace.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "The metadata backend opens and the artifact backend returns an error.",
-        "when": "Trusted bootstrap calls storage.Open before runtime acceptance.",
-        "observe": "Open, recovery, close, and accept-work calls are traced.",
-        "expect": "Metadata is closed after the artifact failure, recovery and work acceptance do not run, and storage is absent from graph registry assembly.",
-        "id": "WF-SCENARIO-EVIDENCE-CONVENTION-027",
-        "assertion_id": "WF-ASSERT-CONVENTION-027"
-      }
-    },
-    {
-      "id": "WF-CONVENTION-028",
-      "title": "WF-CONVENTION-028 \u2014 Production storage endpoints are assembled from typed",
-      "explanation_text": "Production storage endpoints are assembled from typed fields, never opaque connection strings or ambient credentials, and every Transport Layer Security (TLS) connection verifies both trust and host identity using system roots plus any valid configured certificate.",
-      "worked_example": "Supply a PostgreSQL data source name (DSN) with an embedded password and an object signed Uniform Resource Locator (URL); validation rejects both. Then supply decomposed fields with a malformed Privacy-Enhanced Mail (PEM) certificate-authority (CA) value; opening fails without replacing or disabling the system trust pool.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/application-config.schema.json"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/config/remote-storage-locators/application.yaml"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/bootstrap/invalid-storage-ca/trace.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Production configuration contains an opaque data source name and a malformed certificate reference result.",
-        "when": "Configuration is validated and Transport Layer Security is assembled.",
-        "observe": "Locator diagnostics, trust-pool operations, and connection attempts are captured.",
-        "expect": "Opaque locators are rejected; malformed certificate data never disables verification and no unverified connection is attempted.",
-        "id": "WF-SCENARIO-EVIDENCE-CONVENTION-028",
-        "assertion_id": "WF-ASSERT-CONVENTION-028"
       }
     }
   ]

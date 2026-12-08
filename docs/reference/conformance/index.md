@@ -6,7 +6,7 @@ normative: true
 
 # Conformance reference
 
-Conformance is demonstrated by executable evidence against a declared deployment profile; adopting the package or passing schema validation alone does not establish L1, L2, or L3.
+Conformance is demonstrated by executable evidence against a declared deployment profile; adopting the package or passing schema validation alone does not establish L1 or L2.
 
 - [Scenario catalog](SCENARIO_CATALOG.json) is the machine-readable positive and negative test inventory.
 - [Conformance matrix](CONFORMANCE_MATRIX.md) groups scenario anchors by requirement family and level.
@@ -18,7 +18,7 @@ Conformance is demonstrated by executable evidence against a declared deployment
 - [Issue-triage golden fixtures](../../examples/issue-triage/fixtures/) form one coherent approval, recovery, effect, artifact, and terminal-run history.
 - [Proposed issue-triage source](../../examples/issue-triage/source/) pairs the fixtures with the conventional application layout; it is illustrative and intentionally unimplemented.
 
-Positive scenarios prove the supported path. Negative scenarios must fail closed with the declared stable failure code. L2 and L3 claims additionally require the specified fault injection in the actual persistence and worker topology.
+Positive scenarios prove the supported path. Negative scenarios must fail closed with the declared stable failure code. L2 claims additionally require the specified fault injection in the actual persistence and worker topology.
 
 ## Scenario inventory
 
@@ -82,7 +82,7 @@ and expected behavior.
 | `WF-SCENARIO-NAME-INVALID-001` | L1 | negative | Invalid definition identifier is rejected |
 | `WF-SCENARIO-PERSIST-ATOMIC-001` | L2 | positive | Event append and sequence ownership are atomic |
 | `WF-SCENARIO-PROFILE-DECLARATION-001` | L1 | positive | Deployment profile declares actual capabilities |
-| `WF-SCENARIO-SCHEDULE-LEASE-001` | L3 | negative | 0.1 makes no distributed stale-lease claim |
+| `WF-SCENARIO-SCHEDULE-LEASE-001` | L2 | negative | 0.1 makes no distributed stale-lease claim |
 | `WF-SCENARIO-SECURITY-SECRET-001` | L1 | negative | Secret cannot enter graph state or event data |
 | `WF-SCENARIO-SPEC-PIN-001` | L1 | positive | Runtime pins core specification version and source commit |
 | `WF-SCENARIO-STATE-REDUCER-001` | L1 | positive | Parallel state reduction is deterministic |
@@ -101,7 +101,7 @@ and expected behavior.
 | `WF-SCENARIO-ACCEPT-PROCESS-DEATH-DURABLE-BOUNDARIES` | L2 | positive | Process death at every durable boundary recovers without duplicate certainty |
 | `WF-SCENARIO-ACCEPT-DEFINITION-AND-CONFIG-MISMATCH` | L2 | negative | Definition and configuration mismatches block unsafe resume |
 | `WF-SCENARIO-ACCEPT-OBSERVATION-PRIVACY-REDACTION-GAPS` | L2 | positive | Observation preserves privacy, redaction, and explicit capture gaps |
-| `WF-SCENARIO-ACCEPT-L3-NO-CLAIM` | L2 | negative | The 0.1 profile rejects an L3 distributed-scheduler claim |
+| `WF-SCENARIO-ACCEPT-SINGLE-PROCESS-BOUNDARY` | L2 | negative | The 0.1 profile rejects multi-active distributed-scheduler claims |
 | `WF-SCENARIO-COMPAT-SECURITY-BOUNDARY` | L1 | negative | Untrusted application code is not mislabeled as sandboxed |
 | `WF-SCENARIO-COMPAT-MODEL-PRIVACY-AND-UNCERTAINTY` | L1 | positive | Model calls preserve bounded privacy and outcome uncertainty |
 | `WF-SCENARIO-COMPAT-DEPLOYMENT-EVIDENCE` | L2 | positive | Release claims carry actual immutable deployment evidence |

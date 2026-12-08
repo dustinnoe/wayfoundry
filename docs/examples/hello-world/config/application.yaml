@@ -1,0 +1,11 @@
+schema_version: "0.1.0-draft"
+application_id: hello
+runtime_spec_version: "0.1.0-draft"
+durability: L1
+limits:
+  wall_clock: 1m
+  transitions: 16
+  model_calls: 0
+  tool_calls: 0
+  concurrency: 1
+  retries: 0

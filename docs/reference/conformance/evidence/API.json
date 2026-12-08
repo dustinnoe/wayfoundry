@@ -8,7 +8,12 @@
       "title": "Supported operations",
       "explanation_text": "A caller gets one small, transport-neutral set of operations for the entire run lifecycle: start, read, cancel, approve, resume, inspect, and follow events. An implementation may choose HTTP or an in-process adapter, but it cannot silently omit an operation or change its meaning.",
       "worked_example": "The proposed interface starts issue triage with StartRun, reads progress with StreamEvents, and returns stable records rather than a server object. A conformance client asks for all eight named operations; deleting CancelRun makes the interface check fail with PUBLIC_OPERATION_MISSING.",
-      "evidence": [{"kind": "proposed_input_output", "target": "docs/build/runtime-api.md#api-conformance-vector"}],
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/runtime-api.md#api-conformance-vector"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-001",
         "assertion_id": "WF-ASSERT-API-001",
@@ -25,7 +30,12 @@
       "title": "Idempotent authenticated mutations",
       "explanation_text": "Every operation that changes state identifies both the authenticated actor and one logical request. A safe repeat with the same key and arguments refers to the original request. Reusing that key for a different request is a conflict, so the runtime never guesses which mutation the caller intended.",
       "worked_example": "Ada repeats StartRun with start-ISSUE-1042 and identical canonical input, so both calls return the same workflow and run identifiers. A second call keeps the key but changes issue_id; its exact output is a conflict failure instead of a second run.",
-      "evidence": [{"kind": "proposed_input_output", "target": "docs/build/runtime-api.md#api-conformance-vector"}],
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/runtime-api.md#api-conformance-vector"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-002",
         "assertion_id": "WF-ASSERT-API-002",
@@ -42,7 +52,12 @@
       "title": "Start acceptance checks",
       "explanation_text": "Starting a run is an acceptance boundary, not just a queue write. Before accepting work, Wayfoundry checks the selected graph, input shape, caller authority, effective limits, build, and required storage. The accepted identity remains stable when the caller safely repeats the same request.",
       "worked_example": "The proposed input selects the compiled issue-triage graph and supplies its required issue_id. The successful output contains one UUIDv7 workflow identifier and one UUIDv7 run identifier. Removing issue_id causes CONTRACT_VALIDATION_FAILED before either identifier is accepted.",
-      "evidence": [{"kind": "proposed_input_output", "target": "docs/build/runtime-api.md#api-conformance-vector"}],
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/runtime-api.md#api-conformance-vector"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-003",
         "assertion_id": "WF-ASSERT-API-003",
@@ -59,7 +74,12 @@
       "title": "Unambiguous acceptance",
       "explanation_text": "A successful mutation response means its intent and matching event reached the durability boundary promised by the selected profile. A definite pre-commit failure reports rejection. If a connection dies where neither fact can be proved, the response says acceptance is ambiguous so the caller can inspect or repeat safely.",
       "worked_example": "StartRun returns accepted_sequence 1 only after the matching start intent and event commit. If the reply is lost after that commit, the client receives acceptance_unknown with a correlation identifier, then reuses its idempotency key to recover the original run instead of creating another one.",
-      "evidence": [{"kind": "proposed_input_output", "target": "docs/build/runtime-api.md#api-conformance-vector"}],
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/runtime-api.md#api-conformance-vector"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-004",
         "assertion_id": "WF-ASSERT-API-004",
@@ -76,7 +96,12 @@
       "title": "Resumable event streams",
       "explanation_text": "Event consumers save a run identifier and the last sequence they processed. A later stream request continues after that exact position. The response separately describes a temporary current end and a permanent retention gap, because waiting is correct for the first condition and recovery from another source is required for the second.",
       "worked_example": "The checked-in issue-triage event journal contains ordered sequence numbers. Asking for events after sequence 41 returns sequence 42 and a current_end boundary. Asking for a sequence older than retained history returns retention_lost; it does not return an empty list that could be mistaken for nothing new yet.",
-      "evidence": [{"kind": "artifact", "target": "docs/examples/issue-triage/fixtures/events.json"}],
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/reference/schemas/event-envelope.schema.json"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-005",
         "assertion_id": "WF-ASSERT-API-005",
@@ -93,7 +118,12 @@
       "title": "Safe public failures",
       "explanation_text": "Every public failure has the same useful, transport-independent facts: a stable code, a message safe to show, a correlation identifier, retry guidance, and the relevant entity. An HTTP status or Go error can carry that record, but cannot replace it, so clients do not depend on one transport's conventions.",
       "worked_example": "The conflicting StartRun call returns all five fields: conflict, a safe explanation, corr-24, do_not_retry, and the run identifier. Removing retry_hint from that response makes contract validation fail even if an HTTP adapter would otherwise return status 409.",
-      "evidence": [{"kind": "proposed_input_output", "target": "docs/build/runtime-api.md#api-conformance-vector"}],
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/runtime-api.md#api-conformance-vector"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-006",
         "assertion_id": "WF-ASSERT-API-006",
@@ -110,7 +140,12 @@
       "title": "Portable public records",
       "explanation_text": "Process and language boundaries carry only versioned contract records and stable public references. Scheduler work, checkpoint internals, storage handles, generated registry objects, provider clients, and other live runtime objects stay inside the implementation. This keeps clients portable and prevents privileged internals from becoming an accidental remote API.",
       "worked_example": "The successful start output contains strings and an integer that any contract client can validate. A mutated response that adds a NodeContext pointer, checkpoint-store handle, or provider client is rejected as PUBLIC_RUNTIME_OBJECT_FORBIDDEN; the caller receives no serializable version of those objects.",
-      "evidence": [{"kind": "proposed_input_output", "target": "docs/build/runtime-api.md#api-conformance-vector"}],
+      "evidence": [
+        {
+          "kind": "proposed_input_output",
+          "target": "docs/build/runtime-api.md#api-conformance-vector"
+        }
+      ],
       "scenario": {
         "id": "WF-SCENARIO-EVIDENCE-API-007",
         "assertion_id": "WF-ASSERT-API-007",

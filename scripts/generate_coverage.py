@@ -16,6 +16,8 @@ DOCS = ROOT / "docs"
 SPEC_ROOT = DOCS / "reference" / "specification"
 CONFORMANCE = DOCS / "reference" / "conformance"
 EVIDENCE_ROOT = CONFORMANCE / "evidence"
+EVIDENCE_CATALOG = CONFORMANCE / "REQUIREMENT_EVIDENCE.md"
+EVIDENCE_CATALOG_REL = "docs/reference/conformance/REQUIREMENT_EVIDENCE.md"
 DEFINITION_RE = re.compile(
     r'^- (?:<a id="(?P<anchor>wf-[a-z]+-\d{3})"></a> )?'
     r"\*\*(?P<id>WF-[A-Z]+-\d{3}):\*\*",
@@ -108,8 +110,22 @@ def normative_target(requirement_id: str, definitions: dict[str, Path]) -> str:
     )
 
 
+def guide_anchor_slug(page_name: str) -> str:
+    return "guide-" + Path(page_name).stem.lower()
+
+
+def guide_title(page_name: str) -> str:
+    path = ROOT / page_name
+    if path.is_file():
+        text = path.read_text(encoding="utf-8")
+        match = re.search(r"^#\s+(.+?)\s*$", text, re.MULTILINE)
+        if match:
+            return match.group(1).strip()
+    return Path(page_name).stem.replace("-", " ").title()
+
+
 def normalize_evidence(
-    value: Any, owner: str, requirement_id: str, public_page: str
+    value: Any, owner: str, requirement_id: str
 ) -> list[dict[str, str]]:
     """Normalize compact author drafts without inventing their evidence."""
 
@@ -126,7 +142,7 @@ def normalize_evidence(
                     "proposed_input_output" if "->" in evidence_text else "command"
                 )
                 target = (
-                    f"{public_page}#evidence-vector-{requirement_id.lower()}-{index + 1}"
+                    f"{EVIDENCE_CATALOG_REL}#evidence-vector-{requirement_id.lower()}-{index + 1}"
                 )
             for prefix, proposed_kind in (
                 ("proposed_input_output:", "proposed_input_output"),
@@ -162,7 +178,7 @@ def normalize_evidence(
                     f"{owner} planned fixture must stay under "
                     f"docs/reference/conformance/cases/: {target}"
                 ) from exc
-        elif not target_path.is_file():
+        elif path_name != EVIDENCE_CATALOG_REL and not target_path.is_file():
             raise ValueError(f"{owner} evidence target does not exist: {target}")
         if kind in {"proposed_input_output", "command"} and not fragment:
             raise ValueError(
@@ -222,7 +238,6 @@ def load_authored_evidence() -> tuple[dict[str, dict[str, Any]], dict[str, str]]
                 record.get("evidence"),
                 f"{path.name} {requirement_id}",
                 requirement_id,
-                page_name,
             )
             records[requirement_id] = normalized
             pages[requirement_id] = page_name
@@ -239,100 +254,139 @@ def remove_marked_block(text: str, begin: str, end: str, page: Path) -> str:
     return text
 
 
-def render_evidence_block(
-    page: Path,
-    page_records: list[dict[str, Any]],
-    definitions: dict[str, Path],
-) -> str:
-    lines = [
-        EVIDENCE_BEGIN,
-        "### Requirement evidence",
-        "",
-        "The prose and examples below are rendered from the authored evidence records. "
-        "The linked specification remains authoritative.",
-        "",
-    ]
-    for record in sorted(page_records, key=lambda item: item["id"]):
-        requirement_id = record["id"]
-        normative = relative_link(page, normative_target(requirement_id, definitions))
-        lines.extend(
-            [
-                f"#### {record['title']}",
-                "",
-                f'<span id="explanation-{requirement_id.lower()}"></span>',
-                f"**Plain-language explanation.** {record['explanation_text']} "
-                f"This explains [{requirement_id}]({normative}).",
-                "",
-                f'<span id="example-{requirement_id.lower()}"></span>',
-                f"**Worked example.** {record['worked_example']}",
-                "",
-            ]
-        )
-        evidence_links: list[str] = []
-        for item in record["evidence"]:
-            if "text" in item:
-                _, vector_fragment = split_target(item["target"])
-                lines.extend(
-                    [
-                        f'<span id="{vector_fragment}"></span>',
-                        "**Proposed evidence vector.**",
-                        "",
-                        "```text",
-                        item["text"],
-                        "```",
-                        "",
-                    ]
-                )
-            if item["kind"] == "planned_fixture":
-                evidence_links.append(
-                    f"planned fixture `{item['target']}` (implementation gate)"
-                )
-            else:
-                evidence_links.append(
-                    f"[{item['kind'].replace('_', ' ')}]"
-                    f"({relative_link(page, item['target'])})"
-                )
-        lines.extend(["**Concrete evidence.** " + ", ".join(evidence_links) + ".", ""])
-    lines.append(EVIDENCE_END)
-    return "\n".join(lines)
+def write_or_check(path: Path, content: str, check: bool, stale: list[Path]) -> None:
+    if check:
+        try:
+            existing = path.read_text(encoding="utf-8")
+        except OSError:
+            stale.append(path)
+            return
+        if existing.replace("\r\n", "\n") != content.replace("\r\n", "\n"):
+            stale.append(path)
+    else:
+        path.write_text(content, encoding="utf-8")
 
 
-def render_public_pages(
-    records: dict[str, dict[str, Any]],
-    pages: dict[str, str],
-    definitions: dict[str, Path],
-) -> None:
-    grouped: dict[str, list[dict[str, Any]]] = {}
-    for requirement_id, record in records.items():
-        grouped.setdefault(pages[requirement_id], []).append(record)
-
-    marked_pages = {
-        path.relative_to(ROOT).as_posix()
-        for path in DOCS.rglob("*.md")
-        if any(
-            marker in path.read_text(encoding="utf-8")
-            for marker in (LEGACY_BEGIN, AUTHORED_BEGIN, EVIDENCE_BEGIN)
-        )
-    }
-    for page_name in sorted(set(grouped) | marked_pages):
-        page = ROOT / page_name
-        text = page.read_text(encoding="utf-8")
+def strip_legacy_public_evidence_blocks(check: bool, stale: list[Path]) -> None:
+    """Keep public guides free of generated requirement-evidence dumps."""
+    for path in DOCS.rglob("*.md"):
+        if path == EVIDENCE_CATALOG:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if not any(marker in text for marker in (LEGACY_BEGIN, AUTHORED_BEGIN, EVIDENCE_BEGIN)):
+            continue
         for begin, end in (
             (LEGACY_BEGIN, LEGACY_END),
             (AUTHORED_BEGIN, AUTHORED_END),
             (EVIDENCE_BEGIN, EVIDENCE_END),
         ):
-            text = remove_marked_block(text, begin, end, page)
-        if page_name in grouped:
-            text = text.rstrip() + "\n\n" + render_evidence_block(
-                page, grouped[page_name], definitions
-            ) + "\n"
-        else:
-            text = text.rstrip() + "\n"
-        page.write_text(text, encoding="utf-8")
+            text = remove_marked_block(text, begin, end, path)
+        write_or_check(path, text.rstrip() + "\n", check, stale)
 
 
-def update_requirement_cases(records: dict[str, dict[str, Any]]) -> None:
+def render_evidence_catalog(
+    records: dict[str, dict[str, Any]],
+    pages: dict[str, str],
+    definitions: dict[str, Path],
+    check: bool,
+    stale: list[Path],
+) -> None:
+    """Render all authored requirement explanations and examples into one reference catalog."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for requirement_id, record in records.items():
+        grouped.setdefault(pages[requirement_id], []).append(record)
+
+    lines = [
+        "---",
+        "title: Requirement evidence catalog",
+        "summary: Plain-language explanations, worked examples, and concrete evidence for every normative Wayfoundry requirement.",
+        "status: explained",
+        "audience: specification reviewers, runtime implementers, and conformance auditors",
+        "normative: false",
+        "---",
+        "",
+        "# Requirement evidence catalog",
+        "",
+        '!!! info "Explanatory, non-normative"',
+        "",
+        "    This generated reference catalog collects the plain-language explanation, worked example, "
+        "and concrete evidence for every normative `WF-*` requirement, grouped by its companion guide. "
+        "The linked specification text remains authoritative.",
+        "",
+        "Each section below corresponds to a guide under **Learn**, **Build**, or **Operate**. "
+        "See [`COVERAGE_MATRIX.md`](COVERAGE_MATRIX.md) for the summary table and "
+        "[`REQUIREMENT_CASES.md`](REQUIREMENT_CASES.md) for the requirement-scoped test assertions.",
+        "",
+        EVIDENCE_BEGIN,
+        "",
+    ]
+
+    for page_name in sorted(grouped):
+        page_records = sorted(grouped[page_name], key=lambda item: item["id"])
+        title = guide_title(page_name)
+        slug = guide_anchor_slug(page_name)
+        guide_link = relative_link(EVIDENCE_CATALOG, page_name)
+        lines.extend(
+            [
+                f'<span id="{slug}"></span>',
+                f"## {title}",
+                "",
+                f"Companion guide: [{title}]({guide_link}) ({len(page_records)} requirements).",
+                "",
+            ]
+        )
+        for record in page_records:
+            requirement_id = record["id"]
+            normative = relative_link(
+                EVIDENCE_CATALOG, normative_target(requirement_id, definitions)
+            )
+            lines.extend(
+                [
+                    f"### {record['title']}",
+                    "",
+                    f'<span id="explanation-{requirement_id.lower()}"></span>',
+                    f"**Plain-language explanation.** {record['explanation_text']} "
+                    f"This explains [{requirement_id}]({normative}).",
+                    "",
+                    f'<span id="example-{requirement_id.lower()}"></span>',
+                    f"**Worked example.** {record['worked_example']}",
+                    "",
+                ]
+            )
+            evidence_links: list[str] = []
+            for item in record["evidence"]:
+                if "text" in item:
+                    _, vector_fragment = split_target(item["target"])
+                    lines.extend(
+                        [
+                            f'<span id="{vector_fragment}"></span>',
+                            "**Proposed evidence vector.**",
+                            "",
+                            "```text",
+                            item["text"],
+                            "```",
+                            "",
+                        ]
+                    )
+                if item["kind"] == "planned_fixture":
+                    evidence_links.append(
+                        f"planned fixture `{item['target']}` (implementation gate)"
+                    )
+                else:
+                    evidence_links.append(
+                        f"[{item['kind'].replace('_', ' ')}]"
+                        f"({relative_link(EVIDENCE_CATALOG, item['target'])})"
+                    )
+            lines.extend(["**Concrete evidence.** " + ", ".join(evidence_links) + ".", ""])
+
+    lines.append(EVIDENCE_END)
+    lines.append("")
+    write_or_check(EVIDENCE_CATALOG, "\n".join(lines), check, stale)
+
+
+def update_requirement_cases(
+    records: dict[str, dict[str, Any]], check: bool, stale: list[Path]
+) -> None:
     path = CONFORMANCE / "SCENARIO_CATALOG.json"
     catalog = json.loads(path.read_text(encoding="utf-8"))
     for scenario in catalog.get("scenarios", []):
@@ -352,13 +406,15 @@ def update_requirement_cases(records: dict[str, dict[str, Any]]) -> None:
         }
         for requirement_id, record in sorted(records.items())
     ]
-    path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    write_or_check(path, json.dumps(catalog, indent=2) + "\n", check, stale)
 
 
 def render_requirement_cases(
     records: dict[str, dict[str, Any]],
     pages: dict[str, str],
     definitions: dict[str, Path],
+    check: bool,
+    stale: list[Path],
 ) -> None:
     """Render the machine-readable requirement cases as a searchable reference."""
 
@@ -372,7 +428,7 @@ def render_requirement_cases(
         "",
         "# Requirement assertion catalog",
         "",
-        "!!! info \"Explanatory, non-normative\"",
+        '!!! info "Explanatory, non-normative"',
         "",
         "    This page makes the requirement-scoped conformance cases searchable. "
         "The linked specification text remains authoritative.",
@@ -385,13 +441,14 @@ def render_requirement_cases(
     for requirement_id, record in sorted(records.items()):
         scenario = record["scenario"]
         normative = relative_link(page, normative_target(requirement_id, definitions))
+        guide = relative_link(page, pages[requirement_id])
         explanation = relative_link(
             page,
-            f"{pages[requirement_id]}#explanation-{requirement_id.lower()}",
+            f"{EVIDENCE_CATALOG_REL}#explanation-{requirement_id.lower()}",
         )
         example = relative_link(
             page,
-            f"{pages[requirement_id]}#example-{requirement_id.lower()}",
+            f"{EVIDENCE_CATALOG_REL}#example-{requirement_id.lower()}",
         )
         assertion_id = scenario["assertion_id"]
         lines.extend(
@@ -400,6 +457,7 @@ def render_requirement_cases(
                 f"## {assertion_id}: {requirement_id}",
                 "",
                 f"**Requirement.** [{requirement_id}]({normative})  ",
+                f"**Guide.** [{guide_title(pages[requirement_id])}]({guide})  ",
                 f"**Explanation.** [Plain-language explanation]({explanation})  ",
                 f"**Worked example.** [Concrete example]({example})  ",
                 f"**Case.** `{scenario['id']}` · `{scenario['kind']}` · `{scenario['level']}`",
@@ -414,7 +472,7 @@ def render_requirement_cases(
                 "",
             ]
         )
-    page.write_text("\n".join(lines), encoding="utf-8")
+    write_or_check(page, "\n".join(lines), check, stale)
 
 
 def main() -> None:
@@ -424,7 +482,13 @@ def main() -> None:
         action="store_true",
         help="render the authored subset while evidence families are being drafted",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="verify generated coverage artifacts are up to date without writing",
+    )
     args = parser.parse_args()
+    stale: list[Path] = []
     definitions = requirement_definitions()
     authored, pages = load_authored_evidence()
     unknown = sorted(set(authored) - set(definitions))
@@ -438,13 +502,13 @@ def main() -> None:
 
     records: list[dict[str, Any]] = []
     for requirement_id, record in sorted(authored.items()):
-        page = pages[requirement_id]
         records.append(
             {
                 "id": requirement_id,
                 "normative": normative_target(requirement_id, definitions),
-                "explanation": f"{page}#explanation-{requirement_id.lower()}",
-                "example": f"{page}#example-{requirement_id.lower()}",
+                "guide": pages[requirement_id],
+                "explanation": f"{EVIDENCE_CATALOG_REL}#explanation-{requirement_id.lower()}",
+                "example": f"{EVIDENCE_CATALOG_REL}#example-{requirement_id.lower()}",
                 "evidence": record["evidence"],
                 "scenario": "docs/reference/conformance/SCENARIO_CATALOG.json",
                 "scenario_id": record["scenario"]["id"],
@@ -460,13 +524,17 @@ def main() -> None:
         ],
         "requirements": records,
     }
-    (CONFORMANCE / "COVERAGE_MATRIX.json").write_text(
-        json.dumps(output, indent=2) + "\n", encoding="utf-8"
+    write_or_check(
+        CONFORMANCE / "COVERAGE_MATRIX.json",
+        json.dumps(output, indent=2) + "\n",
+        args.check,
+        stale,
     )
 
-    render_public_pages(authored, pages, definitions)
-    update_requirement_cases(authored)
-    render_requirement_cases(authored, pages, definitions)
+    strip_legacy_public_evidence_blocks(args.check, stale)
+    render_evidence_catalog(authored, pages, definitions, args.check, stale)
+    update_requirement_cases(authored, args.check, stale)
+    render_requirement_cases(authored, pages, definitions, args.check, stale)
 
     counts = Counter(record["id"].split("-")[1] for record in records)
     lines = [
@@ -480,14 +548,17 @@ def main() -> None:
         f"**Coverage status:** {len(records)} of {len(definitions)} requirements have "
         "authored evidence.",
         "",
-        "| Requirement family | Authored requirements | Public explanation page |",
-        "| --- | ---: | --- |",
+        "| Requirement family | Authored requirements | Companion guide | Evidence catalog |",
+        "| --- | ---: | --- | --- |",
     ]
     for family, count in sorted(counts.items()):
         family_records = [r for r in records if r["id"].split("-")[1] == family]
         page_name = pages[family_records[0]["id"]]
-        target = relative_link(CONFORMANCE / "COVERAGE_MATRIX.md", page_name)
-        lines.append(f"| `WF-{family}` | {count} | [Evidence]({target}) |")
+        guide_link = relative_link(CONFORMANCE / "COVERAGE_MATRIX.md", page_name)
+        evidence_link = f"REQUIREMENT_EVIDENCE.md#{guide_anchor_slug(page_name)}"
+        lines.append(
+            f"| `WF-{family}` | {count} | [{guide_title(page_name)}]({guide_link}) | [Evidence]({evidence_link}) |"
+        )
     lines.extend(
         [
             "",
@@ -518,7 +589,16 @@ def main() -> None:
             "",
         ]
     )
-    (CONFORMANCE / "COVERAGE_MATRIX.md").write_text("\n".join(lines), encoding="utf-8")
+    write_or_check(CONFORMANCE / "COVERAGE_MATRIX.md", "\n".join(lines), args.check, stale)
+    if args.check:
+        if stale:
+            rel_paths = ", ".join(p.relative_to(ROOT).as_posix() for p in stale)
+            raise SystemExit(
+                f"Generated coverage artifacts are out of date ({rel_paths}). "
+                "Run `python scripts/generate_coverage.py` to regenerate."
+            )
+        print(f"Verified semantic coverage for {len(records)} requirements: up to date.")
+        return
     status = "complete" if not missing else f"incomplete ({len(missing)} missing)"
     print(f"Generated semantic coverage for {len(records)} requirements: {status}.")
 

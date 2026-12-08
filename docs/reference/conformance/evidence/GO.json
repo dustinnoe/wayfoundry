@@ -5,9 +5,9 @@
   "records": [
     {
       "id": "WF-GO-001",
-      "title": "WF-GO-001 \u2014 The authoring profile is Go 1 27",
-      "explanation_text": "The authoring profile is Go 1.27, and a runtime implementation records one exact Go 1.27 patch toolchain in both build configuration and release metadata.",
-      "worked_example": "A proposed runtime repository declares go 1.27 and toolchain go1.27.3, and its release manifest repeats go1.27.3; a bare 1.27 toolchain pin fails the release check.",
+      "title": "WF-GO-001 — The authoring profile is Go 1 27",
+      "explanation_text": "The authoring profile targets Go 1.24 or newer, and a runtime implementation records its exact Go toolchain patch version in both build configuration and release metadata.",
+      "worked_example": "A proposed runtime repository declares go 1.24 (or newer) with an exact toolchain pin such as go1.24.2 and repeats it in release metadata; an unpinned or pre-1.24 toolchain fails the release check.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -21,23 +21,23 @@
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "An implementation targets Go 1.27 but release metadata omits the exact patch.",
+        "given": "An implementation targets Go 1.24+ but release metadata omits the exact toolchain patch version.",
         "when": "Implementation release conformance is checked. The action is evaluated under the exact WF-GO-001 rule.",
         "observe": "The toolchain declaration and metadata value are compared.",
-        "expect": "The release is rejected until both name the same exact supported 1.27 patch.",
+        "expect": "The release is rejected until build configuration and release metadata record the same exact Go 1.24+ patch toolchain.",
         "id": "WF-SCENARIO-EVIDENCE-GO-001",
         "assertion_id": "WF-ASSERT-GO-001"
       }
     },
     {
       "id": "WF-GO-002",
-      "title": "WF-GO-002 \u2014 Generated Go is canonical Go 1 27",
-      "explanation_text": "Generated Go is canonical Go 1.27 source and passes both the standard vet analysis and Wayfoundry's application analyzer.",
-      "worked_example": "Run the Go 1.27 formatter, go vet, and wayfoundry analyzer over registry.gen.go; then inject unformatted spacing and a copied-lock value to demonstrate format and vet failures.",
+      "title": "WF-GO-002 — Generated Go is canonical Go 1 27",
+      "explanation_text": "Generated Go is canonical gofmt-formatted Go 1.24+ source and passes both standard go vet analysis and Wayfoundry's application analyzer.",
+      "worked_example": "Run gofmt, go vet, and the wayfoundry analyzer over registry.gen.go; then inject unformatted spacing and a copied-lock value to verify format and vet failures are caught.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -57,17 +57,17 @@
     },
     {
       "id": "WF-GO-003",
-      "title": "WF-GO-003 \u2014 Public APIs retain graph and tool contract",
+      "title": "WF-GO-003 — Public APIs retain graph and tool contract",
       "explanation_text": "Public APIs retain graph and tool contract types with generics and do not depend on reflection, initialization registration, build tags, or declaration order in application code.",
       "worked_example": "Type-check flow.Task[Input,State,Output] and tool.Read[Input,Output], then inspect an invalid fixture using init registration and //go:build; the typed calls pass while the hidden mechanisms fail analysis.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/search/code/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/search/code/v1/tool.go"
         },
         {
           "kind": "planned_fixture",

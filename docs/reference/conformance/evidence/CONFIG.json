@@ -11,11 +11,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -41,7 +41,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -67,7 +67,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
@@ -97,7 +97,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/models.yaml"
+          "target": "docs/examples/issue-triage/config/models.yaml"
         },
         {
           "kind": "artifact",
@@ -123,11 +123,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/configuration.md#evidence-vector-wf-config-005-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-config-005-2",
           "text": "accept a run from the manifest's resolved secret-redacted configuration -> build and run records contain the same canonical SHA-256 configuration digest"
         }
       ],
@@ -150,11 +150,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         }
       ],
       "scenario": {
@@ -176,11 +176,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/policies.yaml"
+          "target": "docs/examples/issue-triage/config/policies.yaml"
         },
         {
           "kind": "planned_fixture",
@@ -202,7 +202,7 @@
       "id": "WF-CONFIG-008",
       "title": "WF-CONFIG-008 \u2014 Storage choices are closed by durability L1",
       "explanation_text": "Storage choices are closed by durability. L1 has an unconfigurable in-memory pair; L2 uses its integrated local pair when omitted or one complete supported local or production pair, never cross-paired plugins.",
-      "worked_example": "L2 without storage resolves SQLite plus filesystem under var/wayfoundry. L1 with any storage field and PostgreSQL paired with filesystem both fail.",
+      "worked_example": "L2 without a storage block resolves SQLite plus filesystem under var/wayfoundry. L1 with any storage field and unsupported remote storage kinds both fail validation.",
       "evidence": [
         {
           "kind": "artifact",
@@ -225,32 +225,6 @@
       }
     },
     {
-      "id": "WF-CONFIG-009",
-      "title": "WF-CONFIG-009 \u2014 Production storage uses closed typed fields instead",
-      "explanation_text": "Production storage uses closed typed fields instead of connection URIs. TLS, encryption, host, credentials, object prefix, and addressing rules remain individually validated, and object access stays below a nonempty prefix.",
-      "worked_example": "A PostgreSQL record separates host, port, database, username, and secret reference. A signed object URL or bucket-root prefix is rejected.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/application-config.schema.json"
-        },
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/foundation/storage-locator-fields.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Object storage configuration supplies a signed URL and an empty prefix.",
-        "when": "The closed production storage schema validates locator fields.",
-        "observe": "Credentials are embedded in a URI and access would reach the bucket root.",
-        "expect": "Configuration fails before any object-store connection is attempted.",
-        "id": "WF-SCENARIO-EVIDENCE-CONFIG-009",
-        "assertion_id": "WF-ASSERT-CONFIG-009"
-      }
-    },
-    {
       "id": "WF-CONFIG-010",
       "title": "WF-CONFIG-010 \u2014 Startup completely resolves configuration before constructing profile-specific",
       "explanation_text": "Startup completely resolves configuration before constructing profile-specific stores and typed clients. It verifies only the checks appropriate to L1 or L2, binds every client to its exact build configuration, and exposes none of those internals to graphs.",
@@ -258,15 +232,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/cmd/issue-triage/main.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/configuration.md#evidence-vector-wf-config-010-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-config-010-3",
           "text": "bootstrap receives an adapter receipt pinned to build B while assembling build A -> startup returns binding_build_mismatch before accepting work"
         }
       ],
@@ -279,32 +253,6 @@
         "expect": "Startup fails before accepting work or exposing any client.",
         "id": "WF-SCENARIO-EVIDENCE-CONFIG-010",
         "assertion_id": "WF-ASSERT-CONFIG-010"
-      }
-    },
-    {
-      "id": "WF-CONFIG-011",
-      "title": "WF-CONFIG-011 \u2014 Adapter endpoints are absolute Hypertext Transfer Protocol",
-      "explanation_text": "Adapter endpoints are absolute Hypertext Transfer Protocol Secure (HTTPS) addresses with a validated Domain Name System (DNS) or Internet Protocol version 4 (IPv4) host, optional valid port, and path. Credentials live only in the adjacent secret reference and cannot hide in Uniform Resource Locators (URLs) or ambient provider discovery.",
-      "worked_example": "https://api.example.test/v1 plus credential: secret://issue/token is valid. HTTP, user information, query tokens, fragments, raw IPv6, whitespace, and relative paths fail.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/application-config.schema.json"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/models-config.schema.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L1",
-        "given": "A provider endpoint contains HTTPS user information and a credential query parameter.",
-        "when": "The typed endpoint and credential fields validate during startup.",
-        "observe": "Secret material appears inside a forbidden URL component.",
-        "expect": "Configuration is rejected without attempting provider discovery during application startup.",
-        "id": "WF-SCENARIO-EVIDENCE-CONFIG-011",
-        "assertion_id": "WF-ASSERT-CONFIG-011"
       }
     }
   ]

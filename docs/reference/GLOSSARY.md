@@ -8,17 +8,38 @@ requirements: []
 
 # Wayfoundry glossary
 
-This glossary defines canonical terms used by Wayfoundry `0.1.0-draft`. When a term conflicts with casual usage, this definition controls. Behavioral requirements remain in the [runtime specification](specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) and its normative companions.
+This glossary defines the official words used in Wayfoundry `0.1.0-draft`. If a guide uses a word casually, the definition here is the official one. Detailed behavior rules live in the [runtime specification](specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md).
+
+## Quick-start cheat sheet
+
+New to Wayfoundry? Start with these ten everyday words:
+
+| Word | Plain meaning |
+| --- | --- |
+| **Graph** | A flowchart of steps written in Go with clear `Input`, `State`, and `Output`. |
+| **Node** | One step inside a graph (plain Go code, an AI model call, a tool call, a router, or a child graph). |
+| **Edge** | An arrow connecting one step to the next. |
+| **Tool** | A safe, permission-checked wrapper around an outside service (like GitHub or email). |
+| **Effect** | A label (`pure`, `read`, `write`, `communicate`, or `destroy`) showing how risky a tool is. |
+| **Manifest** | The compiled map of every graph, step, arrow, and tool in your app. |
+| **Event** | One permanent log entry recording something that happened during a run. |
+| **Checkpoint** | A save-game snapshot taken at a safe boundary so an L2 run can resume after a pause or crash. |
+| **Approval** | A human permission slip locked to one exact risky action before it runs. |
+| **L1 / L2** | Storage modes: `L1` runs in memory only; `L2` saves progress to local SQLite and disk files so runs survive restarts. |
 
 ## A
+
+### Explicit graph
+
+A definition with explicit nodes, edges, and regions (`Chain`, `Edges`, `Router`, `Parallel`, `Collection`, `Loop`). Cycles are allowed only when every cycle crosses a finite loop bound.
+
+### Reducer
+
+An optional deterministic child-call handler (`Call(mapper, child).Reduce(fn)`) that receives parent state and validated successful child output and returns the next state.
 
 ### American National Standards Institute terminal controls (ANSI controls)
 
 Escape sequences commonly used for terminal color and formatting. Wayfoundry machine-readable command output never includes these controls; diagnostics and human decoration use separate output.
-
-### Advanced Encryption Standard with a 256-bit key (AES-256)
-
-The required server-side encryption request for provider-managed object storage. It protects stored bytes; it does not replace Transport Layer Security, authorization, or a customer-provided key mode.
 
 ### Application programming interface (API)
 
@@ -61,14 +82,6 @@ A policy decision about whether an authenticated principal may perform an operat
 ### Binding
 
 A manifest-declared, statically validated reference from a graph to a child graph, tool, or model profile. A runtime value cannot introduce an undeclared binding.
-
-### Binding configuration
-
-The generated, build-pinned typed view that maps every canonical tool-adapter path key and used model-provider key to one immutable endpoint, credential-reference, and timeout record. Application code cannot construct it or look entries up by arbitrary strings.
-
-### Binding receipt
-
-An opaque generated value created when one key-specific binding factory returns the required typed adapter or model provider. It carries that key plus the resolved configuration and build identity so Registry assembly can reject missing, swapped, or foreign values before accepting work.
 
 ### Build ID
 
@@ -188,7 +201,7 @@ A text language for directed and undirected graphs. Wayfoundry may render a cano
 
 ### Durability profile
 
-A declared persistence guarantee. Wayfoundry 0.1 defines L1 (process-local) and L2 (single-active-runtime restart recovery) and does not claim L3.
+A declared persistence guarantee. Wayfoundry 0.1 defines L1 (process-local in-memory) and L2 (single-active-runtime SQLite and local filesystem restart recovery).
 
 ## E
 
@@ -319,10 +332,6 @@ The process-local durability profile. It uses only built-in in-memory metadata a
 ### L2
 
 The restart-recoverable, single-active-runtime durability profile. The integrated adapter uses SQLite write-ahead log (WAL) metadata and filesystem artifact storage with durable events, checkpoints, operations, approvals, and ready work.
-
-### L3
-
-A future/distributed durability class involving multiple active schedulers, consensus, failover, or cross-region operation. Wayfoundry 0.1 does not specify or claim L3.
 
 ### Limit
 
@@ -476,7 +485,7 @@ A subsequent bounded attempt after a classified retryable outcome. Database tran
 
 ### Route
 
-A validated statically resolved key returned by a router to choose one declared `Switch` case. The declaration supplies that key as a primitive literal or a permitted same-file compile-time constant; arbitrary model text is not a route.
+A validated statically resolved key returned by a deterministic `flow.Router` in any graph category to select a declared outgoing edge or its required `Default` edge. Arbitrary model text is not a route.
 
 ### Run
 
@@ -487,10 +496,6 @@ One accepted Wayfoundry execution of a harness workflow request, with UUIDv7 ide
 The UUIDv7 identity of a run. It is never reused and does not encode definition identity.
 
 ## S
-
-### S3-compatible object storage
-
-An object store implementing the configured Amazon Simple Storage Service (S3) HTTPS and Signature Version 4 protocol subset. Wayfoundry does not rely on ambient cloud credentials or bucket creation.
 
 ### Secure Hash Algorithm 256-bit (SHA-256)
 
@@ -515,10 +520,6 @@ A provider's client library. Provider SDK types and direct calls stay inside tru
 ### SQL and SQLite
 
 Structured Query Language (SQL) is the language used by relational databases. SQLite is the embedded relational database selected for Wayfoundry's integrated local L2 adapter.
-
-### Source digest
-
-The SHA-256 digest over canonical paths and normalized semantic Go source bytes. Prompt bytes are excluded and have their own `prompt_digest`; either digest can change while the canonical semantic definition remains otherwise equivalent.
 
 ### Source map
 

@@ -1,0 +1,225 @@
+package source
+
+import (
+	"database/sql"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	_ "modernc.org/sqlite"
+)
+
+func TestDemoSource(t *testing.T) {
+	src := NewDemoSource()
+	defer func() { _ = src.Close() }()
+
+	info := src.Info()
+	if info.Mode != "demo" {
+		t.Fatalf("expected mode demo, got %q", info.Mode)
+	}
+	if info.ContractVersion != ContractVersion {
+		t.Fatalf("expected contract %q, got %q", ContractVersion, info.ContractVersion)
+	}
+	if !info.HasFailure {
+		t.Fatalf("expected embedded demo to include failure fixture")
+	}
+	if len(info.Runs) != 1 {
+		t.Fatalf("expected 1 demo run, got %d", len(info.Runs))
+	}
+
+	for name, fn := range map[string]func() ([]byte, error){
+		"manifest":       src.Manifest,
+		"events":         func() ([]byte, error) { return src.Events("") },
+		"run-projection": func() ([]byte, error) { return src.RunProjection("") },
+	} {
+		data, err := fn()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !json.Valid(data) {
+			t.Fatalf("%s: returned invalid JSON", name)
+		}
+	}
+
+	failBytes, ok, err := src.Failure()
+	if err != nil || !ok || !json.Valid(failBytes) {
+		t.Fatalf("expected valid embedded failure.json, got ok=%v err=%v", ok, err)
+	}
+}
+
+func TestBundleSourceValidAndOptionalFailure(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"manifest.json":       `{"schema_version":"0.1.0-draft"}`,
+		"events.json":         `[]`,
+		"run-projection.json": `{"schema_version":"0.1.0-draft","run_id":"r1","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	src, err := NewBundleSource(dir)
+	if err != nil {
+		t.Fatalf("NewBundleSource without failure.json: %v", err)
+	}
+	if src.Info().HasFailure {
+		t.Fatalf("expected HasFailure=false when failure.json is absent")
+	}
+	if _, ok, err := src.Failure(); err != nil || ok {
+		t.Fatalf("expected absent failure, got ok=%v err=%v", ok, err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "failure.json"), []byte(`{"kind":"dependency"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srcWithFailure, err := NewBundleSource(dir)
+	if err != nil {
+		t.Fatalf("NewBundleSource with failure.json: %v", err)
+	}
+	if !srcWithFailure.Info().HasFailure {
+		t.Fatalf("expected HasFailure=true when failure.json exists")
+	}
+	if data, ok, err := srcWithFailure.Failure(); err != nil || !ok || !json.Valid(data) {
+		t.Fatalf("expected valid failure.json, got ok=%v err=%v", ok, err)
+	}
+}
+
+func TestBundleSourceErrors(t *testing.T) {
+	if _, err := NewBundleSource(filepath.Join(t.TempDir(), "does-not-exist")); err == nil {
+		t.Fatalf("expected error for missing directory")
+	}
+
+	dir := t.TempDir()
+	if _, err := NewBundleSource(dir); err == nil {
+		t.Fatalf("expected error when required bundle files are missing")
+	}
+
+	for name, body := range map[string]string{
+		"manifest.json":       `{not json`,
+		"events.json":         `[]`,
+		"run-projection.json": `{}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := NewBundleSource(dir); err == nil {
+		t.Fatalf("expected error for invalid JSON in manifest.json")
+	}
+}
+
+func createTestSQLiteApp(t *testing.T, rootDir, appID, runID, status string) string {
+	t.Helper()
+	genDir := filepath.Join(rootDir, "internal", "wayfoundrygen")
+	varDir := filepath.Join(rootDir, "var", "wayfoundry")
+	if err := os.MkdirAll(genDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(varDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	manifestJSON := `{"schema_version":"0.1.0-draft","application_id":"` + appID + `","definition_digest":"sha256:abc"}`
+	if err := os.WriteFile(filepath.Join(genDir, "manifest.gen.json"), []byte(manifestJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dbPath := filepath.Join(varDir, "runtime.db")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	ddl := `
+CREATE TABLE store_meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE runs (run_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, owner_epoch INTEGER NOT NULL, last_sequence INTEGER NOT NULL, last_event_id TEXT NOT NULL, payload_json BLOB NOT NULL);
+CREATE TABLE events (run_id TEXT NOT NULL, sequence INTEGER NOT NULL, event_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, payload_json BLOB NOT NULL, PRIMARY KEY (run_id, sequence));
+CREATE TABLE approvals (approval_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, status TEXT NOT NULL, binding_digest TEXT NOT NULL, payload_json BLOB NOT NULL);
+CREATE TABLE tool_outcomes (outcome_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, operation_id TEXT NOT NULL, payload_json BLOB NOT NULL);
+CREATE TABLE artifacts (artifact_id TEXT NOT NULL, version INTEGER NOT NULL, run_id TEXT NOT NULL, digest TEXT NOT NULL, size_bytes INTEGER NOT NULL, private_locator TEXT NOT NULL, meta_json BLOB NOT NULL, PRIMARY KEY (artifact_id, version));
+`
+	if _, err := db.Exec(ddl); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO store_meta(key, value) VALUES('schema_version', 1)`); err != nil {
+		t.Fatal(err)
+	}
+
+	runPayload := `{"workflow_id":"wf-1","run_id":"` + runID + `","graph_id":"` + appID + `/task/demo/v1","definition_digest":"sha256:abc","status":"` + status + `","attempt_number":1,"attempt_id":"att-1","created_at":"2026-01-01T00:00:00Z","started_at":"2026-01-01T00:00:01Z"}`
+	if _, err := db.Exec(`INSERT INTO runs VALUES(?, 'wf-1', ?, '2026-01-01T00:00:00Z', 1, 2, 'ev-2', ?)`, runID, status, []byte(runPayload)); err != nil {
+		t.Fatal(err)
+	}
+	ev1 := `{"schema_version":"0.1.0-draft","event_id":"ev-1","run_id":"` + runID + `","sequence":1,"occurred_at":"2026-01-01T00:00:00Z","type":"run.created","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"workflow_id":"wf-1","status":"queued","definition_digest":"sha256:abc"},"causation_event_id":null,"correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
+	ev2 := `{"schema_version":"0.1.0-draft","event_id":"ev-2","run_id":"` + runID + `","sequence":2,"occurred_at":"2026-01-01T00:00:01Z","type":"run.started","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"attempt_id":"att-1","status":"running"},"causation_event_id":"ev-1","correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
+	if _, err := db.Exec(`INSERT INTO events VALUES(?, 1, 'ev-1', 'run.created', ?)`, runID, []byte(ev1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO events VALUES(?, 2, 'ev-2', 'run.started', ?)`, runID, []byte(ev2)); err != nil {
+		t.Fatal(err)
+	}
+	return dbPath
+}
+
+func TestOpenPathAndRuntimeSwitching(t *testing.T) {
+	parent := t.TempDir()
+	app1 := filepath.Join(parent, "app-alpha")
+	app2 := filepath.Join(parent, "app-beta")
+	db1 := createTestSQLiteApp(t, app1, "alpha", "run-alpha-1", "running")
+	_ = createTestSQLiteApp(t, app2, "beta", "run-beta-1", "succeeded")
+
+	// Open via app root, var/wayfoundry dir, and direct .db file.
+	for _, candidate := range []string{app1, filepath.Join(app1, "var", "wayfoundry"), db1} {
+		src, err := OpenPath(candidate, "")
+		if err != nil {
+			t.Fatalf("OpenPath(%q): %v", candidate, err)
+		}
+		info := src.Info()
+		if info.Mode != "sqlite" || len(info.Runs) != 1 || info.Runs[0].RunID != "run-alpha-1" {
+			t.Fatalf("unexpected info for %q: %+v", candidate, info)
+		}
+		projBytes, err := src.RunProjection("")
+		if err != nil || !json.Valid(projBytes) {
+			t.Fatalf("RunProjection(%q): err=%v", candidate, err)
+		}
+		if err := src.Close(); err != nil {
+			t.Fatalf("Close(%q): %v", candidate, err)
+		}
+	}
+
+	// BrowseDirectory detects both SQLite apps inside parent.
+	browse, err := BrowseDirectory(parent)
+	if err != nil {
+		t.Fatalf("BrowseDirectory: %v", err)
+	}
+	if len(browse.Entries) != 2 {
+		t.Fatalf("expected 2 subdirectories, got %d", len(browse.Entries))
+	}
+	for _, e := range browse.Entries {
+		if e.Detected == nil || e.Detected.Kind != "sqlite" {
+			t.Fatalf("expected sqlite detection for %q, got %+v", e.Name, e.Detected)
+		}
+	}
+
+	// Manager runtime switching: demo -> app1 -> app2 -> demo.
+	mgr := NewManager(NewDemoSource())
+	defer func() { _ = mgr.Close() }()
+
+	info1, err := mgr.SwitchToPath(app1, "")
+	if err != nil || info1.Mode != "sqlite" || info1.ActiveRunID != "run-alpha-1" {
+		t.Fatalf("switch to app1 failed: info=%+v err=%v", info1, err)
+	}
+	info2, err := mgr.SwitchToPath(app2, "")
+	if err != nil || info2.Mode != "sqlite" || info2.ActiveRunID != "run-beta-1" {
+		t.Fatalf("switch to app2 failed: info=%+v err=%v", info2, err)
+	}
+	if len(info2.RecentSources) != 2 {
+		t.Fatalf("expected 2 recent sources, got %d", len(info2.RecentSources))
+	}
+	demoInfo, err := mgr.SwitchToDemo()
+	if err != nil || demoInfo.Mode != "demo" {
+		t.Fatalf("switch back to demo failed: info=%+v err=%v", demoInfo, err)
+	}
+}

@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-NAME-001",
-      "title": "WF-NAME-001 \u2014 application id is a 1 63 character",
-      "explanation_text": "application_id is a 1\u201363 character lower-snake slug beginning with a letter; human-facing labels live separately and do not alter identity.",
+      "title": "WF-NAME-001 — application id is a 1 63 character",
+      "explanation_text": "application_id is a 1–63 character lower-snake slug beginning with a letter; human-facing labels live separately and do not alter identity.",
       "worked_example": "Validate acme_support_2, 2acme, Acme, and a 64-character slug; only acme_support_2 is accepted as application_id. The recorded result makes the WF-NAME-001 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
@@ -35,13 +35,13 @@
     },
     {
       "id": "WF-NAME-002",
-      "title": "WF-NAME-002 \u2014 Source names for graphs tools nodes routes",
+      "title": "WF-NAME-002 — Source names for graphs tools nodes routes",
       "explanation_text": "Source names for graphs, tools, nodes, routes, and domains use lower snake case without doubled or trailing underscores, giving every path and symbol a reversible spelling.",
       "worked_example": "Try graph names issue_triage, IssueTriage, issue__triage, and issue_triage_; only issue_triage passes and derives issue-triage in its definition ID. The recorded result makes the WF-NAME-002 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -61,13 +61,13 @@
     },
     {
       "id": "WF-NAME-003",
-      "title": "WF-NAME-003 \u2014 A major-version directory is the letter v",
+      "title": "WF-NAME-003 — A major-version directory is the letter v",
       "explanation_text": "A major-version directory is the letter v followed by a canonical decimal integer from 1 through 65535, with no zero padding.",
       "worked_example": "Scan v1, v01, v0, v65535, and v65536 directories; v1 and v65535 are recognized, while the other three produce version-path errors.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -87,17 +87,17 @@
     },
     {
       "id": "WF-NAME-004",
-      "title": "WF-NAME-004 \u2014 The Go package name follows the final",
+      "title": "WF-NAME-004 — The Go package name follows the final",
       "explanation_text": "The Go package name follows the final source-name segment, removing underscores only as Go syntax requires; durable identifiers continue to come from the path, not the package clause.",
       "worked_example": "app/tasks/resolve_issue/v1 uses package resolveissue and still derives acme/task/resolve-issue/v1; renaming only the package cannot change that ID and a nonmatching package is rejected.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -117,7 +117,7 @@
     },
     {
       "id": "WF-NAME-005",
-      "title": "WF-NAME-005 \u2014 Several framework and sentinel words are unavailable",
+      "title": "WF-NAME-005 — Several framework and sentinel words are unavailable",
       "explanation_text": "Several framework and sentinel words are unavailable as graph, tool, namespace, node, or route names so user identities cannot collide with runtime meanings.",
       "worked_example": "Declare a route named default and a tool namespace named system; compilation rejects both reserved segments while a descriptive fallback route is accepted.",
       "evidence": [
@@ -143,7 +143,7 @@
     },
     {
       "id": "WF-NAME-006",
-      "title": "WF-NAME-006 \u2014 Canonical definition names are lowercase and collisions",
+      "title": "WF-NAME-006 — Canonical definition names are lowercase and collisions",
       "explanation_text": "Canonical definition names are lowercase, and collisions after case folding fail on every platform even when the local filesystem could keep both names.",
       "worked_example": "Place Issue_Triage and issue_triage definition directories in a case-sensitive test filesystem; cross-platform validation reports one collision instead of producing platform-dependent manifests.",
       "evidence": [
@@ -165,23 +165,23 @@
     },
     {
       "id": "WF-NAME-007",
-      "title": "WF-NAME-007 \u2014 A node identity joins its graph ID",
+      "title": "WF-NAME-007 — A node identity joins its graph ID",
       "explanation_text": "A node identity joins its graph ID with # and the lower-snake name proven jointly by the handler symbol and node filename.",
-      "worked_example": "ReceiveIssue in node_receive_issue.go under the acme application derives acme/orchestrator/issue-triage/v1#receive_issue, matching the manifest node record. The recorded result makes the WF-NAME-007 distinction visible without relying on an unstated runtime choice.",
+      "worked_example": "Exported function ReceiveIssue in app/orchestrators/issue_triage/v1/nodes.go under application acme derives acme/orchestrator/issue-triage/v1#receive_issue, matching the manifest node record without any explicit ID annotation.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_receive_issue.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/nodes.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
         "kind": "acceptance",
         "level": "L1",
-        "given": "A graph ID, node_receive_issue.go, and ReceiveIssue handler agree.",
+        "given": "A graph ID and exported PascalCase handler ReceiveIssue in nodes.go agree.",
         "when": "The compiler derives node identities. The action is evaluated under the exact WF-NAME-007 rule.",
         "observe": "The manifest node_id and source symbol are compared.",
         "expect": "The exact graph-id#receive_issue identity is emitted. The result preserves the safety boundary described by WF-NAME-007.",
@@ -191,9 +191,9 @@
     },
     {
       "id": "WF-NAME-008",
-      "title": "WF-NAME-008 \u2014 Node filenames and exported handlers convert reversibly",
+      "title": "WF-NAME-008 — Node filenames and exported handlers convert reversibly",
       "explanation_text": "Node filenames and exported handlers convert reversibly between lower snake case and UpperCamelCase, preventing a fuzzy or acronym-dependent match. This keeps the WF-NAME-008 rule visible as a distinct, testable behavior in the compiled application.",
-      "worked_example": "node_load_customer.go with LoadCustomer passes; the same file with Loadcustomer or FetchCustomer fails the exact symbol-to-suffix check. The recorded result makes the WF-NAME-008 distinction visible without relying on an unstated runtime choice.",
+      "worked_example": "When splitting handlers across files, node_load_customer.go with LoadCustomer passes, while the same file with Loadcustomer or FetchCustomer fails the reversible lower_snake to PascalCase filename check.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -213,33 +213,33 @@
     },
     {
       "id": "WF-NAME-009",
-      "title": "WF-NAME-009 \u2014 Edge IDs are derived from graph and",
-      "explanation_text": "Edge IDs are derived from graph and endpoint node names; repeated endpoint pairs receive deterministic numeric suffixes in projection order, never labels invented from prose.",
-      "worked_example": "Project two structural edges from decide to finish; the manifest contains #edge/decide_to_finish and #edge/decide_to_finish_2 in canonical order, while their safe labels do not affect either ID.",
+      "title": "WF-NAME-009 — Edge IDs are derived from graph and",
+      "explanation_text": "Edge IDs are compiler-derived from source and destination node names, with collision suffixes assigned in source declaration order. Router exits carry literal route_key values or the single default marker.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-NAME-009 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/names/duplicate-edge-projection/expected-manifest.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-name-009/expected.json"
         }
       ],
       "scenario": {
         "kind": "acceptance",
         "level": "L1",
-        "given": "A topology projects two distinct possibilities with the same from and to nodes.",
-        "when": "Edges are projected in canonical topology order. The action is evaluated under the exact WF-NAME-009 rule.",
-        "observe": "Edge IDs, route metadata, and labels are compared.",
-        "expect": "The second ID has suffix _2 and editing a prose label changes neither ID.",
+        "given": "An explicit graph declaration satisfies WF-NAME-009, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Edge IDs derive deterministically from source and destination node names in declaration order, with unique route_key values or default on router exits.",
         "id": "WF-SCENARIO-EVIDENCE-NAME-009",
         "assertion_id": "WF-ASSERT-NAME-009"
       }
     },
     {
       "id": "WF-NAME-010",
-      "title": "WF-NAME-010 \u2014 One definition directory cannot contain declarations that",
+      "title": "WF-NAME-010 — One definition directory cannot contain declarations that",
       "explanation_text": "One definition directory cannot contain declarations that collapse to the same canonical name, even if Go treats their symbols as different.",
       "worked_example": "Declare node files whose symbols normalize to the same source name through an acronym/case variant; the compiler reports the canonical collision before deriving IDs.",
       "evidence": [
@@ -261,17 +261,17 @@
     },
     {
       "id": "WF-NAME-011",
-      "title": "WF-NAME-011 \u2014 Moving or renaming a graph tool or",
+      "title": "WF-NAME-011 — Moving or renaming a graph tool or",
       "explanation_text": "Moving or renaming a graph, tool, or node creates a new identity; old persisted runs need a separately declared migration rather than an automatic guess.",
-      "worked_example": "Rename node_create_issue.go/CreateIssue to node_open_issue.go/OpenIssue while a checkpoint references #create_issue; resume rejects the new manifest until a tested mapping explicitly translates the node.",
+      "worked_example": "Rename CreateIssue in nodes.go to OpenIssue while a durable checkpoint references #create_issue; resume rejects the new manifest until a tested migration mapping explicitly translates the node ID.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/node_create_issue.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/nodes.go"
         },
         {
           "kind": "planned_fixture",
@@ -291,17 +291,17 @@
     },
     {
       "id": "WF-NAME-012",
-      "title": "WF-NAME-012 \u2014 Graph and tool path segments change underscores",
+      "title": "WF-NAME-012 — Graph and tool path segments change underscores",
       "explanation_text": "Graph and tool path segments change underscores to hyphens in definition IDs, while node suffixes remain lower snake; this conversion is mechanical and has no author override.",
-      "worked_example": "Under application acme, app/tools/search/code_index/v1 derives acme/tool/search/code-index/v1, and node_build_query.go derives #build_query. Adding an id field that requests different spellings is rejected.",
+      "worked_example": "Under application acme, app/tools/search/code_index/v1 derives acme/tool/search/code-index/v1, and exported function BuildQuery derives #build_query. Adding an explicit ID override field is rejected.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_build_query.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/nodes.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",

@@ -1,203 +1,158 @@
 ---
-title: What is Wayfoundry?
-summary: A plain-language introduction to the Go runtime for convention-driven workflow graphs.
+title: Wayfoundry Basics & Philosophy
+summary: A plain-language introduction to Wayfoundry's philosophy, architecture, and four core mental models.
 status: validated
 audience: newcomers, workflow authors, and reviewers
 normative: false
 requirements: ["WF-CORE-001", "WF-GRAPH-001", "WF-MANIFEST-001", "WF-SECURITY-007"]
 ---
 
-# What is Wayfoundry?
+# Wayfoundry Basics & Philosophy
 
-> **Explanatory, non-normative.** If this page and the specification differ, the specification wins.
->
-> Wayfoundry is a proposed, unimplemented design. This page explains the specification; it does not describe a released runtime or replace the governing [runtime specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-CORE-*`, `WF-GRAPH-*`) and [manifest and inspection specification](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md) (`WF-MANIFEST-*`).
+<div class="wf-prologue" markdown="1">
 
-## What is it?
+This guide introduces the core ideas behind Wayfoundry — why it exists, how it translates Ruby on Rails' developer ergonomics into statically checked Go, and how its pieces fit together.
 
-Wayfoundry is an opinionated Go runtime and application shape for building workflow graphs. A workflow can combine deterministic Go code, model calls, subgraphs, human approvals, and tools that interact with external systems.
+After reading this guide, you will know:
 
-Authors write ordinary Go in a predictable directory tree and describe topology with a small domain-specific language (DSL). Wayfoundry compiles those declarations into a **manifest**: a stable, inspectable description of graphs, nodes, edges, contracts, tools, effects, and source locations. At run time it emits **events** that record what happened. A viewer can place those events over the manifest to show both the designed route and the route a run actually took.
+- What problem Wayfoundry solves and when to use it (versus plain Go functions).
+- The four core mental models: **Graph**, **Manifest**, **Event Log**, and **Run Projection**.
+- How Wayfoundry applies Convention over Configuration without runtime magic.
+- Who interacts with a Wayfoundry application and what safety boundaries it does — and does not — provide.
 
-## Why does it exist?
+</div>
 
-Workflow engines often make authors repeat the same fact in code, registration tables, configuration, and visualization files. They can also hide effect boundaries inside arbitrary code. Wayfoundry uses conventions so that names and locations carry routine meaning, while contracts and effect declarations keep important boundaries explicit.
+!!! info "Explanatory, non-normative"
+    This guide introduces Wayfoundry in plain English. Official normative rules live in the [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-CORE-*`, `WF-SPEC-*`, `WF-GRAPH-*`) and [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md) (`WF-MANIFEST-*`).
 
-The goal is not merely fewer characters. It is a workflow that a person or machine can find, read, validate, inspect, visualize, and operate in the same way across applications.
+---
 
-### Who uses it?
+## 1. What Problem Does Wayfoundry Solve?
 
-- **Workflow authors** define graphs, nodes, contracts, and tools.
-- **Application reviewers** inspect the compiled topology and capability boundaries.
-- **Operators** start, pause, resume, cancel, and diagnose runs.
-- **Visualization and automation tools** consume manifests and events instead of guessing from logs.
-- **Runtime implementers** build the Go packages, compiler, scheduler, persistence, and command-line interface (CLI) described by the specification.
+Most workflow tools force you into an uncomfortable tradeoff:
 
-### When do you use it?
+- **Code-first libraries** let you write short programs quickly, but your control flow, external API calls, and permissions stay buried inside imperative code. Nobody can tell what a workflow is allowed to do without reading every line, and diagrams quickly drift out of date.
+- **Configuration-first workflow engines** (giant YAML or JSON files) make flowcharts easy to draw, but force you to repeat step names, schemas, and wiring in three or four places while fighting fragile string-based glue code.
 
-Wayfoundry fits work with explicit stages, branching, parallelism, tools, approval gates, or recovery needs. It is especially useful when a team needs to explain how work reached an outcome or to constrain tools classified as `pure`, `read`, `write`, `communicate`, or `destroy`.
+Wayfoundry avoids that tradeoff by giving your **folder names**, **file names**, and a **tiny Go DSL** clear, statically checked meaning. You write each workflow once in ordinary Go, and the Wayfoundry compiler produces the wiring, JSON schemas, and visual map automatically.
 
-A direct Go function remains the better choice for a small, local calculation with no workflow lifecycle. Pure calculations can also live in `app/core` and be called by a graph without becoming tools.
+---
 
-### Where does it live?
+## 2. The Wayfoundry Philosophy
 
-A Wayfoundry application places workflow code under `app/`, environment configuration under `config/`, and generated registration data under `internal/wayfoundrygen/`. Graph category and version are visible in paths such as:
+Wayfoundry draws directly from the [Ruby on Rails philosophy](../decisions/0001-rails-lessons-for-wayfoundry.md), translated carefully for typed Go and durable execution:
 
-```text
-app/tasks/triage_issue/v1/
-app/contexts/load_issue/v1/
-app/orchestrators/issue_triage/v1/
-app/tools/github/update_labels/v1/
+1. **Convention over Configuration:** Instead of registering every workflow and tool by hand in a central list, you place files in predictable folders under `app/`. Putting a graph in `app/contexts/evidence_search/v1/` automatically tells both teammates and the compiler its category (`context`), its name (`evidence-search`), and its major version (`v1`).
+2. **Don't Repeat Yourself (DRY):** Your Go source files are the single source of truth. You do not draw a separate flowchart or maintain duplicate JSON Schema files — `wayfoundry compile` derives the manifest, schemas, and typed Go bindings directly from your code.
+3. **Omakase Defaults:** Out of the box, Wayfoundry supplies sensible, cohesive defaults for step limits, retries, local persistence (`L2` SQLite + local disk), contract string/slice bounds, and read-only inspection. You override defaults only when you have a specific reason to tighten them.
+4. **Static Guarantees, Zero Runtime Magic:** Unlike Ruby's dynamic autoloading and metaprogramming, Wayfoundry never uses reflection or hidden `init()` registration. Everything is checked statically at compile time and written out as plain, reviewable Go code inside `internal/wayfoundrygen/`.
+
+---
+
+## 3. Four Mental Models to Keep in Mind
+
+Almost every feature in Wayfoundry maps cleanly onto four distinct concepts:
+
+```mermaid
+flowchart LR
+    A[Go Graph Code in app/] --> B[wayfoundry compile]
+    B --> C[Manifest Map in internal/wayfoundrygen/]
+    C --> D[Wayfoundry Runtime]
+    D --> E[Append-Only Event Log]
+    C --> F[CLI & Run Viewer]
+    E --> F
 ```
 
-See [Application layout](../build/application-layout.md) for the complete map.
+*Figure: Your Go files compile statically into a manifest map. While a run executes, the runtime records an append-only event log. Inspection commands and visual viewers combine the map and the event log so everyone sees the exact same truth.*
 
-### How does it work?
+| Concept | What Question It Answers | Where It Lives |
+| --- | --- | --- |
+| **Graph** | *What steps and business logic did I write?* | Hand-authored Go files in `app/` (`contract.go`, `graph.go`, `nodes.go`). |
+| **Manifest** | *What is this application allowed to do?* | Auto-generated JSON map in `internal/wayfoundrygen/manifest.gen.json`. |
+| **Event Log** | *What actually happened during run X?* | Append-only journal (in memory for `L1`, or SQLite in `var/wayfoundry/runtime.db` for `L2`). |
+| **Run Projection** | *What is the status of run X right now?* | Reconstructed on demand from the event log by `wayfoundry inspect` or the Run Viewer. |
 
-1. The compiler discovers conventional graph and tool packages.
-2. It validates names, contracts, topology, category restrictions, tool effects, and references.
-3. It emits generated registration code and a canonical manifest.
-4. The runtime starts a run from a graph input and trusted execution context.
-5. The scheduler executes ready nodes, applies limits, and records events.
-6. Tool calls pass through contract, policy, scope, authorization, approval, and outcome handling.
-7. Persistence records safe progress according to the selected L1 (process-local) or L2 (restart-recoverable) durability profile.
-8. Inspection tools combine the static manifest with run events for history and live status.
+Keeping *what can happen* (the manifest) separate from *what did happen* (the event log) means diagrams, live status dashboards, audit trails, and crash recovery never disagree.
 
-## What do I write or configure?
+---
 
-Authors write typed contracts, a restricted `flow` declaration in `graph.go`, one named handler per node file, and small tool declarations for domain capabilities. They select model, runtime, policy, and environment behavior in the conventional configuration files. The compiler generates registration and manifest artifacts; authors do not duplicate topology for a viewer.
+## 4. When to Use Wayfoundry (and When Not To)
 
-## What does Wayfoundry guarantee?
+**Use Wayfoundry** when a workflow has:
 
-For a valid build, the manifest is a canonical, source-linked expansion of the authored application. The runtime executes that generated definition, validates public boundaries, enforces graph-category and tool restrictions, applies finite limits, and records correlated history. A deployment’s process-loss guarantee is only L1 or L2 as declared and tested.
+- Multiple steps with explicit branching, parallel fan-out, or bounded refinement loops.
+- Calls to AI models (structured prompts with strict JSON response contracts).
+- External side effects (creating tickets, updating databases, sending notifications) that need clear permissions, previews, and human approval gates.
+- A requirement to pause for hours or survive process restarts without repeating completed steps or duplicating external writes.
+- Reviewers or operators who need to inspect exact run histories and source-linked diagrams.
 
-Those architecture checks protect conventional, trusted application code from accidental boundary violations. They are not a sandbox for code written by a hostile author. A deployment that accepts untrusted Go code needs a separate process, container, or stronger isolation boundary outside Wayfoundry.
+**Write plain Go instead** when you just need a quick calculation, parser, or string helper. Wayfoundry explicitly provides `app/core/<domain>/` for ordinary, pure Go helper packages — call them directly from your step functions without wrapping them as graphs or tools.
 
-## What can fail?
+---
 
-Source can fail compilation, input or output can fail validation, policy can deny an effect, a dependency can fail, a budget can be exhausted, or a persisted run can be incompatible with current code. External effects can end in partial or unknown outcomes; Wayfoundry preserves those meanings rather than reporting false success. Analyzer checks also fail as a security control when a deployment mistakes them for hostile-code containment.
+## 5. Who Interacts with a Wayfoundry Application?
 
-## Where is it specified?
+Wayfoundry separates responsibilities cleanly across five roles:
 
-- [Runtime specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md): `WF-GRAPH-*`, `WF-CATEGORY-*`, `WF-TOOL-*`, `WF-ERROR-*`, `WF-PROFILE-*`.
-- [Application conventions](../reference/specification/APPLICATION_CONVENTIONS.md): `WF-CONVENTION-*`, `WF-COMPILER-*`.
-- [Manifest, events, and inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md): `WF-MANIFEST-*`, `WF-EVENT-*`, `WF-INSPECT-*`.
-- [Persistence and recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md): persistence, effect, approval, and recovery requirements.
+- **Workflow and tool authors** write graphs in `app/orchestrators/`, `app/contexts/`, and `app/tasks/`, guarded external wrappers in `app/tools/`, pure domain helpers in `app/core/`, and configuration in `config/`.
+- **Security and code reviewers** inspect `manifest.gen.json` and `config/policies.yaml` to verify exactly which tools, effects, scopes, and models each graph can reach — without guessing from imperative code.
+- **Operators and approvers** start runs, review safe approval previews for sensitive actions, approve or reject paused runs, cancel stuck runs, and inspect historical traces.
+- **Visualization and tooling builders** consume the canonical manifest and event schemas rather than scraping unstructured text logs.
+- **Runtime and adapter implementers** build concrete external adapters in `internal/adapters/` and verify conformance against the specification.
 
-### Terms used here
+---
 
-| Term | Meaning |
+## 6. How Wayfoundry Works, End to End
+
+Every workflow moves through eight predictable stages:
+
+1. **Discover:** `wayfoundry compile` scans `app/` and derives every graph and tool identity from its folder path.
+2. **Validate statically:** The compiler checks contracts, arrows, router defaults, parallel joins, loop visit limits, tool declarations, and graph category rules — without executing your handlers.
+3. **Generate:** The compiler atomically writes `internal/wayfoundrygen/` (Go registry, contract schemas, typed bindings, source map, and `manifest.gen.json`).
+4. **Accept a run:** When you start a run, Wayfoundry validates `Input`, caller permissions, limits, and build fingerprints before creating a run ID.
+5. **Execute deterministically:** Steps execute one at a time unless you explicitly declared `flow.Parallel` or `flow.Collection`.
+6. **Guard external tools:** Every tool call — whether triggered by Go code or an AI model — passes through input validation, scope normalization, policy authorization, and (when required) human approval.
+7. **Checkpoint progress:** In **`L1`** mode, runs live in memory for fast tests and ephemeral jobs. In **`L2`** mode, Wayfoundry commits checkpoints, events, approvals, and artifacts to local SQLite and disk files (`var/wayfoundry/`) so runs survive pauses and restarts.
+8. **Inspect:** CLI commands (`wayfoundry inspect`, `wayfoundry events`, `wayfoundry graph`) and the web [Interactive Run Viewer](../operate/run-viewer.md) combine the manifest and event journal into a clear picture.
+
+---
+
+## 7. Security Boundaries and Failure Modes
+
+### 7.1 Trusted-Developer Safety, Not an Untrusted Sandbox
+
+!!! warning "Not a Sandbox for Hostile Code"
+    Wayfoundry's static compiler checks protect trusted engineering teams from accidental mistakes — such as calling a write tool from a read-only Context Graph or forgetting a loop bound. They are **not** an isolation sandbox for executing untrusted or malicious Go code. If you need to execute untrusted code, isolate it in a container or virtual machine outside Wayfoundry.
+
+### 7.2 What Can Fail?
+
+Wayfoundry fails fast and honestly at every layer:
+
+- **Compile time:** Misplaced folders, broken arrows, unbounded loops, missing router defaults, or category violations stop compilation before any binary runs.
+- **Run acceptance:** Invalid `Input`, missing permissions, or incompatible generated files reject the run before step 1 starts.
+- **Runtime:** A step can return an error, a policy can deny a tool, a human reviewer can reject an approval, or a run can exhaust its wall-clock or transition budget.
+- **Uncertain external effects:** If an external API crashes mid-write and Wayfoundry cannot prove whether the remote change occurred, it reports **`outcome_unknown`** rather than falsely reporting success or blindly retrying.
+
+---
+
+## 8. Key Terms Used Across the Guides
+
+| Term | Plain Meaning |
 | --- | --- |
-| Graph | An independently invocable workflow component with a public contract and capability boundary. |
-| Node | A named step inside a graph. A node can run Go code, call a model or tool, or invoke a child graph. |
-| Tool | A contracted adapter to a specialized or external capability, with declared effects and scope. |
-| Manifest | The compiled, versioned description of application topology and metadata. |
-| Event | An immutable record of something that occurred during execution. |
-| Run | One execution of a selected graph with a stable identity. |
-| DSL | The small set of Go declarations used to describe graph topology. |
+| **Graph** | A self-contained workflow with typed `Input`, private `State`, and validated `Output`. |
+| **Node** | One step inside a graph (pure Go function, AI model call, tool call, approval gate, or child graph call). |
+| **Tool** | A permission-checked, contract-validated doorway to an external service or side effect. |
+| **Manifest** | The compiled JSON blueprint listing every graph, step, arrow, contract, tool, effect, and source location. |
+| **Event** | One immutable entry in a run's append-only history log. |
+| **Run** | One concrete execution of a graph, identified by a unique UUIDv7 `run_id`. |
+| **Definition digest** | A SHA-256 fingerprint of your compiled workflow semantics so saved runs detect incompatible code changes. |
+| **DSL** | The small set of Go helpers (`flow.Chain`, `flow.Edges`, `flow.Router`, `flow.Parallel`, `flow.Loop`, etc.) used to declare a graph. |
 
-Continue with [Graphs](graphs.md), then build [Your first graph](../build/first-graph.md).
+---
 
-<!-- BEGIN GENERATED SEMANTIC REQUIREMENT EVIDENCE -->
-### Requirement evidence
+## 9. Specification Reference and Next Steps
 
-The prose and examples below are rendered from the authored evidence records. The linked specification remains authoritative.
-
-#### WF-CORE-001 — Every compiled application pins both the declared
-
-<span id="explanation-wf-core-001"></span>
-**Plain-language explanation.** Every compiled application pins both the declared core architecture version and its exact source commit. The pair identifies the precise harness obligations behind the runtime profile. This explains [WF-CORE-001](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-core-001).
-
-<span id="example-wf-core-001"></span>
-**Worked example.** The issue-triage manifest records core version 1.0.0 and commit 66aeb8342ca2aa459479de80969793dfd946c2e0. A different commit cannot reuse that compatibility record.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/fixtures/manifest.json).
-
-#### WF-CORE-002 — The pinned core architecture wins when profile
-
-<span id="explanation-wf-core-002"></span>
-**Plain-language explanation.** The pinned core architecture wins when profile text conflicts, unless Wayfoundry explicitly records a narrower variation. A hidden divergence is a conformance failure rather than an implementation choice. This explains [WF-CORE-002](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-core-002).
-
-<span id="example-wf-core-002"></span>
-**Worked example.** If an adapter behavior contradicts a core requirement and no Wayfoundry narrowing names that difference, the core rule governs the implementation and its tests.
-
-**Concrete evidence.** [artifact](../reference/specification/CORE_COMPATIBILITY_MATRIX.md), planned fixture `docs/reference/conformance/cases/foundation/unrecorded-core-variation.json` (implementation gate).
-
-#### WF-CORE-003 — Compilation produces a traceability report for every
-
-<span id="explanation-wf-core-003"></span>
-**Plain-language explanation.** Compilation produces a traceability report for every normative core obligation. Each row names the Wayfoundry requirement, scenario or test, and any explicit narrowing or unclaimed option. This explains [WF-CORE-003](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-core-003).
-
-<span id="example-wf-core-003"></span>
-**Worked example.** The core recovery obligation maps to Wayfoundry recovery requirements and named failure scenarios rather than a broad statement that persistence is supported.
-
-**Concrete evidence.** [artifact](../reference/specification/CORE_COMPATIBILITY_MATRIX.md), planned fixture `docs/reference/conformance/cases/foundation/core-traceability-report.json` (implementation gate).
-
-#### WF-SPEC-001 — A Wayfoundry 0 1 conformance claim covers
-
-<span id="explanation-wf-spec-001"></span>
-**Plain-language explanation.** A Wayfoundry 0.1 conformance claim covers the complete normative profile, not a hand-picked subset. Only a requirement explicitly tied to an unclaimed optional capability can be excluded. This explains [WF-SPEC-001](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-001).
-
-<span id="example-wf-spec-001"></span>
-**Worked example.** A runtime claiming L2 evaluates every applicable runtime, authoring, persistence, inspection, and schema requirement. It cannot omit recovery tests merely because its happy-path graph execution works.
-
-**Concrete evidence.** [artifact](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md), planned fixture `docs/reference/conformance/cases/foundation/conformance-obligation-inventory.json` (implementation gate).
-
-#### WF-SPEC-002 — Only the normative specification creates public guarantees
-
-<span id="explanation-wf-spec-002"></span>
-**Plain-language explanation.** Only the normative specification creates public guarantees. Examples and teaching pages illustrate the design, but an implementation cannot turn their incidental behavior into a compatibility promise. This explains [WF-SPEC-002](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-002).
-
-<span id="example-wf-spec-002"></span>
-**Worked example.** The issue-triage example uses one model profile, yet that choice does not promise every application a profile with the same name. The normative model rules remain authoritative.
-
-**Concrete evidence.** [artifact](../examples/issue-triage/index.md), [artifact](../reference/DOCUMENTATION_STANDARD.md).
-
-#### WF-SPEC-003 — The draft runtime and generated schemas share
-
-<span id="explanation-wf-spec-003"></span>
-**Plain-language explanation.** The draft runtime and generated schemas share one explicit version, and every manifest and persisted run records it. Readers can reject or migrate data without guessing which rules created it. This explains [WF-SPEC-003](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-003).
-
-<span id="example-wf-spec-003"></span>
-**Worked example.** The golden manifest records runtime specification version 0.1.0-draft, and an accepted durable run stores the same value in its run record. Omitting it makes that run record incompatible.
-
-<span id="evidence-vector-wf-spec-003-2"></span>
-**Proposed evidence vector.**
-
-```text
-accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record contains runtime_spec_version=0.1.0-draft
-```
-
-**Concrete evidence.** [artifact](../examples/issue-triage/fixtures/manifest.json), [proposed input output](what-is-wayfoundry.md#evidence-vector-wf-spec-003-2).
-
-#### WF-SPEC-004 — Extensions live in an explicitly permitted namespace
-
-<span id="explanation-wf-spec-004"></span>
-**Plain-language explanation.** Extensions live in an explicitly permitted namespace or a separately versioned capability. Closed records remain closed, and readers ignore extension data only where the containing schema says that is safe. This explains [WF-SPEC-004](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-004).
-
-<span id="example-wf-spec-004"></span>
-**Worked example.** Adding acme.example metadata inside a declared extension location can be compatible. Adding acme_retry directly to a closed tool record fails schema validation.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/foundation/extension-location.json` (implementation gate).
-
-#### WF-SPEC-005 — An extension can add behavior but cannot
-
-<span id="explanation-wf-spec-005"></span>
-**Plain-language explanation.** An extension can add behavior but cannot relax the safety and compatibility floor while keeping a Wayfoundry 0.1 label. Category rules, policy checks, redaction, finite budgets, recorded operation intent, and compatibility remain intact. This explains [WF-SPEC-005](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-005).
-
-<span id="example-wf-spec-005"></span>
-**Worked example.** A vendor capability may add a viewer panel, but it cannot let Context Graphs write or let effects start before intent persistence.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/foundation/extension-safety-floor.json` (implementation gate).
-
-#### WF-SPEC-006 — Every machine-readable place that names this profile
-
-<span id="explanation-wf-spec-006"></span>
-**Plain-language explanation.** Every machine-readable place that names this profile uses one exact header. Marketing names, repository tags, and package versions cannot substitute for the runtime identity used in compatibility decisions. This explains [WF-SPEC-006](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-006).
-
-<span id="example-wf-spec-006"></span>
-**Worked example.** A capability response and conformance report both state WAYFOUNDRY-RUNTIME 0.1.0-draft. A response containing only Wayfoundry v0.1 is incomplete.
-
-**Concrete evidence.** planned fixture `docs/reference/conformance/cases/foundation/profile-header.json` (implementation gate).
-
-<!-- END GENERATED SEMANTIC REQUIREMENT EVIDENCE -->
+- **Normative specifications:** [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-CORE-*`, `WF-SPEC-*`, `WF-GRAPH-*`), [Application Conventions](../reference/specification/APPLICATION_CONVENTIONS.md), and [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md).
+- **Requirement evidence:** [Wayfoundry Basics & Philosophy requirements](../reference/conformance/REQUIREMENT_EVIDENCE.md#guide-what-is-wayfoundry) in the Requirement Evidence Catalog.
+- **Design rationale:** [Rails Lessons Translated for Wayfoundry](../decisions/0001-rails-lessons-for-wayfoundry.md).
+- **Continue reading:** [Graphs, Nodes, and Flow](graphs.md) explains the three graph categories and how steps connect.

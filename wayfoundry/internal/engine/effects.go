@@ -1,0 +1,1483 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/dustinnoe/wayfoundry/wayfoundry"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/schema"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/tool"
+)
+
+func validateSchemaMap(sch map[string]any, raw []byte) error {
+	return schema.ValidateJSON(sch, raw)
+}
+
+// errApprovalPaused is an internal sentinel indicating execution cleanly paused for a durable approval gate.
+type errApprovalPaused struct {
+	ApprovalID  string
+	OperationID string
+}
+
+func (e *errApprovalPaused) Error() string {
+	return "waiting for approval " + e.ApprovalID
+}
+
+// concurrentScopeGuard proves pairwise disjoint resource scopes across concurrent mutating branches (WF-DSL-011).
+type concurrentScopeGuard struct {
+	mu           sync.Mutex
+	allowMutate  bool
+	branchScopes map[int][]string // branchOrdinal -> normalized mutating scopes
+}
+
+func (g *concurrentScopeGuard) claim(branchOrd int, effects []string, scopes []string) error {
+	isMutating := false
+	for _, eff := range effects {
+		if eff == "write" || eff == "communicate" || eff == "destroy" {
+			isMutating = true
+			break
+		}
+	}
+	if !isMutating {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.allowMutate {
+		return fmt.Errorf("WF-DSL-011: concurrent mutating effect forbidden without IndependentEffects()")
+	}
+	for otherOrd, otherScopes := range g.branchScopes {
+		if otherOrd == branchOrd {
+			continue
+		}
+		for _, s1 := range scopes {
+			for _, s2 := range otherScopes {
+				if canon.ScopesOverlap(s1, s2) {
+					return fmt.Errorf("WF-DSL-011: concurrent branches %d and %d have overlapping mutating scopes %q and %q", otherOrd, branchOrd, s1, s2)
+				}
+			}
+		}
+	}
+	g.branchScopes[branchOrd] = append(g.branchScopes[branchOrd], scopes...)
+	return nil
+}
+
+// runState holds in-memory coordination for one active run attempt.
+type runState struct {
+	mu            sync.Mutex
+	run           store.RunRecord
+	graphStates   map[string][]byte // graphInstanceID -> canonical state JSON
+	graphStatuses map[string]string // graphInstanceID -> status
+	graphParents  map[string]*string
+	graphIDs      map[string]string // graphInstanceID -> graphID
+	activeNodes   map[string]map[string]bool
+	doneNodes     map[string]map[string]bool
+	loopVisits    map[string]int64 // graphInstanceID|loopID -> count
+	opIDsByRun    []string
+	pendingApps   map[string]bool
+	deadline      time.Time
+	prng          *rand.Rand
+	sem           chan struct{} // concurrency limiter per run (WF-SCHEDULE-007)
+}
+
+func (rs *runState) nextSeqLocked() (int64, *string) {
+	rs.run.LastSequence++
+	var cause *string
+	if rs.run.LastEventID != "" {
+		c := rs.run.LastEventID
+		cause = &c
+	}
+	return rs.run.LastSequence, cause
+}
+
+// nodeCtx implements flow.NodeContext, tool.Invoker, model.Invoker, artifact.Invoker.
+type nodeCtx struct {
+	ctx             context.Context
+	eng             *Engine
+	rs              *runState
+	graphRec        manifest.GraphRecord
+	nodeRec         manifest.NodeRecord
+	graphInstanceID string
+	nodeAttemptID   string
+	allowTools      bool
+	allowModels     bool
+	allowArtifacts  bool
+	allowClockRand  bool
+	scopeGuard      *concurrentScopeGuard
+	branchOrd       int
+	pausedApproval  *errApprovalPaused
+	crashErr        error
+}
+
+func (n *nodeCtx) NodeContextSeal(cap.Seal) {}
+
+func (n *nodeCtx) Deadline() (time.Time, bool) {
+	if !n.rs.deadline.IsZero() {
+		return n.rs.deadline, true
+	}
+	return n.ctx.Deadline()
+}
+
+func (n *nodeCtx) Done() <-chan struct{} { return n.ctx.Done() }
+func (n *nodeCtx) Err() error            { return n.ctx.Err() }
+
+func (n *nodeCtx) ToolRuntime(cap.Seal) cap.ToolRuntime {
+	if !n.allowTools {
+		return nil
+	}
+	return n
+}
+
+func (n *nodeCtx) ModelRuntime(cap.Seal) cap.ModelRuntime {
+	if !n.allowModels {
+		return nil
+	}
+	return n
+}
+
+func (n *nodeCtx) ArtifactRuntime(cap.Seal) cap.ArtifactRuntime {
+	if !n.allowArtifacts {
+		return nil
+	}
+	return n
+}
+
+// Now records and replays deterministic wall-clock timestamps (WF-STATE-004, WF-AUTHOR-013).
+func (n *nodeCtx) Now(key string) (time.Time, error) {
+	if !n.allowClockRand {
+		return time.Time{}, &cap.CapabilityErr{Fail: cap.FailureData{
+			Kind: "authorization", Code: "CLOCK_FORBIDDEN", Message: "clock access is forbidden in pure control handlers",
+		}}
+	}
+	if key == "" {
+		return time.Time{}, &cap.CapabilityErr{Fail: cap.FailureData{
+			Kind: "validation", Code: "INVALID_CLOCK_KEY", Message: "clock key must be nonempty",
+		}}
+	}
+	if prev, found, err := n.eng.store.GetNodeValue(n.rs.run.RunID, n.nodeAttemptID, key); err == nil && found {
+		var ts string
+		if uerr := json.Unmarshal(prev.ValueJSON, &ts); uerr == nil {
+			if t, perr := time.Parse(time.RFC3339Nano, ts); perr == nil {
+				return t, nil
+			}
+		}
+	}
+	t := n.eng.clock.Now().UTC()
+	ts := canon.FormatTimestamp(t)
+	valJSON, _ := json.Marshal(ts)
+	valDigest := canon.DigestBytes(valJSON)
+
+	n.rs.mu.Lock()
+	seq, cause := n.rs.nextSeqLocked()
+	evID := n.eng.uuids.NewUUIDv7()
+	ev := store.EventEnvelope{
+		SchemaVersion: wayfoundry.SpecVersion,
+		EventID:       evID,
+		RunID:         n.rs.run.RunID,
+		Sequence:      seq,
+		OccurredAt:    ts,
+		Type:          "node.value_recorded",
+		Subject:       store.EventSubject{Kind: "node", ID: n.nodeRec.NodeID},
+		Execution: store.EventExecution{
+			GraphID:         n.graphRec.GraphID,
+			NodeID:          n.nodeRec.NodeID,
+			GraphInstanceID: n.graphInstanceID,
+			NodeAttemptID:   n.nodeAttemptID,
+			Attempt:         n.rs.run.AttemptNumber,
+		},
+		Data:             map[string]any{"key": key, "kind": "clock", "value_digest": valDigest},
+		CausationEventID: cause,
+		CorrelationID:    n.rs.run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+	n.rs.run.LastEventID = evID
+	err := n.eng.store.RecordNodeValue(store.RecordedNodeValue{
+		RunID:         n.rs.run.RunID,
+		NodeAttemptID: n.nodeAttemptID,
+		Key:           key,
+		Kind:          "clock",
+		ValueJSON:     valJSON,
+		ValueDigest:   valDigest,
+	}, n.eng.store.OwnerEpoch(), ev)
+	n.rs.mu.Unlock()
+
+	if err != nil {
+		return time.Time{}, &cap.CapabilityErr{Fail: cap.FailureData{
+			Kind: "dependency", Code: "NODE_VALUE_PERSIST_FAILED", Message: err.Error(),
+		}}
+	}
+	return t, nil
+}
+
+// RandomUint64 records and replays deterministic random numbers (WF-STATE-004, WF-AUTHOR-013).
+func (n *nodeCtx) RandomUint64(key string, upperExclusive uint64) (uint64, error) {
+	if !n.allowClockRand {
+		return 0, &cap.CapabilityErr{Fail: cap.FailureData{
+			Kind: "authorization", Code: "RANDOM_FORBIDDEN", Message: "randomness is forbidden in pure control handlers",
+		}}
+	}
+	if key == "" || upperExclusive == 0 {
+		return 0, &cap.CapabilityErr{Fail: cap.FailureData{
+			Kind: "validation", Code: "INVALID_RANDOM_ARGS", Message: "key must be nonempty and upperExclusive > 0",
+		}}
+	}
+	if prev, found, err := n.eng.store.GetNodeValue(n.rs.run.RunID, n.nodeAttemptID, key); err == nil && found {
+		var v uint64
+		if uerr := json.Unmarshal(prev.ValueJSON, &v); uerr == nil {
+			return v, nil
+		}
+	}
+	n.rs.mu.Lock()
+	v := n.rs.prng.Uint64N(upperExclusive)
+	nowStr := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+	valJSON, _ := json.Marshal(v)
+	valDigest := canon.DigestBytes(valJSON)
+	seq, cause := n.rs.nextSeqLocked()
+	evID := n.eng.uuids.NewUUIDv7()
+	ev := store.EventEnvelope{
+		SchemaVersion: wayfoundry.SpecVersion,
+		EventID:       evID,
+		RunID:         n.rs.run.RunID,
+		Sequence:      seq,
+		OccurredAt:    nowStr,
+		Type:          "node.value_recorded",
+		Subject:       store.EventSubject{Kind: "node", ID: n.nodeRec.NodeID},
+		Execution: store.EventExecution{
+			GraphID:         n.graphRec.GraphID,
+			NodeID:          n.nodeRec.NodeID,
+			GraphInstanceID: n.graphInstanceID,
+			NodeAttemptID:   n.nodeAttemptID,
+			Attempt:         n.rs.run.AttemptNumber,
+		},
+		Data:             map[string]any{"key": key, "kind": "random", "value_digest": valDigest},
+		CausationEventID: cause,
+		CorrelationID:    n.rs.run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+	n.rs.run.LastEventID = evID
+	err := n.eng.store.RecordNodeValue(store.RecordedNodeValue{
+		RunID:         n.rs.run.RunID,
+		NodeAttemptID: n.nodeAttemptID,
+		Key:           key,
+		Kind:          "random",
+		ValueJSON:     valJSON,
+		ValueDigest:   valDigest,
+	}, n.eng.store.OwnerEpoch(), ev)
+	n.rs.mu.Unlock()
+
+	if err != nil {
+		return 0, &cap.CapabilityErr{Fail: cap.FailureData{
+			Kind: "dependency", Code: "NODE_VALUE_PERSIST_FAILED", Message: err.Error(),
+		}}
+	}
+	return v, nil
+}
+
+// CommitArtifactBytes commits a run-owned artifact and appends artifact.committed (WF-ARTIFACT-001..006, WF-PERSIST-037..039).
+func (n *nodeCtx) CommitArtifactBytes(logicalRole, mediaType, sensitivity string, data []byte) (cap.ArtifactRefData, *cap.FailureData) {
+	// If JSON, canonicalize first per WF-AUTHOR-063.
+	if mediaType == "application/json" {
+		_, cBytes, err := canon.DigestRawJSON(data)
+		if err != nil {
+			return cap.ArtifactRefData{}, &cap.FailureData{
+				Kind: "validation", Code: "ARTIFACT_INVALID_JSON", Message: err.Error(),
+			}
+		}
+		data = cBytes
+	}
+	digest := canon.DigestBytes(data)
+	nowStr := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+	artID := n.eng.uuids.NewUUIDv7()
+
+	n.rs.mu.Lock()
+	opIDs := append([]string(nil), n.rs.opIDsByRun...)
+	if opIDs == nil {
+		opIDs = []string{}
+	}
+	meta := cap.ArtifactRefData{
+		SchemaVersion:             wayfoundry.SpecVersion,
+		ArtifactID:                artID,
+		Version:                   1,
+		MediaType:                 mediaType,
+		SizeBytes:                 int64(len(data)),
+		Digest:                    digest,
+		LogicalRole:               logicalRole,
+		SensitivityClassification: sensitivity,
+		CreatedAt:                 nowStr,
+		CreatedBy: cap.ArtifactCreatedBy{
+			RunID:   n.rs.run.RunID,
+			GraphID: n.graphRec.GraphID,
+			NodeID:  n.nodeRec.NodeID,
+		},
+		AccessScope: []string{"run:" + n.rs.run.RunID},
+		Provenance: cap.ArtifactProvenance{
+			OperationIDs:     opIDs,
+			InputArtifactIDs: []string{},
+		},
+	}
+	seq, cause := n.rs.nextSeqLocked()
+	evID := n.eng.uuids.NewUUIDv7()
+	ev := store.EventEnvelope{
+		SchemaVersion: wayfoundry.SpecVersion,
+		EventID:       evID,
+		RunID:         n.rs.run.RunID,
+		Sequence:      seq,
+		OccurredAt:    nowStr,
+		Type:          "artifact.committed",
+		Subject:       store.EventSubject{Kind: "artifact", ID: artID},
+		Execution: store.EventExecution{
+			GraphID:         n.graphRec.GraphID,
+			NodeID:          n.nodeRec.NodeID,
+			GraphInstanceID: n.graphInstanceID,
+			NodeAttemptID:   n.nodeAttemptID,
+			Attempt:         n.rs.run.AttemptNumber,
+		},
+		Data: map[string]any{
+			"artifact_id": artID,
+			"version":     int64(1),
+			"digest":      digest,
+		},
+		CausationEventID: cause,
+		CorrelationID:    n.rs.run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: sensitivity, RedactedFields: []string{}},
+	}
+	n.rs.run.LastEventID = evID
+	if err := n.eng.triggerFault("before_artifact_commit"); err != nil {
+		n.rs.mu.Unlock()
+		return cap.ArtifactRefData{}, &cap.FailureData{Kind: "dependency", Code: "FAULT_INJECTED", Message: err.Error()}
+	}
+	committed, err := n.eng.store.CommitArtifact(meta, data, n.eng.store.OwnerEpoch(), ev)
+	n.rs.mu.Unlock()
+	if err != nil {
+		return cap.ArtifactRefData{}, &cap.FailureData{Kind: "dependency", Code: "ARTIFACT_COMMIT_FAILED", Message: err.Error()}
+	}
+	return committed, nil
+}
+
+// ReadArtifactBytes verifies digest and byte size on read; mismatch is dependency failure (WF-ARTIFACT-004).
+func (n *nodeCtx) ReadArtifactBytes(ref cap.ArtifactRefData, maxBytes uint64) ([]byte, *cap.FailureData) {
+	data, _, err := n.eng.store.ReadArtifact(ref.ArtifactID, ref.Version, ref.Digest, maxBytes)
+	if err != nil {
+		kind := "dependency"
+		code := "ARTIFACT_READ_FAILED"
+		if errors.Is(err, store.ErrNotFound) {
+			kind = "not_found"
+			code = "ARTIFACT_NOT_FOUND"
+		} else if errors.Is(err, store.ErrArtifactCorrupt) {
+			code = "ARTIFACT_DIGEST_MISMATCH"
+		}
+		return nil, &cap.FailureData{Kind: kind, Code: code, Message: err.Error()}
+	}
+	return data, nil
+}
+
+// toolCtx implements tool.Context and tool.PreviewContext.
+type toolCtx struct {
+	ctx      context.Context
+	opID     string
+	attempt  uint32
+	effects  []tool.Effect
+	scopes   []string
+	idemKey  string
+	hasIdem  bool
+	adapter  any
+	deadline time.Time
+}
+
+func (t *toolCtx) Deadline() (time.Time, bool) {
+	if !t.deadline.IsZero() {
+		return t.deadline, true
+	}
+	return t.ctx.Deadline()
+}
+func (t *toolCtx) Done() <-chan struct{}                              { return t.ctx.Done() }
+func (t *toolCtx) Err() error                                         { return t.ctx.Err() }
+func (t *toolCtx) Cancellation() context.Context                      { return t.ctx }
+func (t *toolCtx) OperationID() string                                { return t.opID }
+func (t *toolCtx) Attempt() uint32                                    { return t.attempt }
+func (t *toolCtx) Effects() []tool.Effect                             { return append([]tool.Effect(nil), t.effects...) }
+func (t *toolCtx) Scopes() []string                                   { return append([]string(nil), t.scopes...) }
+func (t *toolCtx) IdempotencyKey() (string, bool)                     { return t.idemKey, t.hasIdem }
+func (t *toolCtx) ToolContextRuntime(cap.Seal) cap.ToolContextRuntime { return t }
+func (t *toolCtx) AdapterInstance() any                               { return t.adapter }
+
+type previewCtx struct {
+	ctx      context.Context
+	opID     string
+	effects  []tool.Effect
+	scopes   []string
+	deadline time.Time
+}
+
+func (p *previewCtx) Deadline() (time.Time, bool) {
+	if !p.deadline.IsZero() {
+		return p.deadline, true
+	}
+	return p.ctx.Deadline()
+}
+func (p *previewCtx) Done() <-chan struct{}       { return p.ctx.Done() }
+func (p *previewCtx) Err() error                  { return p.ctx.Err() }
+func (p *previewCtx) OperationID() string         { return p.opID }
+func (p *previewCtx) Effects() []tool.Effect      { return append([]tool.Effect(nil), p.effects...) }
+func (p *previewCtx) Scopes() []string            { return append([]string(nil), p.scopes...) }
+func (p *previewCtx) previewContextSeal(cap.Seal) {}
+
+// InvokeTool executes the full durable external-effect protocol (WF-TOOL-001..013, WF-EFFECT-001..018, WF-APPROVAL-001..013).
+func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeData {
+	// 1. Fail closed if tool not declared in graph's flow.Uses / manifest (WF-TOOL-007)
+	declared := false
+	for _, tid := range n.graphRec.DeclaredTools {
+		if tid == toolID {
+			declared = true
+			break
+		}
+	}
+	if !declared {
+		return cap.ToolOutcomeData{
+			Status:  "failed",
+			Failure: &cap.FailureData{Kind: "authorization", Code: "TOOL_UNDECLARED", Message: fmt.Sprintf("tool %s not declared in flow.Uses", toolID)},
+		}
+	}
+	toolRec, ok := n.eng.manifest.FindTool(toolID)
+	if !ok {
+		return cap.ToolOutcomeData{
+			Status:  "failed",
+			Failure: &cap.FailureData{Kind: "incompatible_definition", Code: "TOOL_NOT_IN_MANIFEST", Message: "tool missing from manifest"},
+		}
+	}
+	bound, ok := n.eng.registry.Tools[toolID]
+	if !ok {
+		return cap.ToolOutcomeData{
+			Status:  "failed",
+			Failure: &cap.FailureData{Kind: "incompatible_definition", Code: "TOOL_NOT_BOUND", Message: "tool missing from registry"},
+		}
+	}
+
+	// 2. Validate tool input contract strictly (WF-CONTRACT-006)
+	argsDigest, canonIn, err := canon.DigestRawJSON(inputJSON)
+	if err != nil {
+		return cap.ToolOutcomeData{
+			Status:  "failed",
+			Failure: &cap.FailureData{Kind: "validation", Code: "TOOL_INPUT_INVALID", Message: err.Error()},
+		}
+	}
+	if err := n.eng.validateContract(toolRec.InputSchema, canonIn); err != nil {
+		return cap.ToolOutcomeData{
+			Status:  "failed",
+			Failure: &cap.FailureData{Kind: "validation", Code: "TOOL_INPUT_SCHEMA_FAILED", Message: err.Error()},
+		}
+	}
+
+	// 3. Expand & normalize resource scopes (WF-AUTHOR-035)
+	var inputObj map[string]any
+	_ = json.Unmarshal(canonIn, &inputObj)
+	scopes := make([]string, 0, len(toolRec.ResourceScopes))
+	for _, tmpl := range toolRec.ResourceScopes {
+		exp, err := canon.ExpandScopeTemplate(tmpl, inputObj)
+		if err != nil {
+			return cap.ToolOutcomeData{
+				Status:  "failed",
+				Failure: &cap.FailureData{Kind: "validation", Code: "SCOPE_EXPANSION_FAILED", Message: err.Error()},
+			}
+		}
+		scopes = append(scopes, exp)
+	}
+	sort.Strings(scopes)
+
+	// 4. Prove pairwise disjointness when inside a concurrent Parallel/Collection region (WF-DSL-011)
+	if n.scopeGuard != nil {
+		if err := n.scopeGuard.claim(n.branchOrd, toolRec.Effects, scopes); err != nil {
+			return cap.ToolOutcomeData{
+				Status:  "failed",
+				Failure: &cap.FailureData{Kind: "conflict", Code: "CONCURRENT_SCOPE_OVERLAP", Message: err.Error()},
+			}
+		}
+	}
+
+	// Check if an existing durable operation already exists for this (node, toolID, argsDigest) —
+	// e.g., resuming after approval or L2 crash recovery/reconciliation! (WF-RECOVERY-005, WF-APPROVAL-011)
+	existingOps, _ := n.eng.store.ListOperations(n.rs.run.RunID)
+	var existingOp *store.OperationRecord
+	for i := range existingOps {
+		op := existingOps[i]
+		if op.NodeAttemptID == n.nodeAttemptID && op.ToolID == toolID && op.ArgumentsDigest == argsDigest {
+			existingOp = &op
+			break
+		}
+	}
+	if existingOp == nil {
+		for i := range existingOps {
+			op := existingOps[i]
+			if op.GraphID == n.graphRec.GraphID && op.NodeID == n.nodeRec.NodeID && op.ToolID == toolID && op.ArgumentsDigest == argsDigest &&
+				(op.Status == "completed" || op.Status == "unknown" || op.Status == "waiting_approval" || op.Status == "ready") {
+				existingOp = &op
+				break
+			}
+		}
+	}
+
+	// If already completed in a previous run/recovery, reuse known outcome without re-invoking adapter (WF-RECOVERY-005)!
+	if existingOp != nil && existingOp.Status == "completed" {
+		return cap.ToolOutcomeData{
+			Status:     existingOp.OutcomeStatus,
+			OutputJSON: existingOp.OutcomeOutputJSON,
+			Failure:    existingOp.Failure,
+		}
+	}
+	if existingOp != nil && existingOp.Status == "unknown" {
+		return cap.ToolOutcomeData{
+			Status:  "unknown",
+			Failure: existingOp.Failure,
+		}
+	}
+
+	// Prepare or reuse OperationRecord
+	var op store.OperationRecord
+	isPure := len(toolRec.Effects) == 1 && toolRec.Effects[0] == "pure"
+	nowStr := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+
+	if existingOp != nil {
+		op = *existingOp
+	} else {
+		// Initial authorization check MUST precede effect.intent_recorded (WF-EVENT-016, WF-SECURITY-001..003)
+		authz := n.eng.cfg.Authorize(n.rs.run.Principal, n.graphRec.GraphID, toolID, toolRec.Effects, scopes, "invoke")
+		opID := n.eng.uuids.NewUUIDv7()
+		var authzFail *cap.FailureData
+		var matchedRule any
+		decisionStr := "allowed"
+		if authz.Allowed {
+			matchedRule = authz.MatchedRuleID
+		} else {
+			decisionStr = "denied"
+			matchedRule = nil
+			authzFail = &cap.FailureData{
+				Kind:    "authorization",
+				Code:    "TOOL_AUTHORIZATION_DENIED",
+				Message: authz.Reason,
+			}
+		}
+
+		// Compute idempotency key before acquiring run sequence lock (WF-EFFECT-006)
+		var idemKey, idemDigest string
+		if authz.Allowed && bound.Spec.IdempotencyFn != nil {
+			k, err := bound.Spec.IdempotencyFn(canonIn)
+			if err != nil {
+				return cap.ToolOutcomeData{
+					Status:  "failed",
+					Failure: &cap.FailureData{Kind: "validation", Code: "IDEMPOTENCY_KEY_FAILED", Message: err.Error()},
+				}
+			}
+			idemKey = k
+			idemDigest = canon.DigestBytes([]byte(k))
+		}
+
+		n.rs.mu.Lock()
+		seq, cause := n.rs.nextSeqLocked()
+		authzEvID := n.eng.uuids.NewUUIDv7()
+		authzEv := store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       authzEvID,
+			RunID:         n.rs.run.RunID,
+			Sequence:      seq,
+			OccurredAt:    nowStr,
+			Type:          "tool.authorization_decided",
+			Subject:       store.EventSubject{Kind: "tool", ID: toolID},
+			Execution: store.EventExecution{
+				GraphID:         n.graphRec.GraphID,
+				NodeID:          n.nodeRec.NodeID,
+				ToolID:          toolID,
+				GraphInstanceID: n.graphInstanceID,
+				NodeAttemptID:   n.nodeAttemptID,
+				OperationID:     opID,
+				Attempt:         n.rs.run.AttemptNumber,
+			},
+			Data: map[string]any{
+				"decision":        decisionStr,
+				"policy_digest":   authz.PolicyDigest,
+				"matched_rule_id": matchedRule,
+				"principal":       n.rs.run.Principal,
+				"action":          "invoke",
+				"environment":     n.eng.cfg.Environment,
+				"effects":         toolRec.Effects,
+				"resource_scopes": scopes,
+				"approval_id":     nil,
+				"reason":          authz.Reason,
+				"failure":         authzFail,
+			},
+			CausationEventID: cause,
+			CorrelationID:    n.rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		}
+		n.rs.run.LastEventID = authzEvID
+		runSnap := n.rs.run
+
+		if !authz.Allowed {
+			_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{authzEv}, nil)
+			n.rs.mu.Unlock()
+			return cap.ToolOutcomeData{Status: "failed", Failure: authzFail}
+		}
+
+		op = store.OperationRecord{
+			OperationID:       opID,
+			RunID:             n.rs.run.RunID,
+			GraphInstanceID:   n.graphInstanceID,
+			NodeAttemptID:     n.nodeAttemptID,
+			GraphID:           n.graphRec.GraphID,
+			NodeID:            n.nodeRec.NodeID,
+			ToolID:            toolID,
+			ArgumentsJSON:     canonIn,
+			ArgumentsDigest:   argsDigest,
+			Effects:           toolRec.Effects,
+			Scopes:            scopes,
+			RetryPolicy:       toolRec.RetryPolicy,
+			IdempotencyKey:    idemKey,
+			IdempotencyDigest: idemDigest,
+			Status:            "intent_recorded",
+		}
+
+		// Record effect.intent_recorded for non-pure tools (WF-TOOL-011, WF-EVENT-016)
+		eventsToPersist := []store.EventEnvelope{authzEv}
+		if !isPure {
+			seq2, cause2 := n.rs.nextSeqLocked()
+			intentEvID := n.eng.uuids.NewUUIDv7()
+			intentEv := store.EventEnvelope{
+				SchemaVersion: wayfoundry.SpecVersion,
+				EventID:       intentEvID,
+				RunID:         n.rs.run.RunID,
+				Sequence:      seq2,
+				OccurredAt:    nowStr,
+				Type:          "effect.intent_recorded",
+				Subject:       store.EventSubject{Kind: "effect", ID: opID},
+				Execution: store.EventExecution{
+					GraphID:         n.graphRec.GraphID,
+					NodeID:          n.nodeRec.NodeID,
+					ToolID:          toolID,
+					GraphInstanceID: n.graphInstanceID,
+					NodeAttemptID:   n.nodeAttemptID,
+					OperationID:     opID,
+					Attempt:         n.rs.run.AttemptNumber,
+				},
+				Data: map[string]any{
+					"arguments_digest": argsDigest,
+					"approval_id":      nil,
+				},
+				CausationEventID: cause2,
+				CorrelationID:    n.rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			}
+			n.rs.run.LastEventID = intentEvID
+			n.rs.opIDsByRun = append(n.rs.opIDsByRun, opID)
+			runSnap = n.rs.run
+			eventsToPersist = append(eventsToPersist, intentEv)
+		}
+
+		if err := n.eng.triggerFault("before_effect_intent"); err != nil {
+			n.rs.mu.Unlock()
+			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "FAULT_INJECTED", Message: err.Error()}}
+		}
+		err := n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), eventsToPersist, &runSnap, nil)
+		n.rs.mu.Unlock()
+		if err != nil {
+			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "EFFECT_INTENT_PERSIST_FAILED", Message: err.Error()}}
+		}
+	}
+
+	// 5. Approval check (WF-TOOL-009, WF-APPROVAL-001..012)
+	appReq := n.eng.cfg.EvaluateApproval(n.rs.run.Principal, n.graphRec.GraphID, toolID, toolRec.Effects, scopes)
+	var approvalUsed bool
+	if appReq.Required {
+		if op.ApprovalID != nil {
+			apRec, err := n.eng.store.GetApproval(*op.ApprovalID)
+			if err != nil {
+				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "APPROVAL_LOAD_FAILED", Message: err.Error()}}
+			}
+			switch apRec.Status {
+			case "pending":
+				// Still waiting on approval; check expiry
+				expTime, _ := time.Parse(time.RFC3339Nano, apRec.ExpiresAt)
+				if !expTime.IsZero() && n.eng.clock.Now().UTC().After(expTime) {
+					_, _ = n.eng.expireApproval(apRec, n.eng.clock.Now().UTC())
+					return cap.ToolOutcomeData{
+						Status:  "failed",
+						Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_EXPIRED", Message: "approval request expired"},
+					}
+				}
+				n.pausedApproval = &errApprovalPaused{ApprovalID: apRec.ApprovalID, OperationID: op.OperationID}
+				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "approval_required", Code: "WAITING_APPROVAL", Message: "waiting for approval"}}
+			case "rejected", "expired", "cancelled":
+				return cap.ToolOutcomeData{
+					Status:  "failed",
+					Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_" + toUpperStatus(apRec.Status), Message: fmt.Sprintf("approval was %s", apRec.Status)},
+				}
+			case "approved":
+				// WF-APPROVAL-009 & WF-EVENT-016: verify expiry/binding and re-run fresh authorization before effect.started!
+				expTime, _ := time.Parse(time.RFC3339Nano, apRec.ExpiresAt)
+				if !expTime.IsZero() && n.eng.clock.Now().UTC().After(expTime) {
+					return cap.ToolOutcomeData{
+						Status:  "failed",
+						Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_EXPIRED", Message: "approval expired before effect start"},
+					}
+				}
+				freshAuthz := n.eng.cfg.Authorize(n.rs.run.Principal, n.graphRec.GraphID, toolID, toolRec.Effects, scopes, "invoke")
+				nowStr2 := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+				var failPtr *cap.FailureData
+				var matched any = freshAuthz.MatchedRuleID
+				decStr := "allowed"
+				if !freshAuthz.Allowed {
+					decStr = "denied"
+					matched = nil
+					failPtr = &cap.FailureData{Kind: "authorization", Code: "FRESH_AUTHORIZATION_DENIED", Message: freshAuthz.Reason}
+				}
+				n.rs.mu.Lock()
+				seq, cause := n.rs.nextSeqLocked()
+				evID := n.eng.uuids.NewUUIDv7()
+				ev := store.EventEnvelope{
+					SchemaVersion: wayfoundry.SpecVersion,
+					EventID:       evID,
+					RunID:         n.rs.run.RunID,
+					Sequence:      seq,
+					OccurredAt:    nowStr2,
+					Type:          "tool.authorization_decided",
+					Subject:       store.EventSubject{Kind: "tool", ID: toolID},
+					Execution: store.EventExecution{
+						GraphID:         n.graphRec.GraphID,
+						NodeID:          n.nodeRec.NodeID,
+						ToolID:          toolID,
+						GraphInstanceID: n.graphInstanceID,
+						NodeAttemptID:   n.nodeAttemptID,
+						OperationID:     op.OperationID,
+						Attempt:         n.rs.run.AttemptNumber,
+					},
+					Data: map[string]any{
+						"decision":        decStr,
+						"policy_digest":   freshAuthz.PolicyDigest,
+						"matched_rule_id": matched,
+						"principal":       n.rs.run.Principal,
+						"action":          "invoke",
+						"environment":     n.eng.cfg.Environment,
+						"effects":         toolRec.Effects,
+						"resource_scopes": scopes,
+						"approval_id":     apRec.ApprovalID,
+						"reason":          freshAuthz.Reason,
+						"failure":         failPtr,
+					},
+					CausationEventID: cause,
+					CorrelationID:    n.rs.run.CorrelationID,
+					Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+				}
+				n.rs.run.LastEventID = evID
+				runSnap := n.rs.run
+				n.rs.mu.Unlock()
+				_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev}, nil)
+				if !freshAuthz.Allowed {
+					return cap.ToolOutcomeData{Status: "failed", Failure: failPtr}
+				}
+				approvalUsed = true
+			}
+		} else {
+			// Create approval request + preview, pause run in waiting_approval (WF-APPROVAL-001..011)
+			var previewObj any
+			var previewDigest string
+			if bound.Spec.PreviewFn != nil {
+				effs := toToolEffects(toolRec.Effects)
+				pctx := &previewCtx{ctx: n.ctx, opID: op.OperationID, effects: effs, scopes: scopes, deadline: n.rs.deadline}
+				pBytes, perr := bound.Spec.PreviewFn(pctx, canonIn)
+				if perr != nil {
+					return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "bug", Code: "PREVIEW_FAILED", Message: perr.Error()}}
+				}
+				var derr error
+				previewDigest, _, derr = canon.DigestRawJSON(pBytes)
+				if derr != nil {
+					return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "validation", Code: "PREVIEW_INVALID_JSON", Message: derr.Error()}}
+				}
+				_ = json.Unmarshal(pBytes, &previewObj)
+			} else {
+				// WF-AUTHOR-037 default metadata preview for Write
+				previewObj = map[string]any{
+					"tool_id":           toolID,
+					"effects":           toolRec.Effects,
+					"normalized_scopes": scopes,
+					"input_digest":      argsDigest,
+				}
+				previewDigest, _, _ = canon.DigestJSON(previewObj)
+			}
+
+			nowT := n.eng.clock.Now().UTC()
+			reqAt := canon.FormatTimestamp(nowT)
+			expAt := canon.FormatTimestamp(nowT.Add(appReq.Validity))
+			// WF-APPROVAL-001 binding_digest
+			bindingDigest, _, _ := canon.DigestJSON(map[string]any{
+				"operation_id":     op.OperationID,
+				"tool_id":          toolID,
+				"arguments_digest": argsDigest,
+				"effects":          toolRec.Effects,
+				"resource_scopes":  scopes,
+				"preview_digest":   previewDigest,
+				"environment":      n.eng.cfg.Environment,
+				"expires_at":       expAt,
+			})
+
+			apID := n.eng.uuids.NewUUIDv7()
+			n.rs.mu.Lock()
+			seq, cause := n.rs.nextSeqLocked()
+			apEvID := n.eng.uuids.NewUUIDv7()
+			apEv := store.EventEnvelope{
+				SchemaVersion: wayfoundry.SpecVersion,
+				EventID:       apEvID,
+				RunID:         n.rs.run.RunID,
+				Sequence:      seq,
+				OccurredAt:    reqAt,
+				Type:          "approval.requested",
+				Subject:       store.EventSubject{Kind: "approval", ID: apID},
+				Execution: store.EventExecution{
+					GraphID:         n.graphRec.GraphID,
+					NodeID:          n.nodeRec.NodeID,
+					ToolID:          toolID,
+					GraphInstanceID: n.graphInstanceID,
+					NodeAttemptID:   n.nodeAttemptID,
+					OperationID:     op.OperationID,
+					Attempt:         n.rs.run.AttemptNumber,
+				},
+				Data: map[string]any{
+					"status":               "pending",
+					"binding_digest":       bindingDigest,
+					"arguments_digest":     argsDigest,
+					"preview_digest":       previewDigest,
+					"policy_digest":        n.eng.cfg.PolicyDigest,
+					"matched_rule_id":      appReq.MatchedRuleID,
+					"expires_at":           expAt,
+					"requesting_principal": n.rs.run.Principal,
+				},
+				CausationEventID: cause,
+				CorrelationID:    n.rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			}
+			n.rs.run.LastEventID = apEvID
+			n.rs.pendingApps[apID] = true
+			prevStatus := n.rs.run.Status
+			n.rs.run.Status = "waiting_approval"
+			seq2, cause2 := n.rs.nextSeqLocked()
+			scEvID := n.eng.uuids.NewUUIDv7()
+			scEv := store.EventEnvelope{
+				SchemaVersion:    wayfoundry.SpecVersion,
+				EventID:          scEvID,
+				RunID:            n.rs.run.RunID,
+				Sequence:         seq2,
+				OccurredAt:       reqAt,
+				Type:             "run.status_changed",
+				Subject:          store.EventSubject{Kind: "run", ID: n.rs.run.RunID},
+				Execution:        store.EventExecution{GraphID: n.rs.run.GraphID, Attempt: n.rs.run.AttemptNumber},
+				Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": n.rs.run.AttemptID},
+				CausationEventID: cause2,
+				CorrelationID:    n.rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			}
+			n.rs.run.LastEventID = scEvID
+			runSnap := n.rs.run
+			n.rs.mu.Unlock()
+
+			op.ApprovalID = &apID
+			op.Status = "waiting_approval"
+			apRec := store.ApprovalRecord{
+				SchemaVersion:       wayfoundry.SpecVersion,
+				ApprovalID:          apID,
+				RunID:               n.rs.run.RunID,
+				RequestEventID:      apEvID,
+				RequestedAt:         reqAt,
+				ExpiresAt:           expAt,
+				Environment:         n.eng.cfg.Environment,
+				RequestingPrincipal: n.rs.run.Principal,
+				RequestedBy:         store.ApprovalRequester{GraphID: n.graphRec.GraphID, NodeID: n.nodeRec.NodeID},
+				DefinitionDigest:    n.eng.manifest.DefinitionDigest,
+				BuildID:             n.eng.manifest.BuildID,
+				ConfigurationDigest: n.eng.cfg.ConfigurationDigest,
+				PolicyDigest:        n.eng.cfg.PolicyDigest,
+				MatchedRuleID:       appReq.MatchedRuleID,
+				Proposal: store.ApprovalProposal{
+					OperationID:     op.OperationID,
+					ToolID:          toolID,
+					Effects:         toolRec.Effects,
+					ResourceScopes:  scopes,
+					Arguments:       inputObj,
+					ArgumentsDigest: argsDigest,
+					Preview:         previewObj,
+					PreviewDigest:   previewDigest,
+					Summary:         fmt.Sprintf("Approve %s (%v) on %v", toolID, toolRec.Effects, scopes),
+				},
+				BindingDigest: bindingDigest,
+				Status:        "pending",
+				NodeAttemptID: n.nodeAttemptID,
+			}
+
+			_ = n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), nil, nil, nil)
+			if err := n.eng.store.CreateApproval(apRec, n.eng.store.OwnerEpoch(), []store.EventEnvelope{apEv, scEv}, &runSnap, nil); err != nil {
+				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "APPROVAL_PERSIST_FAILED", Message: err.Error()}}
+			}
+			// Commit L2 checkpoint before waiting on approval (WF-PERSIST-031)
+			_ = n.eng.commitCheckpoint(n.rs)
+			n.pausedApproval = &errApprovalPaused{ApprovalID: apID, OperationID: op.OperationID}
+			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "approval_required", Code: "WAITING_APPROVAL", Message: "waiting for approval"}}
+		}
+	}
+
+	// 6. Execute tool attempts with deterministic retry policy (WF-LIMIT-004..005, WF-EFFECT-005..012)
+	maxRetries := 0
+	if toolRec.RetryPolicy == "safe_retry" || toolRec.RetryPolicy == "idempotency_key" {
+		if !isPure {
+			maxRetries = 2
+		}
+	}
+
+	for retryIdx := 0; retryIdx <= maxRetries; retryIdx++ {
+		// Check budgets before starting tool attempt (WF-LIMIT-002)
+		n.rs.mu.Lock()
+		if n.eng.clock.Now().UTC().After(n.rs.deadline) {
+			n.rs.mu.Unlock()
+			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "run wall-clock budget exhausted"}}
+		}
+		if n.rs.run.BudgetUsed.ToolCallsUsed >= n.rs.run.Limits.ToolCalls {
+			n.rs.mu.Unlock()
+			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "TOOL_CALLS_EXHAUSTED", Message: "tool call budget exhausted"}}
+		}
+		if retryIdx > 0 {
+			if n.rs.run.BudgetUsed.RetriesUsed >= n.rs.run.Limits.Retries {
+				n.rs.mu.Unlock()
+				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "RETRIES_EXHAUSTED", Message: "retry budget exhausted"}}
+			}
+			n.rs.run.BudgetUsed.RetriesUsed++
+		}
+		n.rs.run.BudgetUsed.ToolCallsUsed++
+		op.Attempt++
+		op.Status = "started"
+
+		startNow := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+		var startEvents []store.EventEnvelope
+		if !isPure {
+			seq, cause := n.rs.nextSeqLocked()
+			evID := n.eng.uuids.NewUUIDv7()
+			startData := map[string]any{
+				"operation_attempt": int64(op.Attempt),
+				"effects":           toolRec.Effects,
+				"authorization":     "allowed",
+			}
+			if approvalUsed {
+				startData["approval"] = "approved"
+			}
+			startEvents = append(startEvents, store.EventEnvelope{
+				SchemaVersion: wayfoundry.SpecVersion,
+				EventID:       evID,
+				RunID:         n.rs.run.RunID,
+				Sequence:      seq,
+				OccurredAt:    startNow,
+				Type:          "effect.started",
+				Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
+				Execution: store.EventExecution{
+					GraphID:         n.graphRec.GraphID,
+					NodeID:          n.nodeRec.NodeID,
+					ToolID:          toolID,
+					GraphInstanceID: n.graphInstanceID,
+					NodeAttemptID:   n.nodeAttemptID,
+					OperationID:     op.OperationID,
+					Attempt:         n.rs.run.AttemptNumber,
+				},
+				Data:             startData,
+				CausationEventID: cause,
+				CorrelationID:    n.rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			})
+			n.rs.run.LastEventID = evID
+		}
+		runSnap := n.rs.run
+
+		// Persist started state before calling external adapter (WF-EFFECT-003, WF-PERSIST-031)
+		var startErr error
+		if !isPure {
+			startErr = n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), startEvents, &runSnap, nil)
+		}
+		n.rs.mu.Unlock()
+		if !isPure {
+			if startErr != nil {
+				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "EFFECT_START_PERSIST_FAILED", Message: startErr.Error()}}
+			}
+			if err := n.eng.triggerFault("after_effect_started"); err != nil {
+				n.crashErr = err
+				return cap.ToolOutcomeData{Status: "unknown", Failure: &cap.FailureData{Kind: "dependency", Code: "FAULT_AFTER_START", Message: err.Error()}}
+			}
+		}
+
+		// Invoke tool Run handler outside any store transaction (WF-EFFECT-004)
+		tctx := &toolCtx{
+			ctx:      n.ctx,
+			opID:     op.OperationID,
+			attempt:  op.Attempt,
+			effects:  toToolEffects(toolRec.Effects),
+			scopes:   scopes,
+			idemKey:  op.IdempotencyKey,
+			hasIdem:  op.IdempotencyKey != "",
+			adapter:  bound.Adapter,
+			deadline: n.rs.deadline,
+		}
+		outcome := bound.Spec.RunFn(tctx, canonIn)
+
+		if err := n.eng.triggerFault("after_adapter_before_commit"); err != nil {
+			// Crash window after external effect succeeded before local commit (WF-FAULT-004)!
+			n.crashErr = err
+			return cap.ToolOutcomeData{Status: "unknown", Failure: &cap.FailureData{Kind: "dependency", Code: "CRASH_AFTER_ADAPTER", Message: err.Error()}}
+		}
+
+		// Validate tool output contract on ok/partial (WF-CONTRACT-006)
+		if outcome.Status == "ok" || outcome.Status == "partial" {
+			if err := n.eng.validateContract(toolRec.OutputSchema, outcome.OutputJSON); err != nil {
+				outcome = cap.ToolOutcomeData{
+					Status:  "failed",
+					Failure: &cap.FailureData{Kind: "validation", Code: "TOOL_OUTPUT_SCHEMA_FAILED", Message: err.Error()},
+				}
+			}
+		}
+		// Redact failure messages before persistence (WF-SECURITY-005)
+		if outcome.Failure != nil {
+			outcome.Failure.Message, _ = canon.RedactString(outcome.Failure.Message)
+		}
+
+		// Decide whether to retry (WF-EFFECT-011..012)
+		canRetry := outcome.Status == "failed" &&
+			outcome.Failure != nil &&
+			outcome.Failure.Retryable &&
+			retryIdx < maxRetries &&
+			toolRec.RetryPolicy != "never_auto_retry"
+
+		if canRetry {
+			delayMS := canon.DeterministicRetryDelayMS(op.OperationID, uint32(retryIdx+1))
+			n.rs.mu.Lock()
+			seq, cause := n.rs.nextSeqLocked()
+			rEvID := n.eng.uuids.NewUUIDv7()
+			rEv := store.EventEnvelope{
+				SchemaVersion: wayfoundry.SpecVersion,
+				EventID:       rEvID,
+				RunID:         n.rs.run.RunID,
+				Sequence:      seq,
+				OccurredAt:    canon.FormatTimestamp(n.eng.clock.Now().UTC()),
+				Type:          "node.retry_scheduled",
+				Subject:       store.EventSubject{Kind: "node", ID: n.nodeRec.NodeID},
+				Execution: store.EventExecution{
+					GraphID:         n.graphRec.GraphID,
+					NodeID:          n.nodeRec.NodeID,
+					ToolID:          toolID,
+					GraphInstanceID: n.graphInstanceID,
+					NodeAttemptID:   n.nodeAttemptID,
+					OperationID:     op.OperationID,
+					Attempt:         n.rs.run.AttemptNumber,
+				},
+				Data:             map[string]any{"delay_ms": delayMS, "failure": outcome.Failure},
+				CausationEventID: cause,
+				CorrelationID:    n.rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			}
+			n.rs.run.LastEventID = rEvID
+			runSnap = n.rs.run
+			_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{rEv}, nil)
+			n.rs.mu.Unlock()
+			continue
+		}
+
+		// Persist terminal operation outcome & ToolOutcomeRecord
+		outcomeID := n.eng.uuids.NewUUIDv7()
+		doneNow := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+		op.OutcomeID = outcomeID
+		op.OutcomeStatus = outcome.Status
+		op.OutcomeOutputJSON = outcome.OutputJSON
+		op.Failure = outcome.Failure
+		if outcome.Status == "unknown" {
+			op.Status = "unknown"
+		} else {
+			op.Status = "completed"
+		}
+
+		var outVal any
+		if len(outcome.OutputJSON) > 0 {
+			_ = json.Unmarshal(outcome.OutputJSON, &outVal)
+		}
+		mayAuto := toolRec.RetryPolicy != "never_auto_retry" && outcome.Status != "unknown" && (outcome.Failure != nil && outcome.Failure.Retryable)
+		toRec := store.ToolOutcomeRecord{
+			SchemaVersion:  wayfoundry.SpecVersion,
+			OutcomeID:      outcomeID,
+			OperationID:    op.OperationID,
+			RunID:          n.rs.run.RunID,
+			ToolID:         toolID,
+			Status:         outcome.Status,
+			Effects:        toolRec.Effects,
+			ResourceScopes: scopes,
+			ObservedAt:     doneNow,
+			Output:         outVal,
+			Failure:        outcome.Failure,
+			Retry: store.ToolOutcomeRetry{
+				Policy:                toolRec.RetryPolicy,
+				Attempt:               op.Attempt,
+				MayRetryAutomatically: mayAuto,
+			},
+			ArtifactRefs: outcome.Artifacts,
+		}
+		_ = n.eng.store.SaveToolOutcome(toRec)
+
+		var doneEvents []store.EventEnvelope
+		n.rs.mu.Lock()
+		if !isPure {
+			seq, cause := n.rs.nextSeqLocked()
+			evID := n.eng.uuids.NewUUIDv7()
+			doneEvents = append(doneEvents, store.EventEnvelope{
+				SchemaVersion: wayfoundry.SpecVersion,
+				EventID:       evID,
+				RunID:         n.rs.run.RunID,
+				Sequence:      seq,
+				OccurredAt:    doneNow,
+				Type:          "effect.completed",
+				Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
+				Execution: store.EventExecution{
+					GraphID:         n.graphRec.GraphID,
+					NodeID:          n.nodeRec.NodeID,
+					ToolID:          toolID,
+					GraphInstanceID: n.graphInstanceID,
+					NodeAttemptID:   n.nodeAttemptID,
+					OperationID:     op.OperationID,
+					Attempt:         n.rs.run.AttemptNumber,
+				},
+				Data: map[string]any{
+					"operation_attempt": int64(op.Attempt),
+					"outcome_id":        outcomeID,
+					"status":            outcome.Status,
+				},
+				CausationEventID: cause,
+				CorrelationID:    n.rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			})
+			n.rs.run.LastEventID = evID
+		}
+		runSnap = n.rs.run
+		_ = n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), doneEvents, &runSnap, nil)
+		n.rs.mu.Unlock()
+		// WF-PERSIST-031: L2 checkpoints after accepting every external effect's terminal result.
+		if !isPure {
+			_ = n.eng.commitCheckpoint(n.rs)
+		}
+		return outcome
+	}
+
+	return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "TOOL_RETRIES_EXHAUSTED", Message: "tool retries exhausted"}}
+}
+
+// InvokeModel executes a structured model call through the wired model.Provider (WF-MODEL-001..010, WF-AUTHOR-052..057).
+func (n *nodeCtx) InvokeModel(profileName string, viewJSON []byte, _ []byte) ([]byte, *cap.FailureData) {
+	// 1. Verify profile is declared on graph & enabled
+	declared := false
+	for _, p := range n.graphRec.DeclaredModels {
+		if p == profileName {
+			declared = true
+			break
+		}
+	}
+	if !declared {
+		return nil, &cap.FailureData{Kind: "authorization", Code: "MODEL_PROFILE_UNDECLARED", Message: fmt.Sprintf("model profile %q not declared in flow.Models", profileName)}
+	}
+	if n.eng.cfg.DisabledModelProfiles[profileName] {
+		return nil, &cap.FailureData{Kind: "authorization", Code: "MODEL_PROFILE_DISABLED", Message: fmt.Sprintf("model profile %q is disabled in environment", profileName)}
+	}
+	if n.eng.cfg.Models == nil {
+		return nil, &cap.FailureData{Kind: "incompatible_definition", Code: "MODELS_CONFIG_MISSING", Message: "models config missing"}
+	}
+	prof, ok := n.eng.cfg.Models.Profiles[profileName]
+	if !ok {
+		return nil, &cap.FailureData{Kind: "not_found", Code: "MODEL_PROFILE_NOT_FOUND", Message: fmt.Sprintf("model profile %q not found", profileName)}
+	}
+	provider, ok := n.eng.registry.ModelProviders[prof.Provider]
+	if !ok || provider == nil {
+		return nil, &cap.FailureData{Kind: "incompatible_definition", Code: "MODEL_PROVIDER_UNBOUND", Message: fmt.Sprintf("provider %q unbound", prof.Provider)}
+	}
+
+	// 2. Validate view & render prompt template (WF-MODEL-004, WF-FILE-019)
+	_, canonView, err := canon.DigestRawJSON(viewJSON)
+	if err != nil {
+		return nil, &cap.FailureData{Kind: "validation", Code: "MODEL_VIEW_INVALID", Message: err.Error()}
+	}
+	if err := n.eng.validateContract(n.nodeRec.ModelViewSchema, canonView); err != nil {
+		return nil, &cap.FailureData{Kind: "validation", Code: "MODEL_VIEW_SCHEMA_FAILED", Message: err.Error()}
+	}
+	var viewObj map[string]any
+	_ = json.Unmarshal(canonView, &viewObj)
+
+	renderedPrompt := string(canonView)
+	promptSourcePath := "inline"
+	promptDigest := canon.DigestBytes(canonView)
+	if n.nodeRec.PromptSource != nil {
+		promptSourcePath = n.nodeRec.PromptSource.Path
+		promptDigest = n.nodeRec.PromptSource.Digest
+	}
+	if tmpl, ok := n.eng.promptTemplates[n.nodeRec.NodeID]; ok && tmpl != nil {
+		rp, rerr := tmpl.Render(viewObj)
+		if rerr != nil {
+			return nil, &cap.FailureData{Kind: "validation", Code: "PROMPT_RENDER_FAILED", Message: rerr.Error()}
+		}
+		renderedPrompt = rp
+		promptDigest = canon.DigestBytes([]byte(rp))
+	}
+
+	paramDigest, _ := config.ParameterDigest(prof.Parameters)
+	var respSchemaBytes []byte
+	respSchemaDigest := canon.DigestBytes([]byte("{}"))
+	if sch, ok := n.eng.contractSchemas[n.nodeRec.ModelResponseSchema]; ok && sch != nil {
+		respSchemaDigest, respSchemaBytes, _ = canon.DigestJSON(sch)
+	}
+	viewSchemaDigest := canon.DigestBytes([]byte("{}"))
+	if sch, ok := n.eng.contractSchemas[n.nodeRec.ModelViewSchema]; ok && sch != nil {
+		viewSchemaDigest, _, _ = canon.DigestJSON(sch)
+	}
+
+	modelCallID := n.eng.uuids.NewUUIDv7()
+	var reqParams model.Parameters
+	if prof.Parameters != nil {
+		reqParams = model.Parameters{
+			Temperature:     prof.Parameters.Temperature,
+			TopP:            prof.Parameters.TopP,
+			MaxOutputTokens: prof.Parameters.MaxOutputTokens,
+			Seed:            prof.Parameters.Seed,
+		}
+	}
+
+	// 3. Provider retry loop within budgets (WF-MODEL-006..007)
+	for attempt := uint32(1); attempt <= uint32(prof.RetryCeiling)+1; attempt++ {
+		n.rs.mu.Lock()
+		if n.eng.clock.Now().UTC().After(n.rs.deadline) {
+			n.rs.mu.Unlock()
+			return nil, &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted"}
+		}
+		if n.rs.run.BudgetUsed.ModelCallsUsed >= n.rs.run.Limits.ModelCalls {
+			n.rs.mu.Unlock()
+			return nil, &cap.FailureData{Kind: "budget_exhausted", Code: "MODEL_CALLS_EXHAUSTED", Message: "model call budget exhausted"}
+		}
+		if attempt > 1 {
+			if n.rs.run.BudgetUsed.RetriesUsed >= n.rs.run.Limits.Retries {
+				n.rs.mu.Unlock()
+				return nil, &cap.FailureData{Kind: "budget_exhausted", Code: "RETRIES_EXHAUSTED", Message: "retry budget exhausted"}
+			}
+			n.rs.run.BudgetUsed.RetriesUsed++
+		}
+		n.rs.run.BudgetUsed.ModelCallsUsed++
+
+		startTime := n.eng.clock.Now().UTC()
+		seq, cause := n.rs.nextSeqLocked()
+		startEvID := n.eng.uuids.NewUUIDv7()
+		startEv := store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       startEvID,
+			RunID:         n.rs.run.RunID,
+			Sequence:      seq,
+			OccurredAt:    canon.FormatTimestamp(startTime),
+			Type:          "model.started",
+			Subject:       store.EventSubject{Kind: "model", ID: modelCallID},
+			Execution: store.EventExecution{
+				GraphID:         n.graphRec.GraphID,
+				NodeID:          n.nodeRec.NodeID,
+				GraphInstanceID: n.graphInstanceID,
+				NodeAttemptID:   n.nodeAttemptID,
+				ModelCallID:     modelCallID,
+				Attempt:         n.rs.run.AttemptNumber,
+			},
+			Data: map[string]any{
+				"profile":                profileName,
+				"provider":               prof.Provider,
+				"provider_model":         prof.Model,
+				"provider_attempt":       int64(attempt),
+				"prompt_source":          promptSourcePath,
+				"prompt_digest":          promptDigest,
+				"view_contract":          n.nodeRec.ModelViewSchema,
+				"view_schema_digest":     viewSchemaDigest,
+				"response_contract":      n.nodeRec.ModelResponseSchema,
+				"response_schema_digest": respSchemaDigest,
+				"parameter_digest":       paramDigest,
+			},
+			CausationEventID: cause,
+			CorrelationID:    n.rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "confidential", RedactedFields: []string{}},
+		}
+		n.rs.run.LastEventID = startEvID
+		runSnap := n.rs.run
+		_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{startEv}, nil)
+		n.rs.mu.Unlock()
+
+		timeoutMS, _ := config.ParseDuration(prof.Timeout)
+		callDur := time.Duration(timeoutMS) * time.Millisecond
+		callDeadline := startTime.Add(callDur)
+		if callDeadline.After(n.rs.deadline) {
+			callDeadline = n.rs.deadline
+			callDur = callDeadline.Sub(startTime)
+		}
+		if callDur < 0 {
+			callDur = 0
+		}
+		callCtx, cancel := context.WithTimeout(n.ctx, callDur)
+		resp, pErr := provider.Invoke(callCtx, model.Request{
+			ModelCallID:          modelCallID,
+			ProviderAttempt:      attempt,
+			ProviderKey:          prof.Provider,
+			ProviderModel:        prof.Model,
+			Prompt:               renderedPrompt,
+			ResponseSchema:       respSchemaBytes,
+			ResponseSchemaDigest: respSchemaDigest,
+			Parameters:           reqParams,
+			Deadline:             callDeadline,
+		})
+		cancel()
+		endTime := n.eng.clock.Now().UTC()
+		latencyMS := endTime.Sub(startTime).Milliseconds()
+		if latencyMS < 0 {
+			latencyMS = 0
+		}
+
+		var respDigest any
+		var provReqID any
+		var usage model.Usage
+		var failData *cap.FailureData
+		statusStr := "succeeded"
+		var validRespBytes []byte
+
+		if pErr != nil {
+			statusStr = "failed"
+			usage = pErr.Usage
+			if usage.Source == "" {
+				usage = model.UnavailableUsage()
+			}
+			if pErr.ProviderRequestID != "" {
+				provReqID = pErr.ProviderRequestID
+			}
+			msg, _ := canon.RedactString(pErr.SafeMessage)
+			failData = &cap.FailureData{
+				Kind:      mapProviderErrorKind(pErr.Kind),
+				Code:      "MODEL_PROVIDER_ERROR",
+				Message:   msg,
+				Retryable: pErr.Retryable,
+			}
+		} else {
+			usage = resp.Usage
+			if usage.Source == "" {
+				usage = model.UnavailableUsage()
+			}
+			if resp.ProviderRequestID != "" {
+				provReqID = resp.ProviderRequestID
+			}
+			// Validate response JSON against schema (WF-AUTHOR-055)
+			rd, canonResp, verr := canon.DigestRawJSON(resp.StructuredJSON)
+			if verr != nil {
+				statusStr = "failed"
+				failData = &cap.FailureData{Kind: "validation", Code: "MODEL_RESPONSE_INVALID_JSON", Message: verr.Error()}
+			} else if serr := n.eng.validateContract(n.nodeRec.ModelResponseSchema, canonResp); serr != nil {
+				statusStr = "failed"
+				failData = &cap.FailureData{Kind: "validation", Code: "MODEL_RESPONSE_SCHEMA_FAILED", Message: serr.Error()}
+			} else {
+				respDigest = rd
+				validRespBytes = canonResp
+			}
+		}
+
+		// Emit paired model.completed (WF-MODEL-007, WF-MODEL-008: digest only, never raw response)
+		n.rs.mu.Lock()
+		seq2, cause2 := n.rs.nextSeqLocked()
+		compEvID := n.eng.uuids.NewUUIDv7()
+		compEv := store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       compEvID,
+			RunID:         n.rs.run.RunID,
+			Sequence:      seq2,
+			OccurredAt:    canon.FormatTimestamp(endTime),
+			Type:          "model.completed",
+			Subject:       store.EventSubject{Kind: "model", ID: modelCallID},
+			Execution: store.EventExecution{
+				GraphID:         n.graphRec.GraphID,
+				NodeID:          n.nodeRec.NodeID,
+				GraphInstanceID: n.graphInstanceID,
+				NodeAttemptID:   n.nodeAttemptID,
+				ModelCallID:     modelCallID,
+				Attempt:         n.rs.run.AttemptNumber,
+			},
+			Data: map[string]any{
+				"status":                 statusStr,
+				"profile":                profileName,
+				"provider":               prof.Provider,
+				"provider_model":         prof.Model,
+				"provider_attempt":       int64(attempt),
+				"response_contract":      n.nodeRec.ModelResponseSchema,
+				"response_schema_digest": respSchemaDigest,
+				"response_digest":        respDigest,
+				"provider_request_id":    provReqID,
+				"latency_ms":             latencyMS,
+				"usage":                  usage,
+				"failure":                failData,
+			},
+			CausationEventID: cause2,
+			CorrelationID:    n.rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "confidential", RedactedFields: []string{}},
+		}
+		n.rs.run.LastEventID = compEvID
+		runSnap = n.rs.run
+		_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{compEv}, nil)
+		n.rs.mu.Unlock()
+
+		if statusStr == "succeeded" {
+			return validRespBytes, nil
+		}
+		if failData != nil && failData.Retryable && attempt <= uint32(prof.RetryCeiling) {
+			continue
+		}
+		return nil, failData
+	}
+
+	return nil, &cap.FailureData{Kind: "dependency", Code: "MODEL_RETRIES_EXHAUSTED", Message: "model retries exhausted"}
+}
+
+func mapProviderErrorKind(k model.ProviderErrorKind) string {
+	switch k {
+	case model.ErrCancelled:
+		return "cancelled"
+	case model.ErrTimeout:
+		return "timeout"
+	case model.ErrRateLimited:
+		return "rate_limited"
+	case model.ErrInvalidResponse:
+		return "validation"
+	case model.ErrRefused:
+		return "permanent"
+	default:
+		return "dependency"
+	}
+}
+
+func toToolEffects(effs []string) []tool.Effect {
+	out := make([]tool.Effect, len(effs))
+	for i, e := range effs {
+		out[i] = tool.Effect(e)
+	}
+	return out
+}
+
+func toUpperStatus(s string) string {
+	switch s {
+	case "rejected":
+		return "REJECTED"
+	case "expired":
+		return "EXPIRED"
+	case "cancelled":
+		return "CANCELLED"
+	default:
+		return "DENIED"
+	}
+}

@@ -1,0 +1,11 @@
+Rank the following evidence items from most relevant (rank 1) to least relevant for the reported problem.
+
+Problem:
+{{ view.problem }}
+
+Evidence, already ordered deterministically:
+{{#each view.evidence as item}}
+- source={{ item.source }} | path={{ item.path }} | line={{ item.line }} | summary={{ item.summary }}
+{{/each}}
+
+Return a JSON object with an "items" array containing the ranked evidence entries. Preserve each item's exact source, path, line (integer >= 1), and summary, and assign an integer rank starting at 1.

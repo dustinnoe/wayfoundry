@@ -1,0 +1,42 @@
+name: WayFoundry CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wayfoundry/**"
+      - "docs/examples/**"
+      - ".github/workflows/wayfoundry.yml"
+  pull_request:
+    paths:
+      - "wayfoundry/**"
+      - "docs/examples/**"
+      - ".github/workflows/wayfoundry.yml"
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: wayfoundry/go.sum
+
+      - name: Run Go unit and integration tests
+        working-directory: wayfoundry
+        run: go test -race ./...
+
+      - name: Build wayfoundry CLI
+        working-directory: wayfoundry
+        run: go build -o wayfoundry ./cmd/wayfoundry
+
+      - name: Compile and check tutorial examples
+        run: |
+          for ex in hello-world llm-call issue-triage; do
+            ./wayfoundry/wayfoundry compile --repo "docs/examples/$ex"
+            ./wayfoundry/wayfoundry check --repo "docs/examples/$ex"
+          done
+          ./wayfoundry/wayfoundry check --repo docs/examples/hello-world --release

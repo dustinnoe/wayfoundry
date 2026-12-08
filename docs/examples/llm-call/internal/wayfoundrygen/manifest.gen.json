@@ -1,0 +1,159 @@
+{
+  "schema_version": "0.1.0-draft",
+  "runtime_spec_version": "0.1.0-draft",
+  "core_spec_version": "1.0.0",
+  "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
+  "application_id": "demo",
+  "definition_digest": "sha256:55f0865d972721ba997afbb5fe7c11026bcaa1c1222ec21e946dd2334588114a",
+  "configuration_digest": "sha256:49ca8754facfbd813672d1e42abce2216f042b91d314a2e3974c4a0d03696c1f",
+  "graphs": [
+    {
+      "graph_id": "demo/context/ask-llm/v1",
+      "category": "context",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "description": "Sends a single question to the configured LLM profile and returns a structured answer.",
+      "source": {
+        "path": "app/contexts/ask_llm/v1/graph.go",
+        "start_line": 6,
+        "start_column": 1,
+        "end_line": 12,
+        "end_column": 2,
+        "digest": "sha256:1126a566429614f21f340157fa0746e2ac35e818e36f915d0ffa8c44cf94a734"
+      },
+      "input_schema": "demo/contract/context/ask-llm/input/v1",
+      "state_schema": "demo/contract/context/ask-llm/state/v1",
+      "output_schema": "demo/contract/context/ask-llm/output/v1",
+      "entry_node": "demo/context/ask-llm/v1#ask_model",
+      "terminal_nodes": [
+        "demo/context/ask-llm/v1#present_answer"
+      ],
+      "initialization": {
+        "mode": "generated",
+        "mappings": [
+          {
+            "input_field": "question",
+            "state_field": "question"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "node_id": "demo/context/ask-llm/v1#ask_model",
+          "kind": "model",
+          "description": "AskModel invokes the declared \"assistant\" model profile with PromptView.",
+          "source": {
+            "path": "app/contexts/ask_llm/v1/nodes.go",
+            "start_line": 19,
+            "start_column": 1,
+            "end_line": 28,
+            "end_column": 2,
+            "digest": "sha256:b658b56e2b034bb484f1dfbbc2809ce258e69f5d9ea1720e747b1a03ade31dbd"
+          },
+          "uses_model": "assistant",
+          "prompt_source": {
+            "path": "app/contexts/ask_llm/v1/prompt_ask_model.md.tmpl",
+            "start_line": 1,
+            "start_column": 1,
+            "end_line": 4,
+            "end_column": 1,
+            "digest": "sha256:5254776dab3c948096f0a7be1d1922e73a286f55417ef8c0cca923ab1f011bb6"
+          },
+          "model_view_schema": "demo/contract/context/ask-llm/ask-model/view/v1",
+          "model_response_schema": "demo/contract/context/ask-llm/ask-model/response/v1"
+        },
+        {
+          "node_id": "demo/context/ask-llm/v1#present_answer",
+          "kind": "finish",
+          "description": "PresentAnswer projects final state to the public Output contract.",
+          "source": {
+            "path": "app/contexts/ask_llm/v1/nodes.go",
+            "start_line": 31,
+            "start_column": 1,
+            "end_line": 33,
+            "end_column": 2,
+            "digest": "sha256:b658b56e2b034bb484f1dfbbc2809ce258e69f5d9ea1720e747b1a03ade31dbd"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "demo/context/ask-llm/v1#edge/ask_model_to_present_answer",
+          "from": "demo/context/ask-llm/v1#ask_model",
+          "to": "demo/context/ask-llm/v1#present_answer",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "collections": [],
+      "loops": [],
+      "declared_graphs": [],
+      "declared_tools": [],
+      "declared_models": [
+        "assistant"
+      ],
+      "limits": {
+        "wall_clock_ms": 180000,
+        "transitions": 16,
+        "model_calls": 4,
+        "tool_calls": 0,
+        "retries": 2,
+        "concurrency": 1
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    }
+  ],
+  "tools": [],
+  "contracts": [
+    {
+      "contract_id": "demo/contract/context/ask-llm/ask-model/response/v1",
+      "kind": "model_response",
+      "schema_ref": "urn:wayfoundry:contract:demo:context:ask-llm:ask-model:response:v1",
+      "version": "1.0.0",
+      "digest": "sha256:a638631b3833e4079d38d8f1845e9de925401d0bb62dbfecf6bbdd1b442e3ab2"
+    },
+    {
+      "contract_id": "demo/contract/context/ask-llm/ask-model/view/v1",
+      "kind": "model_view",
+      "schema_ref": "urn:wayfoundry:contract:demo:context:ask-llm:ask-model:view:v1",
+      "version": "1.0.0",
+      "digest": "sha256:06eebf1eed7298c28201b7b2a7fe59d571f3279058cea69039c1e5ec06b38fe2"
+    },
+    {
+      "contract_id": "demo/contract/context/ask-llm/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:demo:context:ask-llm:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:9d999d0443921794aed776a828851a40b0948a00ed63dd4d47f932d21ec2544a"
+    },
+    {
+      "contract_id": "demo/contract/context/ask-llm/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:demo:context:ask-llm:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:7f0c20052b069a41f242f20f736c9d246209157ca2a4bde5b887ed6c58c3743c"
+    },
+    {
+      "contract_id": "demo/contract/context/ask-llm/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:demo:context:ask-llm:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:d98ef9dbf705212507f4dde023dbfe597abb84d40ca66e0959a84c30d31e6a3f"
+    }
+  ]
+}

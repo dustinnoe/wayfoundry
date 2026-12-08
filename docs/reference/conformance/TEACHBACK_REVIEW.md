@@ -8,6 +8,12 @@ requirements: []
 
 # Public documentation teach-back review
 
+## 2026-12-03 unified 0.1 simplification — technical verification complete
+
+The historical PASS below applies to an earlier specification revision. The unified 0.1 simplification consolidates all three graph categories onto one explicit control-flow model (`flow.Chain`, `flow.Edges`, `flow.Router`, `flow.Parallel`, `flow.Collection`, `flow.Loop`, `flow.Call(...).Reduce(...)`), the three-file default graph package layout (`graph.go`, `contract.go`, `nodes.go`), idiomatic Go contracts and templates, and a progressive L1/L2 0.1 scope.
+
+The editor has run the static graph/record vectors, fixture and viewer checks, conformance coverage generation, `scripts/check_docs.py`, and a strict Zensical site build. These technical checks establish static specification integrity and do not constitute runtime conformance.
+
 > **Explanatory, non-normative.** This is review evidence for the documentation gate. It does not define runtime behavior.
 
 Review date: 2026-11-22  

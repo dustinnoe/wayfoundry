@@ -16,7 +16,6 @@
     "requesting_principal",
     "requested_by",
     "definition_digest",
-    "build_id",
     "configuration_digest",
     "policy_digest",
     "matched_rule_id",
@@ -25,33 +24,60 @@
     "status"
   ],
   "properties": {
-    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-    "approval_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "run_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "request_event_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "requested_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-    "expires_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "approval_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "run_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "request_event_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "requested_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "expires_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
     "environment": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
     },
-    "requesting_principal": { "$ref": "common.schema.json#/$defs/principal" },
+    "requesting_principal": {
+      "$ref": "common.schema.json#/$defs/principal"
+    },
     "requested_by": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["graph_id", "node_id"],
+      "required": [
+        "graph_id",
+        "node_id"
+      ],
       "properties": {
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
-        "node_id": { "$ref": "common.schema.json#/$defs/node_id" }
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
+        "node_id": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        }
       }
     },
-    "definition_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "definition_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
     "build_id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
     },
-    "configuration_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-    "policy_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "configuration_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
+    "policy_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
     "matched_rule_id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
@@ -62,7 +88,6 @@
       "required": [
         "operation_id",
         "tool_id",
-        "tool_definition_digest",
         "effects",
         "resource_scopes",
         "arguments",
@@ -72,15 +97,29 @@
         "summary"
       ],
       "properties": {
-        "operation_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "tool_id": { "$ref": "common.schema.json#/$defs/tool_id" },
-        "tool_definition_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "effects": { "$ref": "common.schema.json#/$defs/effects" },
-        "resource_scopes": { "$ref": "common.schema.json#/$defs/resource_scopes" },
+        "operation_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "tool_id": {
+          "$ref": "common.schema.json#/$defs/tool_id"
+        },
+        "tool_definition_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "effects": {
+          "$ref": "common.schema.json#/$defs/effects"
+        },
+        "resource_scopes": {
+          "$ref": "common.schema.json#/$defs/resource_scopes"
+        },
         "arguments": true,
-        "arguments_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "arguments_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "preview": true,
-        "preview_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "preview_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "summary": {
           "type": "string",
           "minLength": 1,
@@ -88,28 +127,62 @@
         }
       }
     },
-    "binding_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-    "status": { "$ref": "common.schema.json#/$defs/approval_status" },
+    "binding_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
+    "status": {
+      "$ref": "common.schema.json#/$defs/approval_status"
+    },
     "decision": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "decided_at", "source", "principal", "resume_id", "reason", "binding_digest", "policy_digest", "authorization_rule_id"],
+      "required": [
+        "status",
+        "decided_at",
+        "source",
+        "principal",
+        "resume_id",
+        "reason",
+        "binding_digest",
+        "policy_digest",
+        "authorization_rule_id"
+      ],
       "properties": {
         "status": {
-          "enum": ["approved", "rejected", "expired", "cancelled", "superseded"]
+          "enum": [
+            "approved",
+            "rejected",
+            "expired",
+            "cancelled"
+          ]
         },
-        "decided_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-        "source": { "enum": ["authenticated_principal", "runtime"] },
+        "decided_at": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        "source": {
+          "enum": [
+            "authenticated_principal",
+            "runtime"
+          ]
+        },
         "principal": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/principal" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/principal"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "resume_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/uuid_v7" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/uuid_v7"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "reason": {
@@ -117,39 +190,83 @@
           "minLength": 1,
           "maxLength": 1024
         },
-        "binding_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "binding_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "policy_digest": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/sha256" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "authorization_rule_id": {
           "oneOf": [
-            { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" },
-            { "type": "null" }
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "enum": ["approved", "rejected"] } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
             "properties": {
-              "source": { "const": "authenticated_principal" },
-              "principal": { "$ref": "common.schema.json#/$defs/principal" },
-              "resume_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-              "policy_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-              "authorization_rule_id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" }
+              "source": {
+                "const": "authenticated_principal"
+              },
+              "principal": {
+                "$ref": "common.schema.json#/$defs/principal"
+              },
+              "resume_id": {
+                "$ref": "common.schema.json#/$defs/uuid_v7"
+              },
+              "policy_digest": {
+                "$ref": "common.schema.json#/$defs/sha256"
+              },
+              "authorization_rule_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+              }
             }
           },
           "else": {
             "properties": {
-              "source": { "const": "runtime" },
-              "principal": { "type": "null" },
-              "resume_id": { "type": "null" },
-              "policy_digest": { "type": "null" },
-              "authorization_rule_id": { "type": "null" }
+              "source": {
+                "const": "runtime"
+              },
+              "principal": {
+                "type": "null"
+              },
+              "resume_id": {
+                "type": "null"
+              },
+              "policy_digest": {
+                "type": "null"
+              },
+              "authorization_rule_id": {
+                "type": "null"
+              }
             }
           }
         }
@@ -158,44 +275,91 @@
   },
   "oneOf": [
     {
-      "properties": { "status": { "const": "pending" } },
-      "required": ["status"],
-      "not": { "required": ["decision"] }
+      "properties": {
+        "status": {
+          "const": "pending"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "not": {
+        "required": [
+          "decision"
+        ]
+      }
     },
     {
       "properties": {
-        "status": { "const": "approved" },
-        "decision": { "properties": { "status": { "const": "approved" } } }
+        "status": {
+          "const": "approved"
+        },
+        "decision": {
+          "properties": {
+            "status": {
+              "const": "approved"
+            }
+          }
+        }
       },
-      "required": ["status", "decision"]
+      "required": [
+        "status",
+        "decision"
+      ]
     },
     {
       "properties": {
-        "status": { "const": "rejected" },
-        "decision": { "properties": { "status": { "const": "rejected" } } }
+        "status": {
+          "const": "rejected"
+        },
+        "decision": {
+          "properties": {
+            "status": {
+              "const": "rejected"
+            }
+          }
+        }
       },
-      "required": ["status", "decision"]
+      "required": [
+        "status",
+        "decision"
+      ]
     },
     {
       "properties": {
-        "status": { "const": "expired" },
-        "decision": { "properties": { "status": { "const": "expired" } } }
+        "status": {
+          "const": "expired"
+        },
+        "decision": {
+          "properties": {
+            "status": {
+              "const": "expired"
+            }
+          }
+        }
       },
-      "required": ["status", "decision"]
+      "required": [
+        "status",
+        "decision"
+      ]
     },
     {
       "properties": {
-        "status": { "const": "cancelled" },
-        "decision": { "properties": { "status": { "const": "cancelled" } } }
+        "status": {
+          "const": "cancelled"
+        },
+        "decision": {
+          "properties": {
+            "status": {
+              "const": "cancelled"
+            }
+          }
+        }
       },
-      "required": ["status", "decision"]
-    },
-    {
-      "properties": {
-        "status": { "const": "superseded" },
-        "decision": { "properties": { "status": { "const": "superseded" } } }
-      },
-      "required": ["status", "decision"]
+      "required": [
+        "status",
+        "decision"
+      ]
     }
   ]
 }

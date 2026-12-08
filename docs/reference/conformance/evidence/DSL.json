@@ -5,21 +5,21 @@
   "records": [
     {
       "id": "WF-DSL-001",
-      "title": "WF-DSL-001 \u2014 Version 0 1 has exactly three top-level",
+      "title": "WF-DSL-001 — Version 0 1 has exactly three top-level",
       "explanation_text": "Version 0.1 has exactly three top-level graph constructors, so category is explicit and analyzable rather than invented by extensions.",
       "worked_example": "Declare flow.Pipeline for a fourth category; wayfoundry check rejects the constructor while the issue-triage Task, ContextGraph, and Orchestrator declarations pass.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -39,7 +39,7 @@
     },
     {
       "id": "WF-DSL-002",
-      "title": "WF-DSL-002 \u2014 A graph package exposes exactly one package",
+      "title": "WF-DSL-002 — A graph package exposes exactly one package",
       "explanation_text": "A graph package exposes exactly one package variable named Graph, initialized directly by its category constructor, which gives tools one predictable declaration to inspect.",
       "worked_example": "Rename Graph to Workflow and add a second Graph2 declaration; the compiler reports a missing canonical declaration and the extra graph value.",
       "evidence": [
@@ -61,242 +61,234 @@
     },
     {
       "id": "WF-DSL-003",
-      "title": "WF-DSL-003 \u2014 The closed topology language includes initialization sequence",
-      "explanation_text": "The closed topology language includes initialization, sequence, parallel join, branch, keyed fan-out, bounded repeat, child call, approval, and finish, giving complex graphs a small shared vocabulary.",
-      "worked_example": "Compile a fixture containing one well-formed instance of every combinator and compare its normalized topology kinds with the expected list.",
+      "title": "WF-DSL-003 — The closed topology language includes initialization sequence",
+      "explanation_text": "The compiler supports explicit flow.Edges and linear flow.Chain shorthand, optional flow.Nodes and flow.Init, child flow.Call with optional .Reduce(fn), unified flow.Router, flow.Approve, flow.Finish, and declared flow.Parallel, flow.Collection, and flow.Loop regions under WF-FLOW-001.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-003 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/all-combinators/app/orchestrators/catalog/v1/graph.go"
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/all-combinators/expected-manifest-fragment.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-003/expected.json"
         }
       ],
       "scenario": {
         "kind": "acceptance",
         "level": "L1",
-        "given": "A conventional graph uses each supported topology combinator with valid handlers and bounds.",
-        "when": "The compiler lowers its declaration to the semantic model.",
-        "observe": "Normalized node, edge, group, and control kinds are enumerated.",
-        "expect": "Every listed combinator is represented and no extension or opaque topology node is needed.",
+        "given": "An explicit graph declaration satisfies WF-DSL-003, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "The compiler supports unified explicit Edges, Chain shorthand, Call with optional Reduce, Router, Approve, Finish, and Parallel, Collection, and Loop regions across all categories.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-003",
         "assertion_id": "WF-ASSERT-DSL-003"
       }
     },
     {
       "id": "WF-DSL-004",
-      "title": "WF-DSL-004 \u2014 Optional tool model and limit declarations appear",
-      "explanation_text": "Optional tool, model, and limit declarations appear once in a fixed order before the sole topology argument; descriptive and outcome metadata are derived from their authoritative sources.",
-      "worked_example": "Move flow.Models after flow.Seq and add a purpose option; checking rejects both the reordered declaration and repeated metadata.",
+      "title": "WF-DSL-004 — Optional tool model and limit declarations appear",
+      "explanation_text": "Graph constructors accept optional flow.Uses, flow.Models, flow.Limits, and flow.Init options in any order alongside flow.Edges or flow.Chain and explicit regions. Duplicate option blocks are invalid, while nodes referenced in edges or regions are inferred automatically.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-004 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/top-level-argument-order/graph.go"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-004/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A graph places Models after topology and supplies a separate purpose value.",
-        "when": "Top-level argument shape is validated. The action is evaluated under the exact WF-DSL-004 rule.",
-        "observe": "Argument positions and metadata sources are inspected. The evidence is retained for evaluating WF-DSL-004 directly.",
-        "expect": "Compilation rejects the ordering and duplicate metadata source before manifest generation.",
+        "given": "An explicit graph declaration satisfies WF-DSL-004, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Graph constructors accept optional Uses, Models, Limits, and Init in any order with flow.Edges or flow.Chain while rejecting duplicate option blocks.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-004",
         "assertion_id": "WF-ASSERT-DSL-004"
       }
     },
     {
       "id": "WF-DSL-005",
-      "title": "WF-DSL-005 \u2014 Topology accepts only direct approved calls references",
-      "explanation_text": "Topology accepts only direct approved calls, references, literals, approved option values, and simple same-file scalar constants; computed values and runtime reads are outside the language.",
-      "worked_example": "Use a same-file const maxAttempts = 3 successfully, then replace it with 1+2 and an environment-derived route key; both computed forms are rejected without evaluation.",
+      "title": "WF-DSL-005 — Topology accepts only direct approved calls references",
+      "explanation_text": "Declarations use direct handler and generated references, approved constructors and composite literals, primitive literals, or directly referenced same-file scalar constants. Dynamic topology, arbitrary helpers, environment reads, reflection, and computed graph IDs are forbidden.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-005 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/static-argument-grammar/accepted.go"
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/static-argument-grammar/rejected.go"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-005/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "Topology references an arithmetic constant expression and a value returned by os.Getenv.",
-        "when": "The static argument grammar resolves declaration operands. The action is evaluated under the exact WF-DSL-005 rule.",
-        "observe": "Resolved constants, rejected expressions, and application execution counters are captured.",
-        "expect": "Both expressions are rejected and no application function executes.",
+        "given": "An explicit graph declaration satisfies WF-DSL-005, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Declarations use direct handler references, approved constructors, composite literals, and same-file scalar constants while rejecting dynamic topology and reflection.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-005",
         "assertion_id": "WF-ASSERT-DSL-005"
       }
     },
     {
       "id": "WF-DSL-006",
-      "title": "WF-DSL-006 \u2014 A sequence enters at its first element",
-      "explanation_text": "A sequence enters at its first element, advances in declaration order after a handled success, and returns from its final element to the surrounding construct.",
-      "worked_example": "Run Seq(Validate, Search, Finish) and inspect events: Validate completes before Search starts, and Finish returns to the graph terminal.",
+      "title": "WF-DSL-006 — A sequence enters at its first element",
+      "explanation_text": "Only declared edges determine sequencing. Nodes declaration order must not create edges. Each graph has exactly one StartAt, after generated or explicit initialization.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-006 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/sequence-order/expected-events.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-006/expected.json"
         }
       ],
       "scenario": {
         "kind": "acceptance",
         "level": "L1",
-        "given": "A three-element sequence whose handlers complete successfully. This setup stays within the application profile covered by WF-DSL-006.",
-        "when": "The scheduler executes the graph. The action is evaluated under the exact WF-DSL-006 rule.",
-        "observe": "Node start and completion order plus the outgoing terminal are recorded.",
-        "expect": "Execution follows declaration order exactly and leaves the sequence only after its last element.",
+        "given": "An explicit graph declaration satisfies WF-DSL-006, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Only declared edges determine sequencing. Nodes declaration order must not create edges. Each graph has exactly one StartAt, after generated or explicit initialization.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-006",
         "assertion_id": "WF-ASSERT-DSL-006"
       }
     },
     {
       "id": "WF-DSL-007",
-      "title": "WF-DSL-007 \u2014 A switch has unique static keys and",
-      "explanation_text": "A switch has unique static keys and one default; exact route matches choose a case, while every other returned value chooses the declared default and router errors fail before branching.",
-      "worked_example": "Return actionable, unknown, empty, and an error from the same router; the first selects its case, the next two select Default, and the error starts no branch.",
+      "title": "WF-DSL-007 — A switch has unique static keys and",
+      "explanation_text": "Router nodes in Orchestrators, Tasks, and Context Graphs declare unique literal Route keys and exactly one Default edge. Returning an error from a router fails graph execution.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-007 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/switch-routing/expected-events.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-007/expected.json"
         }
       ],
       "scenario": {
         "kind": "acceptance",
         "level": "L1",
-        "given": "A switch defines case actionable and a default branch, and its router returns an unmatched value.",
-        "when": "The router completes successfully. The action is evaluated under the exact WF-DSL-007 rule.",
-        "observe": "Selected edge and terminal outcome are captured. The evidence is retained for evaluating WF-DSL-007 directly.",
-        "expect": "The declared default edge executes; no incompatible-definition failure is invented.",
+        "given": "An explicit graph declaration satisfies WF-DSL-007, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Router nodes in all three graph categories require unique literal Route keys and one Default edge, and router errors fail execution.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-007",
         "assertion_id": "WF-ASSERT-DSL-007"
       }
     },
     {
       "id": "WF-DSL-008",
-      "title": "WF-DSL-008 \u2014 Parallel branches start from separate state copies",
-      "explanation_text": "Parallel branches start from separate state copies, and the join sees their results in declaration order even when they finish in another order.",
-      "worked_example": "Delay SearchCode so SearchDocs finishes first; MergeEvidence still receives code as branch zero and docs as branch one. The recorded result makes the WF-DSL-008 distinction visible without relying on an unstated runtime choice.",
+      "title": "WF-DSL-008 — Parallel branches start from separate state copies",
+      "explanation_text": "Parallel regions across all three graph categories use isolated branch state and a declared join with declaration-order results; flow.Parallel is the single source of truth for its fork, branch, and join edges.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-008 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_merge_evidence.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/parallel-random-completion/expected.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-008/expected.json"
         }
       ],
       "scenario": {
         "kind": "acceptance",
         "level": "L1",
-        "given": "Two parallel read branches finish in randomized order across repeated runs.",
-        "when": "Their join receives branch results. The action is evaluated under the exact WF-DSL-008 rule.",
-        "observe": "Completion order and join argument order are recorded separately.",
-        "expect": "Join argument order always matches manifest declaration order and branch mutations never leak into each other.",
+        "given": "An explicit graph declaration satisfies WF-DSL-008, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Parallel regions use isolated branch state, declaration-order join results, and imply their fork and join edges without repeating them in flow.Edges.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-008",
         "assertion_id": "WF-ASSERT-DSL-008"
       }
     },
     {
       "id": "WF-DSL-009",
-      "title": "WF-DSL-009 \u2014 Fan-out identifies each item with a stable",
-      "explanation_text": "Fan-out identifies each item with a stable scalar key, fixes input order and collection size, and joins all results; every key is validated before work begins.",
-      "worked_example": "Select three repositories where two produce key acme/widgets; validation finds the duplicate and no item handler starts. The recorded result makes the WF-DSL-009 distinction visible without relying on an unstated runtime choice.",
+      "title": "WF-DSL-009 — Fan-out identifies each item with a stable",
+      "explanation_text": "Collection regions must declare a deterministic selector, stable scalar Key, finite Max, and Join. Validate all keys before starting any item; duplicate keys fail validation. An empty collection proceeds to its join.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-009 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/foreach-duplicate-key/input.json"
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/foreach-duplicate-key/expected-events.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-009/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A bounded deterministic selector returns two items whose key handler returns the same value.",
-        "when": "The runtime evaluates all fan-out keys. The action is evaluated under the exact WF-DSL-009 rule.",
-        "observe": "Validation failure and item-start event count are captured.",
-        "expect": "The group fails validation before work and item-start count is zero.",
+        "given": "An explicit graph declaration satisfies WF-DSL-009, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Collection regions must declare a deterministic selector, stable scalar Key, finite Max, and Join. Validate all keys before starting any item; duplicate keys fail validation. An empty collection proceeds to its join.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-009",
         "assertion_id": "WF-ASSERT-DSL-009"
       }
     },
     {
       "id": "WF-DSL-010",
-      "title": "WF-DSL-010 \u2014 A repeat declares a static maximum from",
-      "explanation_text": "A repeat declares a static maximum from 1 through 256, and execution obeys whichever is smaller: that maximum or the remaining run transition budget.",
-      "worked_example": "Declare Max(5) with only three transitions left; a predicate requesting a fourth body execution receives budget_exhausted after three completed iterations.",
+      "title": "WF-DSL-010 — A repeat declares a static maximum from",
+      "explanation_text": "Loop declarations must name a header and MaxVisits in 1..256. The first header admission counts; retries do not. Counters are graph-instance-wide and cannot reset on another loop. Every cycle must cross a bounded header under WF-FLOW-012.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-010 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/repeat-budget/app/tasks/sample/v1/graph.go"
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/repeat-budget/expected-events.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-010/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A repeat has maximum five, three remaining transitions, and a predicate that keeps returning true.",
-        "when": "The fourth iteration is requested. The action is evaluated under the exact WF-DSL-010 rule.",
-        "observe": "Completed body attempts and terminal failure are recorded.",
-        "expect": "Exactly three body attempts complete and the graph ends with budget_exhausted.",
+        "given": "An explicit graph declaration satisfies WF-DSL-010, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Loop declarations must name a header and MaxVisits in 1..256. The first header admission counts; retries do not. Counters are graph-instance-wide and cannot reset on another loop. Every cycle must cross a bounded header under WF-FLOW-012.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-010",
         "assertion_id": "WF-ASSERT-DSL-010"
       }
     },
     {
       "id": "WF-DSL-011",
-      "title": "WF-DSL-011 \u2014 Concurrent mutations require an explicit independence assertion",
-      "explanation_text": "Concurrent mutations require an explicit independence assertion plus a runtime proof that every normalized resource scope is disjoint; the assertion never replaces authorization or approval.",
-      "worked_example": "Declare two issue writes under IndependentEffects but expand both scopes to the same repository; compilation accepts the explicit shape, then runtime denies the group before either effect starts.",
+      "title": "WF-DSL-011 — Concurrent mutations require an explicit independence assertion",
+      "explanation_text": "Effectful Parallel and Collection regions declare IndependentEffects. Before concurrent mutation the runtime proves normalized resource scopes pairwise disjoint; this declaration does not authorize effects or waive approval.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-DSL-011 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/effectful-parallel-overlap/app/tasks/sample/v1/graph.go"
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/dsl/effectful-parallel-overlap/expected-events.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-dsl-011/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "An asserted independent parallel group contains two writes whose normalized scopes overlap.",
-        "when": "The runtime performs pre-effect disjointness proof. The action is evaluated under the exact WF-DSL-011 rule.",
-        "observe": "Authorization, approval, scope comparison, and effect-start events are traced.",
-        "expect": "The group is denied before either mutation starts despite the source assertion.",
+        "given": "An explicit graph declaration satisfies WF-DSL-011, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Effectful Parallel and Collection regions declare IndependentEffects and prove disjoint resource scopes without waiving authorization or approval.",
         "id": "WF-SCENARIO-EVIDENCE-DSL-011",
         "assertion_id": "WF-ASSERT-DSL-011"
       }

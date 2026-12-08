@@ -11,7 +11,7 @@ These JSON Schema 2020-12 documents define the machine-readable Wayfoundry `0.1.
 | Schema | Purpose |
 | --- | --- |
 | [common.schema.json](common.schema.json) | Shared IDs, statuses, effects, timestamps, principals, and definition pins. |
-| [graph-manifest.schema.json](graph-manifest.schema.json) | Aggregate application manifest with authoritative recursive graph topology and derived node, edge, parallel, tool, contract, and source projections. |
+| [graph-manifest.schema.json](graph-manifest.schema.json) | Aggregate application manifest with authoritative explicit graph records and derived node, edge, parallel, tool, contract, and source projections. |
 | [event-envelope.schema.json](event-envelope.schema.json) | Immutable, per-run ordered observation event. |
 | [event-data.schema.json](event-data.schema.json) | Closed payload shapes selected by each event envelope's type. |
 | [run-projection.schema.json](run-projection.schema.json) | Rebuildable inspection view of current and historical execution. |
@@ -21,7 +21,7 @@ These JSON Schema 2020-12 documents define the machine-readable Wayfoundry `0.1.
 | [artifact-reference.schema.json](artifact-reference.schema.json) | Immutable, credential-free committed artifact reference. |
 | [approval-record.schema.json](approval-record.schema.json) | Approval request and decision bound to exact operation arguments. |
 | [resume-record.schema.json](resume-record.schema.json) | Authenticated checkpoint resume attempt with stale/duplicate protection. |
-| [application-config.schema.json](application-config.schema.json) | Closed application identity, durability, limits, adapter assembly, and L2-only persistent storage configuration; L1 omits storage and selects the built-in in-memory pair. |
+| [application-config.schema.json](application-config.schema.json) | Application identity, durability (`L1` in-memory or `L2` local SQLite/filesystem), limits, and optional adapter/provider settings. |
 | [models-config.schema.json](models-config.schema.json) | Closed named model-provider profiles and finite call ceilings. |
 | [policies-config.schema.json](policies-config.schema.json) | Default-deny authorization and default-required approval policy. |
 | [environment-config.schema.json](environment-config.schema.json) | Narrow environment overlay fields; identity and topology cannot be overlaid. |

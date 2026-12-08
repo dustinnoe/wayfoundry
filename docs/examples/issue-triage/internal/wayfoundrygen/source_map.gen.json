@@ -1,0 +1,190 @@
+{
+  "schema_version": "0.1.0-draft",
+  "definition_digest": "sha256:06540be172a22effa7c202b2f4066c704fb0b6c4459df3d34c8dc20fbd1519f6",
+  "entries": {
+    "acme/context/evidence-search/v1": {
+      "path": "app/contexts/evidence_search/v1/graph.go",
+      "start_line": 11,
+      "start_column": 1,
+      "end_line": 23,
+      "end_column": 2,
+      "digest": "sha256:bf82c24df6fe417e97bd982bab486a01d17c4236865d9d173681afe551a2a0cb"
+    },
+    "acme/context/evidence-search/v1#build_query": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 23,
+      "start_column": 1,
+      "end_line": 30,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/context/evidence-search/v1#init_search": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 12,
+      "start_column": 1,
+      "end_line": 20,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/context/evidence-search/v1#merge_evidence": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 75,
+      "start_column": 1,
+      "end_line": 92,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/context/evidence-search/v1#project_evidence": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 122,
+      "start_column": 1,
+      "end_line": 124,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/context/evidence-search/v1#rank_evidence": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 104,
+      "start_column": 1,
+      "end_line": 119,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/context/evidence-search/v1#search_code": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 33,
+      "start_column": 1,
+      "end_line": 51,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/context/evidence-search/v1#search_docs": {
+      "path": "app/contexts/evidence_search/v1/nodes.go",
+      "start_line": 54,
+      "start_column": 1,
+      "end_line": 72,
+      "end_column": 2,
+      "digest": "sha256:f3738b98313ede57f82efbc705a3f4a8860f4ab3276e483e9733e0d23e2c55a6"
+    },
+    "acme/orchestrator/issue-triage/v1": {
+      "path": "app/orchestrators/issue_triage/v1/graph.go",
+      "start_line": 11,
+      "start_column": 1,
+      "end_line": 22,
+      "end_column": 2,
+      "digest": "sha256:d5df65f88fd359c96d9b1315382c5325223abd31409e0ba8868f647408204902"
+    },
+    "acme/orchestrator/issue-triage/v1#commit_summary": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 71,
+      "start_column": 1,
+      "end_line": 83,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/orchestrator/issue-triage/v1#decide_resolution": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 39,
+      "start_column": 1,
+      "end_line": 44,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/orchestrator/issue-triage/v1#gather_evidence": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 20,
+      "start_column": 1,
+      "end_line": 25,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/orchestrator/issue-triage/v1#receive_issue": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 12,
+      "start_column": 1,
+      "end_line": 17,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/orchestrator/issue-triage/v1#resolve_issue": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 47,
+      "start_column": 1,
+      "end_line": 54,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/orchestrator/issue-triage/v1#skip_resolution": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 65,
+      "start_column": 1,
+      "end_line": 68,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/orchestrator/issue-triage/v1#summarize": {
+      "path": "app/orchestrators/issue_triage/v1/nodes.go",
+      "start_line": 86,
+      "start_column": 1,
+      "end_line": 94,
+      "end_column": 2,
+      "digest": "sha256:db129acb0e3020a6b0768559fb4773982da39880faa379a7399d1d210e136539"
+    },
+    "acme/task/resolve-issue/v1": {
+      "path": "app/tasks/resolve_issue/v1/graph.go",
+      "start_line": 10,
+      "start_column": 1,
+      "end_line": 13,
+      "end_column": 2,
+      "digest": "sha256:98f8e71c9ef9b1cb5dc389696675c3a4a31f69087655f0ac8538079c9a764bd4"
+    },
+    "acme/task/resolve-issue/v1#confirm_result": {
+      "path": "app/tasks/resolve_issue/v1/nodes.go",
+      "start_line": 34,
+      "start_column": 1,
+      "end_line": 39,
+      "end_column": 2,
+      "digest": "sha256:5e26ad767d3357274b903986332baf1dae17b9a31f1031eeebd8937260f1107a"
+    },
+    "acme/task/resolve-issue/v1#create_issue": {
+      "path": "app/tasks/resolve_issue/v1/nodes.go",
+      "start_line": 15,
+      "start_column": 1,
+      "end_line": 31,
+      "end_column": 2,
+      "digest": "sha256:5e26ad767d3357274b903986332baf1dae17b9a31f1031eeebd8937260f1107a"
+    },
+    "acme/task/resolve-issue/v1#validate_request": {
+      "path": "app/tasks/resolve_issue/v1/nodes.go",
+      "start_line": 10,
+      "start_column": 1,
+      "end_line": 12,
+      "end_column": 2,
+      "digest": "sha256:5e26ad767d3357274b903986332baf1dae17b9a31f1031eeebd8937260f1107a"
+    },
+    "acme/tool/issues/create/v1": {
+      "path": "app/tools/issues/create/v1/tool.go",
+      "start_line": 14,
+      "start_column": 1,
+      "end_line": 20,
+      "end_column": 2,
+      "digest": "sha256:153e2fb41900f151b596f6a77ace62971cd5a57fd7e914c0b1e1993c27d49590"
+    },
+    "acme/tool/search/code/v1": {
+      "path": "app/tools/search/code/v1/tool.go",
+      "start_line": 11,
+      "start_column": 1,
+      "end_line": 14,
+      "end_column": 2,
+      "digest": "sha256:98c29bf6d301aaf631d1982adacc536c404ae90116f815dfbbcb42a19faf30ad"
+    },
+    "acme/tool/search/docs/v1": {
+      "path": "app/tools/search/docs/v1/tool.go",
+      "start_line": 11,
+      "start_column": 1,
+      "end_line": 14,
+      "end_column": 2,
+      "digest": "sha256:0b82df39725544ab4c0b2da0d037420cc45e5e958dbc6662375cfe9733db8031"
+    }
+  }
+}

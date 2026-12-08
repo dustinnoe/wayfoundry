@@ -11,11 +11,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -33,11 +33,11 @@
       "id": "WF-EFFECT-002",
       "title": "WF-EFFECT-002 \u2014 An operation identity freezes the run attempt",
       "explanation_text": "An operation identity freezes the run, attempt, tool definition, canonical input, effects, scopes, and retry strategy that were authorized together.",
-      "worked_example": "Change the issue repository or tool digest after intent is recorded and verify the old operation cannot be reused for the changed invocation.",
+      "worked_example": "Change the issue repository or canonical arguments digest after intent is recorded and verify the old operation identity cannot be reused for the changed invocation.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "artifact",
@@ -45,8 +45,8 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-002-3",
-          "text": "mutate proposal.tool_definition_digest -> operation_binding_mismatch"
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-002-3",
+          "text": "mutate proposal.arguments_digest -> operation_binding_mismatch"
         }
       ],
       "scenario": {
@@ -68,15 +68,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-003-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-003-3",
           "text": "wayfoundry conformance effect --case approval-then-deny -> adapter_calls=0"
         }
       ],
@@ -99,11 +99,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         }
       ],
       "scenario": {
@@ -133,7 +133,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-005-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-005-3",
           "text": "effect context vector operation_attempt=2, run_attempt=3 -> paired event fields remain distinct"
         }
       ],
@@ -156,15 +156,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         }
       ],
       "scenario": {
@@ -190,7 +190,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/tool-outcome-create.json"
+          "target": "docs/reference/schemas/tool-outcome.schema.json"
         },
         {
           "kind": "artifact",
@@ -216,7 +216,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/failure.json"
+          "target": "docs/reference/schemas/failure.schema.json"
         },
         {
           "kind": "artifact",
@@ -246,11 +246,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-009-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-009-2",
           "text": "adapter vector http_status=202, receipt=missing, connection=closed -> outcome=unknown"
         }
       ],
@@ -273,7 +273,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
@@ -281,7 +281,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-010-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-010-3",
           "text": "fault inject after remote commit before local outcome -> operation=in_doubt"
         }
       ],
@@ -308,7 +308,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-011-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-011-2",
           "text": "wayfoundry conformance effect --matrix retry-policies --crash after-effect-start -> four policy-specific traces"
         }
       ],
@@ -331,7 +331,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
@@ -339,7 +339,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-012-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-012-3",
           "text": "retry vector remaining_tool_calls=0 -> no effect.started and budget_exhausted"
         }
       ],
@@ -366,7 +366,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-013-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-013-2",
           "text": "late-response vector stored_epoch=8, response_epoch=7, reconciled=completed -> incident recorded, outcome unchanged"
         }
       ],
@@ -393,11 +393,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/adapter.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-014-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-014-3",
           "text": "analyzer input reconcile handler calling Create -> compile failure effect_capability_forbidden"
         }
       ],
@@ -424,11 +424,11 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-015-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-015-3",
           "text": "reconciliation attempts=2 -> two effect.reconciliation_started/completed pairs, read_attempts=2, and matching tool-call, retry, and elapsed-time budget charges"
         }
       ],
@@ -455,7 +455,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-016-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-016-2",
           "text": "reconcile result matrix completed|absent|unknown -> reuse outcome|conditional new attempt|no automatic attempt"
         }
       ],
@@ -486,7 +486,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-017-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-017-3",
           "text": "reconciliation receipt bytes -> artifact digest plus redacted event summary"
         }
       ],
@@ -513,7 +513,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/effects-and-approvals.md#evidence-vector-wf-effect-018-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-effect-018-2",
           "text": "compensation vector create_issue=ok then close_issue=ok -> two operation IDs and two immutable outcomes"
         }
       ],

@@ -7,7 +7,7 @@
       "id": "WF-CONFORMANCE-001",
       "title": "WF-CONFORMANCE-001 \u2014 A release declares the exact runtime Go",
       "explanation_text": "A release declares the exact runtime, Go patch, pinned core, supported data schemas, and durability profiles it actually supports. Consumers do not infer compatibility from a binary name alone.",
-      "worked_example": "The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-draft, Go 1.27 patch level, core version and commit, schema versions, and L1 or L2 claims.",
+      "worked_example": "The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-draft, the Go 1.24+ toolchain patch level, core version and commit, schema versions, and L1 or L2 claims.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -37,7 +37,7 @@
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -59,7 +59,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -111,7 +111,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -159,11 +159,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/conformance.md#evidence-vector-wf-conformance-007-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-conformance-007-2",
           "text": "wayfoundry check --release -> exit 4 when committed generated output is stale"
         }
       ],
@@ -182,7 +182,7 @@
       "id": "WF-CONFORMANCE-008",
       "title": "WF-CONFORMANCE-008 \u2014 Each deployed instance publishes what its configured",
       "explanation_text": "Each deployed instance publishes what its configured stores and adapters actually provide, with exact profile, durability, bindings, digests, toolchain, and unsupported capabilities. Framework potential is not a deployment claim.",
-      "worked_example": "A local L1 deployment names memory stores and its exact generated binding keys; it cannot advertise PostgreSQL recovery merely because the runtime has an adapter package.",
+      "worked_example": "A local L1 deployment names memory stores and its exact generated binding keys; it cannot advertise L2 SQLite recovery merely because the runtime binary includes an L2 package.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -204,7 +204,7 @@
       "id": "WF-CONFORMANCE-009",
       "title": "WF-CONFORMANCE-009 \u2014 A safety or durability claim points to",
       "explanation_text": "A safety or durability claim points to immutable test results, fault cases, build provenance, schema and manifest versions, configuration digest, adapter topology, and environment class. Material changes require fresh evidence.",
-      "worked_example": "Replacing SQLite with PostgreSQL invalidates the previous L2 evidence bundle until the same boundary and fault scenarios pass on the new adapter topology.",
+      "worked_example": "Changing the configured storage adapter topology or SQLite schema version invalidates the previous L2 evidence bundle until the same boundary and fault scenarios pass on the new topology.",
       "evidence": [
         {
           "kind": "planned_fixture",

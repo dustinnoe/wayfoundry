@@ -1,67 +1,122 @@
 ---
 title: Documentation standard
+summary: Writing style, structure, and verification rules for Wayfoundry's Rails Guides-inspired documentation.
 status: explained
 audience: contributor
 normative: false
 requirements: []
 ---
 
-# Documentation standard
+# Documentation Standard
 
-> **Explanatory, non-normative.** This page governs how the design is explained; it does not change runtime behavior.
+<div class="wf-prologue" markdown="1">
 
-Wayfoundry treats clear explanation as a design test. A behavior is not ready to implement when its author cannot explain it without hidden assumptions.
+This guide explains how Wayfoundry documentation is written, structured, and verified. Wayfoundry follows the accessible, progressive writing style of the [Ruby on Rails Guides](https://guides.rubyonrails.org/), paired with strict automated traceability back to the normative runtime specification.
 
-## One authority, two reading layers
+After reading this guide, you will know:
 
-Normative reference pages define requirements. Learn, Build, Operate, Decisions, and example pages explain those requirements. Explanatory pages link to requirement IDs and never create a new default or guarantee.
+- How explanatory guides relate to the authoritative specification.
+- The required structure of every Wayfoundry guide (prologue, numbered chapters, callouts, and specification links).
+- How to explain directories, generated files, commands, and failure modes so readers are never left guessing.
+- How automated checks keep guides, schemas, fixtures, and requirement evidence in sync.
 
-When an explanation exposes a missing decision, update the normative specification first. Then update the explanation and coverage record in the same change.
+</div>
 
-## Required page questions
+!!! info "Explanatory, non-normative"
+    This page governs how Wayfoundry's documentation is written and checked. It does not change runtime behavior.
 
-Every public concept page uses these exact level-two headings in this exact order:
+---
 
-1. What is it?
-2. Why does it exist?
-3. What do I write or configure?
-4. What does Wayfoundry guarantee?
-5. What can fail?
-6. Where is it specified?
+## 1. One Authority, Two Reading Layers
 
-Authors do not rename, combine, reorder, interpose, or add level-two headings. Optional material uses level-three subsections under the applicable required question. This fixed shape makes every explanation predictable for people, documentation checks, and machine readers.
+Wayfoundry keeps its documentation in two clearly separated layers:
 
-## Page metadata
+1. **Guides and Tutorials (`Learn`, `Build`, `Operate`, `Examples`, and `Decisions`):** Warm, thorough, step-by-step explanations written in plain English. They teach concepts progressively, show runnable examples, and anticipate the questions a newcomer asks.
+2. **Reference (`Specification`, `Schemas`, `Conformance`, and `Glossary`):** The strict rulebook (`WF-*` requirements), JSON Schema 2020-12 definitions, scenario assertions, and generated requirement evidence catalog.
 
-Explanatory pages declare:
+If an explanatory guide and the normative specification ever disagree, the specification wins. Explanatory prose never introduces new defaults, guarantees, or uppercase requirement keywords (`MUST`, `SHOULD`, `MAY`). When writing a guide exposes an undocumented design decision, update the normative specification first, then update the guide and evidence records in the same change.
 
-- `status`: `draft`, `explained`, or `validated`.
+---
+
+## 2. Anatomy of a Wayfoundry Guide
+
+Inspired by the [Ruby on Rails Guides Guidelines](https://guides.rubyonrails.org/rails_guides_guidelines.html), every public guide under `docs/learn/`, `docs/build/`, and `docs/operate/` follows a predictable, reader-friendly shape:
+
+### 2.1 Front Matter
+
+Every explanatory page declares YAML front matter:
+
+```yaml
+---
+title: Application Layout
+summary: A complete tour of every directory and file in a Wayfoundry project — who creates it, whether you edit it, and whether you commit it.
+status: validated
+audience: application authors, code reviewers, and tooling authors
+normative: false
+requirements: ["WF-CONVENTION-001", "WF-COMPILER-001"]
+---
+```
+
+- `status`: `draft`, `explained`, or `validated`. All public `Learn`, `Build`, and `Operate` guides are `validated` once reviewed for completeness and accuracy.
 - `audience`: the least-experienced intended reader.
-- `normative: false`.
-- `requirements`: governing requirement IDs, when applicable.
+- `normative`: always `false` on explanatory guides.
+- `requirements`: governing `WF-*` requirement IDs, when applicable.
 
-`validated` means an independent reviewer successfully completed a teach-back and found no unstated decision. It does not mean the runtime behavior has been implemented.
+### 2.2 Guide Prologue
 
-## Plain-language rules
+Every guide opens with a `.wf-prologue` block right below the `#` page title. The prologue tells the reader in 1–2 friendly sentences what the guide covers, followed by the exact lead-in:
 
-- Define a specialized term the first time it appears.
-- Prefer a concrete subject and verb over an abstract noun.
-- Keep paragraphs focused on one idea.
-- Show a small example before a complete example.
-- Explain every diagram in surrounding text.
-- State failure behavior beside normal behavior.
-- Label proposed APIs and unimplemented behavior.
-- Do not leave unresolved placeholders in validated pages.
+> **After reading this guide, you will know:**
 
-Readability scores are not acceptance tests. A short sentence can still hide an undecided behavior.
+and 3–6 concrete bullet points summarizing what the reader will be able to understand or do by the end of the page. Immediately after the prologue, include a short `!!! info "Explanatory, non-normative"` callout linking to the governing specification pages.
 
-## Implementation-readiness gate
+### 2.3 Numbered Chapters in Title Case
 
-Runtime implementation may begin only when:
+Organize each guide into progressive, numbered level-two chapters (`## 1. ...`, `## 2. ...`, `## 3. ...`) and optional numbered subsections (`### 2.1 ...`, `### 2.2 ...`) using Title Case:
 
-- Every normative requirement appears in the coverage matrix.
-- Every public concept has a validated explanation.
-- The golden issue-triage example can be followed without inventing a decision.
-- Security, effects, scheduling, recovery, and visualization each include a failure case.
-- Schemas and fixtures pass the repository checks.
-- The documentation site builds in strict mode without warnings.
+- Capitalize major words; keep short prepositions, conjunctions, articles, and forms of "to be" lowercase unless they start the heading.
+- Preserve code formatting inside headings (for example, ``### 3.1 The `app/` Directory``).
+- Let the topic dictate the natural sequence of chapters: introduce the concept, walk through concrete files or commands step by step, explain what happens under the hood, cover edge cases and failure modes, and close with links to the authoritative specification and next guide.
+
+### 2.4 Callouts (`NOTE`, `TIP`, `WARNING`)
+
+Use Zensical admonitions to answer the reader's next question right where it arises:
+
+- `!!! note` — Clarifies framework behavior, ownership (such as auto-generated vs hand-edited files), or defaults.
+- `!!! tip` — Shares helpful shortcuts, CLI flags, or cross-references to related guides.
+- `!!! warning` — Highlights pitfalls, destructive commands, security boundaries, or things that can break compatibility.
+
+---
+
+## 3. Leaving No Questions Unanswered
+
+A terse summary can still confuse a reader. Every guide follows these clarity standards:
+
+- **Explain every file and directory thoroughly:** Whenever you show a directory tree, accompany it with a clear table and per-directory breakdown stating **who creates it**, **when it is created** (scaffolding, compile/development time, or runtime), **whether you edit it by hand**, **whether to commit it to Git**, and **what goes inside**.
+- **Define specialized terms at first use:** Explain terms like *manifest*, *projection*, *idempotency key*, or *owner epoch* in plain language the first time they appear.
+- **Start small, then build up:** Show the smallest working snippet before showing a complete multi-file example.
+- **Explain commands and their output:** When showing a CLI command, state what it reads, what files it creates or updates, and what a typical output looks like.
+- **Pair normal behavior with failure behavior:** Explain what fails, when it is caught (compile time vs startup vs runtime), and how to fix it.
+- **Explain every diagram in surrounding prose:** Diagrams reinforce text; they never replace it.
+- **Keep links descriptive:** Write `See the [Application Layout](application-layout.md) guide` rather than `click here`.
+- **Keep guides clean of raw evidence dumps:** Machine-rendered per-requirement evidence lives in the [Requirement Evidence Catalog](conformance/REQUIREMENT_EVIDENCE.md) under **Reference → Conformance**, keeping guides focused and easy to read while preserving 100% requirement traceability.
+
+---
+
+## 4. Automated Verification Gate
+
+Every documentation change is verified with four commands before merging:
+
+```powershell
+.\.venv\Scripts\python scripts\generate_coverage.py
+.\.venv\Scripts\python scripts\check_docs.py
+node wayfoundry-ui\scripts\test_viewer.cjs
+.\.venv\Scripts\zensical build --clean --strict
+```
+
+These checks confirm that:
+
+- Every normative `WF-*` requirement has authored plain-language evidence, a worked example, and a scenario assertion in the coverage matrix and [Requirement Evidence Catalog](conformance/REQUIREMENT_EVIDENCE.md).
+- Every public guide includes valid front matter, a prologue with learning outcomes, numbered chapters, a non-normative notice, and zero uppercase normative keywords in prose.
+- All JSON schemas, configuration examples, golden fixtures, and the offline run viewer pass validation.
+- The Zensical documentation site builds in strict mode with zero broken links or anchors.

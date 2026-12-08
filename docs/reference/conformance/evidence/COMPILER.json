@@ -5,7 +5,7 @@
   "records": [
     {
       "id": "WF-COMPILER-001",
-      "title": "WF-COMPILER-001 \u2014 Compilation reads Go syntax and type information",
+      "title": "WF-COMPILER-001 — Compilation reads Go syntax and type information",
       "explanation_text": "Compilation reads Go syntax and type information statically, so application initialization and handler code cannot run merely because a developer asks for a manifest.",
       "worked_example": "Put panic(\"executed\") in an invalid init function and compile; the compiler reports forbidden init syntax and completes without observing the panic or creating its sentinel file.",
       "evidence": [
@@ -31,13 +31,13 @@
     },
     {
       "id": "WF-COMPILER-002",
-      "title": "WF-COMPILER-002 \u2014 The compiler examines every semantic directory confirms",
+      "title": "WF-COMPILER-002 — The compiler examines every semantic directory confirms",
       "explanation_text": "The compiler examines every semantic directory, confirms its required files, type-checks it, accepts only approved declarations, and combines the result into one in-memory definition model.",
       "worked_example": "Add a valid context, a task missing contract.go, and a tool with a Go type error; one compile reports both invalid packages and includes only the valid context in its provisional model, with no output committed.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -57,9 +57,9 @@
     },
     {
       "id": "WF-COMPILER-003",
-      "title": "WF-COMPILER-003 \u2014 Before writing output the compiler validates the",
+      "title": "WF-COMPILER-003 — Before writing output the compiler validates the",
       "explanation_text": "Before writing output, the compiler validates the whole graph and contract system: reachability, identities, category rules, bounds, routes, joins, mappings, declarations, effects, limits, prompts, and schemas.",
-      "worked_example": "Use a fixture with one unreachable node, an unbounded Repeat, a Switch without default, and an undeclared model; compilation reports all four before any registry file changes.",
+      "worked_example": "Use a fixture with one unreachable node, an unbounded feedback cycle, a Router without default, and an undeclared model; compilation reports all four before any registry file changes.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -83,7 +83,7 @@
     },
     {
       "id": "WF-COMPILER-004",
-      "title": "WF-COMPILER-004 \u2014 Semantic application directories cannot hide definitions in",
+      "title": "WF-COMPILER-004 — Semantic application directories cannot hide definitions in",
       "explanation_text": "Semantic application directories cannot hide definitions in dynamic calls, reflection, initialization order, blank-import registration, function-valued topology, or mutable globals. This keeps the WF-COMPILER-004 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Construct topology through reflect.Call, register it from init via a blank import, and store it in a mutable function variable; static checking identifies each forbidden mechanism.",
       "evidence": [
@@ -105,13 +105,13 @@
     },
     {
       "id": "WF-COMPILER-005",
-      "title": "WF-COMPILER-005 \u2014 Package and call-graph analysis enforces dependency direction",
+      "title": "WF-COMPILER-005 — Package and call-graph analysis enforces dependency direction",
       "explanation_text": "Package and call-graph analysis enforces dependency direction and blocks direct effect routes, including indirect violations through helpers; graphs reach tools and peers only through generated bindings.",
       "worked_example": "Have a graph import an internal adapter through a local helper and another graph implementation directly; the compiler follows both edges and rejects them, while an app/core pure import remains accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -131,7 +131,7 @@
     },
     {
       "id": "WF-COMPILER-006",
-      "title": "WF-COMPILER-006 \u2014 Diagnostics have a platform-independent order based on",
+      "title": "WF-COMPILER-006 — Diagnostics have a platform-independent order based on",
       "explanation_text": "Diagnostics have a platform-independent order based on normalized path, byte offset, requirement ID, and message, so the same invalid repository yields the same set everywhere.",
       "worked_example": "Compile a five-error fixture on Windows and Linux; serialize diagnostics as JSON and compare bytes after path normalization, obtaining identical ordered arrays.",
       "evidence": [
@@ -157,13 +157,13 @@
     },
     {
       "id": "WF-COMPILER-007",
-      "title": "WF-COMPILER-007 \u2014 Warnings do not alter definition identity but",
+      "title": "WF-COMPILER-007 — Warnings do not alter definition identity but",
       "explanation_text": "Warnings do not alter definition identity, but release mode promotes warnings in semantic application code to blocking errors. This keeps the WF-COMPILER-007 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Add a semantic deprecation warning without changing topology; ordinary compile keeps the previous definition digest, while wayfoundry check --release fails at that warning.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -183,7 +183,7 @@
     },
     {
       "id": "WF-COMPILER-008",
-      "title": "WF-COMPILER-008 \u2014 Compilation is offline and resolves only the",
+      "title": "WF-COMPILER-008 — Compilation is offline and resolves only the",
       "explanation_text": "Compilation is offline and resolves only the locked Go module graph; an absent module or generated dependency is a reproducible local failure, never an implicit download.",
       "worked_example": "Remove one module from the local cache, disable network access, and compile with go.sum locked; the command reports the exact unavailable module without a network attempt.",
       "evidence": [
@@ -213,13 +213,13 @@
     },
     {
       "id": "WF-COMPILER-009",
-      "title": "WF-COMPILER-009 \u2014 Digest input normalizes source encoding and line",
+      "title": "WF-COMPILER-009 — Digest input normalizes source encoding and line",
       "explanation_text": "Digest input normalizes source encoding and line endings; formatting and ordinary comments are nonsemantic, while required documentation and literal contents still contribute.",
       "worked_example": "Compile gofmt output versus oddly spaced line-feed (LF) and carriage-return line-feed (CRLF) variants with an extra ordinary comment; semantic digests match. Edit the required Graph purpose or a string literal and the digest changes.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -239,13 +239,13 @@
     },
     {
       "id": "WF-COMPILER-010",
-      "title": "WF-COMPILER-010 \u2014 The definition digest represents the complete executable",
-      "explanation_text": "The definition digest represents the complete executable definition\u2014semantic model, schemas, prompts, finite limits, bindings, policy, and relevant configuration\u2014not incidental file metadata.",
+      "title": "WF-COMPILER-010 — The definition digest represents the complete executable",
+      "explanation_text": "The definition digest represents the complete executable definition—semantic model, schemas, prompts, finite limits, bindings, policy, and relevant configuration—not incidental file metadata.",
       "worked_example": "Touch source timestamps and compile, then change the transition limit and compile again; timestamp-only output retains the digest, while the limit edit changes it.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -265,21 +265,21 @@
     },
     {
       "id": "WF-COMPILER-011",
-      "title": "WF-COMPILER-011 \u2014 source digest covers canonical semantic Go files",
-      "explanation_text": "source_digest covers canonical semantic Go files only, prompt_digest covers normalized prompts, and definition_digest includes both semantic domains while excluding generated output.",
-      "worked_example": "Edit only prompt_rank_evidence: source_digest stays fixed while prompt_digest and definition_digest change. Edit registry.gen.go: none of those source identities change.",
+      "title": "WF-COMPILER-011 — source digest covers canonical semantic Go files",
+      "explanation_text": "Manifest definition_digest hashes the canonical semantic projection of graphs, tools, contracts, prompt file digests, and resolved configuration while excluding display prose, source spans, and generated output.",
+      "worked_example": "Edit a plain doc comment in graph.go or regenerate registry.gen.go: definition_digest stays identical because neither comments nor generated code alter execution semantics. Change a prompt template word and definition_digest changes.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -299,17 +299,17 @@
     },
     {
       "id": "WF-COMPILER-012",
-      "title": "WF-COMPILER-012 \u2014 Generated startup code carries source and definition",
+      "title": "WF-COMPILER-012 — Generated startup code carries source and definition",
       "explanation_text": "Generated startup code carries source and definition digests and refuses to assemble a manifest whose embedded values disagree. This keeps the WF-COMPILER-012 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Start with the issue-triage registry and manifest, then replace manifest definition_digest with zeros; registry startup reports the mismatch before accepting a run.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -329,7 +329,7 @@
     },
     {
       "id": "WF-COMPILER-013",
-      "title": "WF-COMPILER-013 \u2014 Core and tools cannot control graph routing",
+      "title": "WF-COMPILER-013 — Core and tools cannot control graph routing",
       "explanation_text": "Core and tools cannot control graph routing or depend upward on graphs or generated runtime internals; when static analysis cannot prove that boundary, compilation stops.",
       "worked_example": "Have app/core/decision return a handler symbol selected from input and import internal/wayfoundrygen; call-graph analysis rejects both topology influence and upward dependency, while returning a typed Decision value passes.",
       "evidence": [

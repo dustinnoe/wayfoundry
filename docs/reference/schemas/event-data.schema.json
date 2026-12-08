@@ -7,53 +7,98 @@
     "run_created": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["workflow_id", "status", "definition_digest"],
+      "required": [
+        "workflow_id",
+        "status",
+        "definition_digest"
+      ],
       "properties": {
-        "workflow_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "status": { "const": "queued" },
-        "definition_digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "workflow_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "status": {
+          "const": "queued"
+        },
+        "definition_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        }
       }
     },
     "run_started": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["attempt_id", "status"],
+      "required": [
+        "attempt_id",
+        "status"
+      ],
       "properties": {
-        "attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "status": { "const": "running" }
+        "attempt_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "status": {
+          "const": "running"
+        }
       }
     },
     "run_status_changed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["from", "to"],
+      "required": [
+        "from",
+        "to"
+      ],
       "properties": {
-        "from": { "$ref": "common.schema.json#/$defs/run_status" },
-        "to": { "$ref": "common.schema.json#/$defs/run_status" },
-        "attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" }
+        "from": {
+          "$ref": "common.schema.json#/$defs/run_status"
+        },
+        "to": {
+          "$ref": "common.schema.json#/$defs/run_status"
+        },
+        "attempt_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        }
       }
     },
     "run_completed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
         "status": {
-          "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "cancelled"]
+          "enum": [
+            "succeeded",
+            "empty",
+            "failed",
+            "partially_completed",
+            "outcome_unknown",
+            "cancelled"
+          ]
         },
-        "artifact_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "failure": { "$ref": "failure.schema.json" }
+        "artifact_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
+        }
       }
     },
     "graph_started": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["parent_graph_instance_id"],
+      "required": [
+        "parent_graph_instance_id"
+      ],
       "properties": {
         "parent_graph_instance_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/uuid_v7" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/uuid_v7"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -61,90 +106,213 @@
     "graph_completed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
         "status": {
-          "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "cancelled"]
+          "enum": [
+            "succeeded",
+            "empty",
+            "failed",
+            "partially_completed",
+            "outcome_unknown",
+            "cancelled"
+          ]
         },
-        "outcome_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "failure": { "$ref": "failure.schema.json" }
+        "outcome_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "enum": ["failed", "partially_completed", "outcome_unknown"] } }, "required": ["status"] },
-          "then": { "required": ["failure"] },
-          "else": { "not": { "required": ["failure"] } }
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "failed",
+                  "partially_completed",
+                  "outcome_unknown"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "failure"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "failure"
+              ]
+            }
+          }
         }
       ]
     },
     "node_ready": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
-      "properties": { "status": { "const": "ready" } }
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "const": "ready"
+        }
+      }
     },
     "node_started": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
-      "properties": { "status": { "const": "running" } }
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "const": "running"
+        }
+      }
     },
     "node_value_recorded": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["key", "kind", "value_digest"],
+      "required": [
+        "key",
+        "kind",
+        "value_digest"
+      ],
       "properties": {
         "key": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
         },
-        "kind": { "enum": ["clock", "random"] },
-        "value_digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "kind": {
+          "enum": [
+            "clock",
+            "random"
+          ]
+        },
+        "value_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        }
       }
     },
     "node_retry_scheduled": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["delay_ms", "failure"],
+      "required": [
+        "delay_ms",
+        "failure"
+      ],
       "properties": {
-        "delay_ms": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-        "failure": { "$ref": "failure.schema.json" }
+        "delay_ms": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
+        }
       }
     },
     "node_completed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
         "status": {
-          "enum": ["succeeded", "empty", "failed", "partially_completed", "skipped", "cancelled", "outcome_unknown"]
+          "enum": [
+            "succeeded",
+            "empty",
+            "failed",
+            "partially_completed",
+            "skipped",
+            "cancelled",
+            "outcome_unknown"
+          ]
         },
-        "child_graph_instance_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+        "child_graph_instance_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
         "route": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,63}$"
         },
-        "artifact_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "failure": { "$ref": "failure.schema.json" }
+        "artifact_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "enum": ["failed", "partially_completed", "outcome_unknown"] } }, "required": ["status"] },
-          "then": { "required": ["failure"] },
-          "else": { "not": { "required": ["failure"] } }
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "failed",
+                  "partially_completed",
+                  "outcome_unknown"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "failure"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "failure"
+              ]
+            }
+          }
         }
       ]
     },
     "edge_traversed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["on", "from", "to", "edge_id"],
+      "required": [
+        "on",
+        "from",
+        "to",
+        "edge_id"
+      ],
       "properties": {
         "on": {
-          "enum": ["succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "approved", "route", "default"]
+          "enum": [
+            "succeeded",
+            "empty",
+            "failed",
+            "partially_completed",
+            "outcome_unknown",
+            "approved",
+            "route",
+            "default"
+          ]
         },
-        "from": { "$ref": "common.schema.json#/$defs/node_id" },
-        "to": { "$ref": "common.schema.json#/$defs/node_id" },
+        "from": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        },
+        "to": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        },
         "edge_id": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*#edge/[a-z0-9][a-z0-9_]*$"
@@ -157,11 +325,27 @@
       "allOf": [
         {
           "if": {
-            "properties": { "on": { "const": "route" } },
-            "required": ["on"]
+            "properties": {
+              "on": {
+                "const": "route"
+              }
+            },
+            "required": [
+              "on"
+            ]
           },
-          "then": { "required": ["route_key"] },
-          "else": { "not": { "required": ["route_key"] } }
+          "then": {
+            "required": [
+              "route_key"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "route_key"
+              ]
+            }
+          }
         }
       ]
     },
@@ -194,19 +378,37 @@
           "type": "string",
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$"
         },
-        "provider_attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "input_evidence_count": { "$ref": "common.schema.json#/$defs/ijson_uint" },
+        "provider_attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "input_evidence_count": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
         "prompt_source": {
           "type": "string",
           "minLength": 1,
           "maxLength": 1024
         },
-        "prompt_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "view_contract": { "$ref": "graph-manifest.schema.json#/$defs/contract_id" },
-        "view_schema_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "response_contract": { "$ref": "graph-manifest.schema.json#/$defs/contract_id" },
-        "response_schema_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "parameter_digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "prompt_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "view_contract": {
+          "$ref": "graph-manifest.schema.json#/$defs/contract_id"
+        },
+        "view_schema_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "response_contract": {
+          "$ref": "graph-manifest.schema.json#/$defs/contract_id"
+        },
+        "response_schema_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "parameter_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        }
       }
     },
     "model_completed": {
@@ -227,52 +429,147 @@
         "failure"
       ],
       "properties": {
-        "status": { "enum": ["succeeded", "failed"] },
-        "profile": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "provider": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "provider_model": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$" },
-        "provider_attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "selected_evidence_count": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-        "response_contract": { "$ref": "graph-manifest.schema.json#/$defs/contract_id" },
-        "response_schema_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed"
+          ]
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "provider_model": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$"
+        },
+        "provider_attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "selected_evidence_count": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "response_contract": {
+          "$ref": "graph-manifest.schema.json#/$defs/contract_id"
+        },
+        "response_schema_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "response_digest": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/sha256" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "provider_request_id": {
           "oneOf": [
-            { "type": "string", "minLength": 1, "maxLength": 256 },
-            { "type": "null" }
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "latency_ms": { "$ref": "common.schema.json#/$defs/ijson_uint" },
+        "latency_ms": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
         "usage": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["source", "input_tokens", "output_tokens", "cost_microunits"],
+          "required": [
+            "source",
+            "input_tokens",
+            "output_tokens",
+            "cost_microunits"
+          ],
           "properties": {
-            "source": { "enum": ["provider", "estimated", "unavailable"] },
-            "input_tokens": { "type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991 },
-            "output_tokens": { "type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991 },
-            "cost_microunits": { "type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991 }
+            "source": {
+              "enum": [
+                "provider",
+                "estimated",
+                "unavailable"
+              ]
+            },
+            "input_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "output_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cost_microunits": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
           },
           "allOf": [
             {
-              "if": { "properties": { "source": { "const": "unavailable" } }, "required": ["source"] },
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "unavailable"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
               "then": {
                 "properties": {
-                  "input_tokens": { "type": "null" },
-                  "output_tokens": { "type": "null" },
-                  "cost_microunits": { "type": "null" }
+                  "input_tokens": {
+                    "type": "null"
+                  },
+                  "output_tokens": {
+                    "type": "null"
+                  },
+                  "cost_microunits": {
+                    "type": "null"
+                  }
                 }
               },
               "else": {
                 "properties": {
-                  "input_tokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                  "output_tokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                  "cost_microunits": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  "input_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "output_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "cost_microunits": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
                 }
               }
             }
@@ -280,24 +577,45 @@
         },
         "failure": {
           "oneOf": [
-            { "$ref": "failure.schema.json" },
-            { "type": "null" }
+            {
+              "$ref": "failure.schema.json"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "const": "succeeded" } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "succeeded"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
             "properties": {
-              "response_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-              "failure": { "type": "null" }
+              "response_digest": {
+                "$ref": "common.schema.json#/$defs/sha256"
+              },
+              "failure": {
+                "type": "null"
+              }
             }
           },
           "else": {
             "properties": {
-              "response_digest": { "type": "null" },
-              "failure": { "$ref": "failure.schema.json" }
+              "response_digest": {
+                "type": "null"
+              },
+              "failure": {
+                "$ref": "failure.schema.json"
+              }
             }
           }
         }
@@ -306,48 +624,113 @@
     "tool_authorization_decided": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["decision", "policy_digest", "matched_rule_id", "principal", "action", "environment", "effects", "resource_scopes", "approval_id", "reason", "failure"],
+      "required": [
+        "decision",
+        "policy_digest",
+        "matched_rule_id",
+        "principal",
+        "action",
+        "environment",
+        "effects",
+        "resource_scopes",
+        "approval_id",
+        "reason",
+        "failure"
+      ],
       "properties": {
-        "decision": { "enum": ["allowed", "denied"] },
-        "policy_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "decision": {
+          "enum": [
+            "allowed",
+            "denied"
+          ]
+        },
+        "policy_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "matched_rule_id": {
           "oneOf": [
-            { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" },
-            { "type": "null" }
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "principal": { "$ref": "common.schema.json#/$defs/principal" },
-        "action": { "const": "invoke" },
-        "environment": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "effects": { "$ref": "common.schema.json#/$defs/effects" },
-        "resource_scopes": { "$ref": "common.schema.json#/$defs/resource_scopes" },
+        "principal": {
+          "$ref": "common.schema.json#/$defs/principal"
+        },
+        "action": {
+          "const": "invoke"
+        },
+        "environment": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "effects": {
+          "$ref": "common.schema.json#/$defs/effects"
+        },
+        "resource_scopes": {
+          "$ref": "common.schema.json#/$defs/resource_scopes"
+        },
         "approval_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/uuid_v7" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/uuid_v7"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "reason": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
         "failure": {
           "oneOf": [
-            { "$ref": "failure.schema.json" },
-            { "type": "null" }
+            {
+              "$ref": "failure.schema.json"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
       "allOf": [
         {
-          "if": { "properties": { "decision": { "const": "allowed" } }, "required": ["decision"] },
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "allowed"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
           "then": {
             "properties": {
-              "matched_rule_id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" },
-              "failure": { "type": "null" }
+              "matched_rule_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+              },
+              "failure": {
+                "type": "null"
+              }
             }
           },
           "else": {
             "properties": {
-              "matched_rule_id": { "type": "null" },
-              "failure": { "$ref": "failure.schema.json" }
+              "matched_rule_id": {
+                "type": "null"
+              },
+              "failure": {
+                "$ref": "failure.schema.json"
+              }
             }
           }
         }
@@ -356,48 +739,114 @@
     "approval_requested": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "binding_digest", "arguments_digest", "preview_digest", "policy_digest", "matched_rule_id", "expires_at", "requesting_principal"],
+      "required": [
+        "status",
+        "binding_digest",
+        "arguments_digest",
+        "preview_digest",
+        "policy_digest",
+        "matched_rule_id",
+        "expires_at",
+        "requesting_principal"
+      ],
       "properties": {
-        "status": { "const": "pending" },
-        "binding_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "arguments_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "preview_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "policy_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "matched_rule_id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" },
-        "expires_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-        "requesting_principal": { "$ref": "common.schema.json#/$defs/principal" }
+        "status": {
+          "const": "pending"
+        },
+        "binding_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "arguments_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "preview_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "policy_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "matched_rule_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+        },
+        "expires_at": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        "requesting_principal": {
+          "$ref": "common.schema.json#/$defs/principal"
+        }
       }
     },
     "approval_decided": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "source", "binding_digest", "resume_id", "principal", "policy_digest", "authorization_rule_id", "reason"],
+      "required": [
+        "status",
+        "source",
+        "binding_digest",
+        "resume_id",
+        "principal",
+        "policy_digest",
+        "authorization_rule_id",
+        "reason"
+      ],
       "properties": {
-        "status": { "enum": ["approved", "rejected", "expired", "cancelled", "superseded"] },
-        "source": { "enum": ["authenticated_principal", "runtime"] },
-        "binding_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "status": {
+          "enum": [
+            "approved",
+            "rejected",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "source": {
+          "enum": [
+            "authenticated_principal",
+            "runtime"
+          ]
+        },
+        "binding_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "resume_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/uuid_v7" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/uuid_v7"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "principal": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/principal" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/principal"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "policy_digest": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/sha256" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "authorization_rule_id": {
           "oneOf": [
-            { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" },
-            { "type": "null" }
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "reason": {
@@ -408,23 +857,56 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "enum": ["approved", "rejected"] } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
             "properties": {
-              "source": { "const": "authenticated_principal" },
-              "resume_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-              "principal": { "$ref": "common.schema.json#/$defs/principal" },
-              "policy_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-              "authorization_rule_id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,127}$" }
+              "source": {
+                "const": "authenticated_principal"
+              },
+              "resume_id": {
+                "$ref": "common.schema.json#/$defs/uuid_v7"
+              },
+              "principal": {
+                "$ref": "common.schema.json#/$defs/principal"
+              },
+              "policy_digest": {
+                "$ref": "common.schema.json#/$defs/sha256"
+              },
+              "authorization_rule_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+              }
             }
           },
           "else": {
             "properties": {
-              "source": { "const": "runtime" },
-              "resume_id": { "type": "null" },
-              "principal": { "type": "null" },
-              "policy_digest": { "type": "null" },
-              "authorization_rule_id": { "type": "null" }
+              "source": {
+                "const": "runtime"
+              },
+              "resume_id": {
+                "type": "null"
+              },
+              "principal": {
+                "type": "null"
+              },
+              "policy_digest": {
+                "type": "null"
+              },
+              "authorization_rule_id": {
+                "type": "null"
+              }
             }
           }
         }
@@ -433,13 +915,22 @@
     "effect_intent_recorded": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["arguments_digest", "approval_id"],
+      "required": [
+        "arguments_digest",
+        "approval_id"
+      ],
       "properties": {
-        "arguments_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+        "arguments_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "approval_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/uuid_v7" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/uuid_v7"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -447,28 +938,56 @@
     "effect_started": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["operation_attempt", "effects", "authorization"],
+      "required": [
+        "operation_attempt",
+        "effects",
+        "authorization"
+      ],
       "properties": {
-        "operation_attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "effects": { "$ref": "common.schema.json#/$defs/effects" },
-        "authorization": { "const": "allowed" },
-        "approval": { "const": "approved" }
+        "operation_attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "effects": {
+          "$ref": "common.schema.json#/$defs/effects"
+        },
+        "authorization": {
+          "const": "allowed"
+        },
+        "approval": {
+          "const": "approved"
+        }
       }
     },
     "effect_completed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["operation_attempt", "outcome_id", "status"],
+      "required": [
+        "operation_attempt",
+        "outcome_id",
+        "status"
+      ],
       "properties": {
-        "operation_attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "outcome_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "status": { "$ref": "common.schema.json#/$defs/tool_outcome_status" }
+        "operation_attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "outcome_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "status": {
+          "$ref": "common.schema.json#/$defs/tool_outcome_status"
+        }
       }
     },
     "effect_reconciliation_started": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["reconciliation_attempt"],
+      "required": [
+        "reconciliation_attempt"
+      ],
       "properties": {
         "reconciliation_attempt": {
           "type": "integer",
@@ -480,58 +999,110 @@
     "effect_reconciliation_completed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
-        "status": { "enum": ["completed", "absent", "unknown"] },
-        "outcome_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "failure": { "$ref": "failure.schema.json" }
+        "status": {
+          "enum": [
+            "completed",
+            "absent",
+            "unknown"
+          ]
+        },
+        "outcome_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
+        }
       }
     },
     "checkpoint_committed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["checkpoint_id", "run_status"],
+      "required": [
+        "checkpoint_id",
+        "run_status"
+      ],
       "properties": {
-        "checkpoint_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "run_status": { "$ref": "common.schema.json#/$defs/run_status" }
+        "checkpoint_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "run_status": {
+          "$ref": "common.schema.json#/$defs/run_status"
+        }
       }
     },
     "artifact_committed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["artifact_id", "version", "digest"],
+      "required": [
+        "artifact_id",
+        "version",
+        "digest"
+      ],
       "properties": {
-        "artifact_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+        "artifact_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
         "version": {
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        }
       }
     },
     "recovery_started": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["recovery_id", "owner_epoch"],
+      "required": [
+        "recovery_id",
+        "owner_epoch"
+      ],
       "properties": {
-        "recovery_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "owner_epoch": { "$ref": "common.schema.json#/$defs/ijson_uint" }
+        "recovery_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "owner_epoch": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        }
       }
     },
     "recovery_completed": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["recovery_id", "status"],
+      "required": [
+        "recovery_id",
+        "status"
+      ],
       "properties": {
-        "recovery_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "status": { "enum": ["succeeded", "suspended", "failed", "outcome_unknown"] }
+        "recovery_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "suspended",
+            "failed",
+            "outcome_unknown"
+          ]
+        }
       }
     },
     "observation_gap": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["scope", "from_external_position", "to_external_position", "reason", "permanent"],
+      "required": [
+        "scope",
+        "from_external_position",
+        "to_external_position",
+        "reason",
+        "permanent"
+      ],
       "properties": {
         "scope": {
           "type": "string",
@@ -540,16 +1111,32 @@
         },
         "from_external_position": {
           "oneOf": [
-            { "type": "string" },
-            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
-            { "type": "null" }
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "to_external_position": {
           "oneOf": [
-            { "type": "string" },
-            { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
-            { "type": "null" }
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "reason": {
@@ -557,7 +1144,9 @@
           "minLength": 1,
           "maxLength": 512
         },
-        "permanent": { "type": "boolean" }
+        "permanent": {
+          "type": "boolean"
+        }
       }
     }
   }

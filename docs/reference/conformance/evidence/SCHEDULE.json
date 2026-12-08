@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-SCHEDULE-001",
-      "title": "WF-SCHEDULE-001 \u2014 With identical definition input recorded nondeterminism and",
+      "title": "WF-SCHEDULE-001 — With identical definition input recorded nondeterminism and",
       "explanation_text": "With identical definition, input, recorded nondeterminism, and external outcomes, scheduling reaches the same logical ready order and traverses the same edges. Worker timing cannot change workflow meaning.",
       "worked_example": "Randomizing completion order for code and docs searches still commits their logical results and join traversal in the same declared order.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -31,13 +31,13 @@
     },
     {
       "id": "WF-SCHEDULE-002",
-      "title": "WF-SCHEDULE-002 \u2014 A structural schedule key locates work by",
-      "explanation_text": "A structural schedule key locates work by graph invocation, topology position, nested iteration coordinates, and attempt number. Typed path ordering prevents concurrent child calls and loops from colliding or depending on clocks and Universally Unique Identifiers (UUIDs).",
-      "worked_example": "Two child calls from different ForEach keys receive distinct invocation paths even at the same call node. Their canonical stable keys determine order before input index.",
+      "title": "WF-SCHEDULE-002 — A structural schedule key locates work by",
+      "explanation_text": "Every node attempt and ready-work record carries a structural schedule key: ordered graph-call path, zero-based declaration ordinal, ordered region invocation coordinates, and positive attempt number. Parallel coordinates use declaration-order branch indices, collection coordinates use canonical stable keys and input indices, and loop coordinates use one-based visits. UUIDs and wall-clock completion order never determine scheduling order.",
+      "worked_example": "Two child calls from different Collection keys receive distinct invocation paths even at the same call node. Their canonical stable keys determine order before input index.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -50,20 +50,20 @@
         "given": "Two loop children receive schedule keys that omit their invocation paths.",
         "when": "The ready queue compares structural coordinates for deterministic ordering.",
         "observe": "Both children collapse to the same graph call and topology position.",
-        "expect": "Validation rejects the colliding keys before work becomes ready.",
+        "expect": "Every node attempt and ready-work record carries a deterministic structural schedule key compared lexicographically without UUID or wall-clock ordering.",
         "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-002",
         "assertion_id": "WF-ASSERT-SCHEDULE-002"
       }
     },
     {
       "id": "WF-SCHEDULE-003",
-      "title": "WF-SCHEDULE-003 \u2014 Independent nodes may run in parallel within",
+      "title": "WF-SCHEDULE-003 — Independent nodes may run in parallel within",
       "explanation_text": "Independent nodes may run in parallel within the limit, but siblings that became ready together commit in logical schedule-key order. Fast completion cannot jump ahead in committed history.",
       "worked_example": "Docs search may finish before code search, yet simultaneous sibling commits follow the declaration-derived key order before the join becomes ready.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -83,17 +83,17 @@
     },
     {
       "id": "WF-SCHEDULE-004",
-      "title": "WF-SCHEDULE-004 \u2014 A path advances only after its source",
+      "title": "WF-SCHEDULE-004 — A path advances only after its source",
       "explanation_text": "A path advances only after its source outcome and checkpoint commit succeed atomically. The traversal event names the exact compiled edge, connecting durable state to definition topology.",
       "worked_example": "After MergeEvidence commits its outcome checkpoint, edge.traversed records the matching manifest edge ID. A checkpoint failure produces no traversal.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         }
       ],
       "scenario": {
@@ -109,17 +109,17 @@
     },
     {
       "id": "WF-SCHEDULE-005",
-      "title": "WF-SCHEDULE-005 \u2014 A join waits for every branch that",
+      "title": "WF-SCHEDULE-005 — A join waits for every branch that",
       "explanation_text": "A join waits for every branch that was not cancelled with its run to settle. Version 0.1 has no join-local early-exit option, so one branch cannot silently stop another.",
       "worked_example": "Evidence search waits for both code and docs branches before MergeEvidence. One empty result does not silently cancel the other branch.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -135,7 +135,7 @@
     },
     {
       "id": "WF-SCHEDULE-006",
-      "title": "WF-SCHEDULE-006 \u2014 Cancellation cooperates with local code and only",
+      "title": "WF-SCHEDULE-006 — Cancellation cooperates with local code and only",
       "explanation_text": "Cancellation cooperates with local code and only attempts to stop external operations. Any external result learned afterward remains evidence and cannot be erased to make cancellation look cleaner.",
       "worked_example": "If create-issue reports success after cancellation, the operation ledger retains that completion and terminal projection reflects completed external work permanently in immutable history.",
       "evidence": [
@@ -157,7 +157,7 @@
     },
     {
       "id": "WF-SCHEDULE-007",
-      "title": "WF-SCHEDULE-007 \u2014 Each run is capped by its concurrency",
+      "title": "WF-SCHEDULE-007 — Each run is capped by its concurrency",
       "explanation_text": "Each run is capped by its concurrency budget, preventing one run from occupying extra active slots. The integrated scheduler rotates equal-priority runs so ready work receives a fair opportunity.",
       "worked_example": "With concurrency two, one large fan-out holds at most two active tasks while another equal-priority run receives scheduler turns and makes progress over time.",
       "evidence": [
@@ -179,13 +179,13 @@
     },
     {
       "id": "WF-SCHEDULE-008",
-      "title": "WF-SCHEDULE-008 \u2014 Live deadline measurement uses a monotonic clock",
+      "title": "WF-SCHEDULE-008 — Live deadline measurement uses a monotonic clock",
       "explanation_text": "Live deadline measurement uses a monotonic clock so wall-clock adjustments cannot add or remove runtime. Persisted deadlines also store Coordinated Universal Time (UTC) so another process can recover them.",
       "worked_example": "A local clock correction does not extend an active fifteen-minute run, while its checkpoint carries a UTC deadline that restart recovery can compare.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -205,26 +205,26 @@
     },
     {
       "id": "WF-SCHEDULE-009",
-      "title": "WF-SCHEDULE-009 \u2014 Execution stays sequential unless compiled topology explicitly",
-      "explanation_text": "Execution stays sequential unless compiled topology explicitly contains Par or ForEach fan-out. Runtime values, handlers, configuration, tools, models, and plugins cannot create hidden concurrency or rewrite graph shape.",
-      "worked_example": "Issue triage runs sequentially except for its declared parallel searches. A model response requesting three workers cannot cause an undeclared fan-out.",
+      "title": "WF-SCHEDULE-009 — Execution stays sequential unless compiled topology explicitly",
+      "explanation_text": "Execution remains sequential unless an explicit flow.Parallel or flow.Collection region declares concurrency. No model, tool, handler, or configuration may create undeclared concurrency.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-SCHEDULE-009 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/foundation/implicit-concurrency.json"
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-schedule-009/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A handler attempts to launch concurrent successor nodes outside compiled fan-out topology.",
-        "when": "The scheduler resolves ready work from the canonical manifest.",
-        "observe": "No Par or ForEach structure authorizes the additional successors.",
-        "expect": "The implicit concurrency request is rejected and execution remains sequential.",
+        "given": "An explicit graph declaration satisfies WF-SCHEDULE-009, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Execution stays strictly sequential outside explicit Parallel and Collection regions, and no handler, model, tool, or config introduces undeclared concurrency.",
         "id": "WF-SCENARIO-EVIDENCE-SCHEDULE-009",
         "assertion_id": "WF-ASSERT-SCHEDULE-009"
       }

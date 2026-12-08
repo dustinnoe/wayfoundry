@@ -11,13 +11,11 @@
     "run_id",
     "attempt_id",
     "after_sequence",
-    "event_head_digest",
+    "last_event_id",
     "committed_at",
     "run_status",
     "definition_digest",
-    "prompt_digest",
     "configuration_digest",
-    "build_id",
     "definition_pins",
     "positions",
     "graph_states",
@@ -28,61 +26,108 @@
     "budget"
   ],
   "properties": {
-    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-    "checkpoint_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "run_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "after_sequence": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-    "event_head_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-    "committed_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-    "run_status": { "$ref": "common.schema.json#/$defs/run_status" },
-    "definition_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-    "prompt_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-    "configuration_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "checkpoint_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "run_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "attempt_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "after_sequence": {
+      "$ref": "common.schema.json#/$defs/ijson_uint"
+    },
+    "committed_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "run_status": {
+      "$ref": "common.schema.json#/$defs/run_status"
+    },
+    "definition_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
+    "configuration_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
     "build_id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
     },
     "definition_pins": {
       "type": "array",
-      "items": { "$ref": "common.schema.json#/$defs/definition_pin" },
+      "items": {
+        "$ref": "common.schema.json#/$defs/definition_pin"
+      },
       "minItems": 1,
       "uniqueItems": true
     },
     "positions": {
       "type": "array",
-      "items": { "$ref": "#/$defs/position" },
+      "items": {
+        "$ref": "#/$defs/position"
+      },
       "minItems": 1
     },
     "graph_states": {
       "type": "array",
-      "items": { "$ref": "#/$defs/graph_state" },
+      "items": {
+        "$ref": "#/$defs/graph_state"
+      },
       "minItems": 1
     },
     "scheduler": {
       "$ref": "#/$defs/scheduler"
     },
-    "snapshot_digest": { "$ref": "common.schema.json#/$defs/sha256" },
+    "snapshot_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
     "pending_approval_ids": {
       "type": "array",
-      "items": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+      "items": {
+        "$ref": "common.schema.json#/$defs/uuid_v7"
+      },
       "uniqueItems": true
     },
     "effect_journal": {
       "type": "array",
-      "items": { "$ref": "#/$defs/effect_entry" }
+      "items": {
+        "$ref": "#/$defs/effect_entry"
+      }
     },
     "budget": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["transitions_used", "model_calls_used", "tool_calls_used", "retries_used", "wall_clock_ms_used"],
+      "required": [
+        "transitions_used",
+        "model_calls_used",
+        "tool_calls_used",
+        "retries_used",
+        "wall_clock_ms_used"
+      ],
       "properties": {
-        "transitions_used": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-        "model_calls_used": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-        "tool_calls_used": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-        "retries_used": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-        "wall_clock_ms_used": { "$ref": "common.schema.json#/$defs/ijson_uint" }
+        "transitions_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "model_calls_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "tool_calls_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "retries_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "wall_clock_ms_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        }
       }
+    },
+    "last_event_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
     }
   },
   "$defs": {
@@ -98,51 +143,99 @@
         "state_digest"
       ],
       "properties": {
-        "graph_instance_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "graph_instance_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
         "state_contract_id": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_]*/contract/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/state/v[1-9][0-9]*$"
         },
-        "state_contract_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "encoding": { "const": "canonical-json" },
+        "state_contract_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "encoding": {
+          "const": "canonical-json"
+        },
         "value": true,
-        "artifact_ref": { "$ref": "artifact-reference.schema.json" },
-        "state_digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "artifact_ref": {
+          "$ref": "artifact-reference.schema.json"
+        },
+        "state_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "revision": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        }
       },
       "oneOf": [
         {
-          "required": ["value"],
-          "not": { "required": ["artifact_ref"] }
+          "required": [
+            "value"
+          ],
+          "not": {
+            "required": [
+              "artifact_ref"
+            ]
+          }
         },
         {
-          "required": ["artifact_ref"],
-          "not": { "required": ["value"] }
+          "required": [
+            "artifact_ref"
+          ],
+          "not": {
+            "required": [
+              "value"
+            ]
+          }
         }
       ]
     },
     "position": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["graph_instance_id", "graph_id", "parent_graph_instance_id", "status", "active_node_ids", "completed_node_ids"],
+      "required": [
+        "graph_instance_id",
+        "graph_id",
+        "parent_graph_instance_id",
+        "status",
+        "active_node_ids",
+        "completed_node_ids"
+      ],
       "properties": {
-        "graph_instance_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "graph_instance_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
         "parent_graph_instance_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/uuid_v7" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/uuid_v7"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "status": { "$ref": "common.schema.json#/$defs/graph_status" },
+        "status": {
+          "$ref": "common.schema.json#/$defs/graph_status"
+        },
         "active_node_ids": {
           "type": "array",
-          "items": { "$ref": "common.schema.json#/$defs/node_id" },
+          "items": {
+            "$ref": "common.schema.json#/$defs/node_id"
+          },
           "uniqueItems": true
         },
         "completed_node_ids": {
           "type": "array",
-          "items": { "$ref": "common.schema.json#/$defs/node_id" },
+          "items": {
+            "$ref": "common.schema.json#/$defs/node_id"
+          },
           "uniqueItems": true
         }
       }
@@ -150,38 +243,86 @@
     "scheduler": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["run_deadline_at", "node_attempts", "ready_work"],
+      "required": [
+        "run_deadline_at",
+        "node_attempts",
+        "ready_work",
+        "loop_visits"
+      ],
       "properties": {
         "run_deadline_at": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/timestamp" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "node_attempts": {
           "type": "array",
-          "items": { "$ref": "#/$defs/node_attempt" }
+          "items": {
+            "$ref": "#/$defs/node_attempt"
+          }
         },
         "ready_work": {
           "type": "array",
-          "items": { "$ref": "#/$defs/ready_work" }
+          "items": {
+            "$ref": "#/$defs/ready_work"
+          }
+        },
+        "loop_visits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "graph_instance_id": {
+                "$ref": "common.schema.json#/$defs/uuid_v7"
+              },
+              "loop_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "visits": {
+                "$ref": "common.schema.json#/$defs/ijson_uint"
+              }
+            },
+            "required": [
+              "graph_instance_id",
+              "loop_id",
+              "visits"
+            ]
+          }
         }
       }
     },
     "schedule_key": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["graph_call_path", "topology_ordinal", "iteration_path", "node_attempt_number"],
+      "required": [
+        "graph_call_path",
+        "declaration_ordinal",
+        "iteration_path",
+        "node_attempt_number"
+      ],
       "properties": {
         "graph_call_path": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/call_path_frame" }
+          "items": {
+            "$ref": "#/$defs/call_path_frame"
+          }
         },
-        "topology_ordinal": { "$ref": "common.schema.json#/$defs/ijson_uint" },
+        "declaration_ordinal": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
         "iteration_path": {
           "type": "array",
-          "items": { "$ref": "#/$defs/iteration_frame" }
+          "items": {
+            "$ref": "#/$defs/iteration_frame"
+          }
         },
         "node_attempt_number": {
           "type": "integer",
@@ -193,18 +334,30 @@
     "call_path_frame": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["graph_id", "call_node_id", "invocation_path"],
+      "required": [
+        "graph_id",
+        "call_node_id",
+        "invocation_path"
+      ],
       "properties": {
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
         "call_node_id": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/node_id" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/node_id"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "invocation_path": {
           "type": "array",
-          "items": { "$ref": "#/$defs/iteration_frame" }
+          "items": {
+            "$ref": "#/$defs/iteration_frame"
+          }
         }
       }
     },
@@ -213,35 +366,69 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "ordinal"],
+          "required": [
+            "kind",
+            "ordinal"
+          ],
           "properties": {
-            "kind": { "const": "parallel" },
-            "ordinal": { "$ref": "common.schema.json#/$defs/ijson_uint" }
+            "kind": {
+              "const": "parallel"
+            },
+            "ordinal": {
+              "$ref": "common.schema.json#/$defs/ijson_uint"
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "key", "index"],
+          "required": [
+            "kind",
+            "key",
+            "index"
+          ],
           "properties": {
-            "kind": { "const": "foreach" },
+            "kind": {
+              "const": "foreach"
+            },
             "key": {
               "oneOf": [
-                { "type": "string", "maxLength": 256 },
-                { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
-                { "type": "number", "not": { "type": "integer" } },
-                { "type": "boolean" }
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "number",
+                  "not": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "boolean"
+                }
               ]
             },
-            "index": { "$ref": "common.schema.json#/$defs/ijson_uint" }
+            "index": {
+              "$ref": "common.schema.json#/$defs/ijson_uint"
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "iteration"],
+          "required": [
+            "kind",
+            "iteration"
+          ],
           "properties": {
-            "kind": { "const": "repeat" },
+            "kind": {
+              "const": "repeat"
+            },
             "iteration": {
               "type": "integer",
               "minimum": 1,
@@ -254,26 +441,54 @@
     "state_snapshot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state_contract_id", "state_contract_digest", "encoding", "state_digest"],
+      "required": [
+        "state_contract_id",
+        "state_contract_digest",
+        "encoding",
+        "state_digest"
+      ],
       "properties": {
         "state_contract_id": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_]*/contract/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/state/v[1-9][0-9]*$"
         },
-        "state_contract_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "encoding": { "const": "canonical-json" },
+        "state_contract_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "encoding": {
+          "const": "canonical-json"
+        },
         "value": true,
-        "artifact_ref": { "$ref": "artifact-reference.schema.json" },
-        "state_digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "artifact_ref": {
+          "$ref": "artifact-reference.schema.json"
+        },
+        "state_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "revision": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        }
       },
       "oneOf": [
         {
-          "required": ["value"],
-          "not": { "required": ["artifact_ref"] }
+          "required": [
+            "value"
+          ],
+          "not": {
+            "required": [
+              "artifact_ref"
+            ]
+          }
         },
         {
-          "required": ["artifact_ref"],
-          "not": { "required": ["value"] }
+          "required": [
+            "artifact_ref"
+          ],
+          "not": {
+            "required": [
+              "value"
+            ]
+          }
         }
       ]
     },
@@ -293,85 +508,295 @@
         "input_state_digest"
       ],
       "properties": {
-        "node_attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "graph_instance_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
-        "node_id": { "$ref": "common.schema.json#/$defs/node_id" },
+        "node_attempt_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "graph_instance_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
+        "node_id": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        },
         "attempt_number": {
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991
         },
         "status": {
-          "enum": ["ready", "running", "waiting_approval", "succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "skipped", "cancelled"]
-        },
-        "schedule_key": { "$ref": "#/$defs/schedule_key" },
-        "accepted_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-        "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-        "completed_at": { "$ref": "common.schema.json#/$defs/timestamp" },
-        "deadline_at": {
-          "oneOf": [
-            { "$ref": "common.schema.json#/$defs/timestamp" },
-            { "type": "null" }
+          "enum": [
+            "ready",
+            "running",
+            "waiting_approval",
+            "succeeded",
+            "empty",
+            "failed",
+            "partially_completed",
+            "outcome_unknown",
+            "skipped",
+            "cancelled"
           ]
         },
-        "input_state_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "result_state": { "$ref": "#/$defs/state_snapshot" },
-        "failure": { "$ref": "failure.schema.json" }
+        "schedule_key": {
+          "$ref": "#/$defs/schedule_key"
+        },
+        "accepted_at": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        "started_at": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        "completed_at": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        "deadline_at": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_state_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "result_state": {
+          "$ref": "#/$defs/state_snapshot"
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
+        },
+        "child_result_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "const": "ready" } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
             "not": {
               "anyOf": [
-                { "required": ["started_at"] },
-                { "required": ["completed_at"] },
-                { "required": ["result_state"] },
-                { "required": ["failure"] }
+                {
+                  "required": [
+                    "started_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "completed_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "result_state"
+                  ]
+                },
+                {
+                  "required": [
+                    "failure"
+                  ]
+                }
               ]
             }
           }
         },
         {
-          "if": { "properties": { "status": { "enum": ["running", "waiting_approval"] } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "running",
+                  "waiting_approval"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
-            "required": ["started_at"],
+            "required": [
+              "started_at"
+            ],
             "not": {
               "anyOf": [
-                { "required": ["completed_at"] },
-                { "required": ["result_state"] },
-                { "required": ["failure"] }
+                {
+                  "required": [
+                    "completed_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "result_state"
+                  ]
+                },
+                {
+                  "required": [
+                    "failure"
+                  ]
+                }
               ]
             }
           }
         },
         {
-          "if": { "properties": { "status": { "const": "succeeded" } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "succeeded"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
-            "required": ["started_at", "completed_at", "result_state"],
-            "not": { "required": ["failure"] }
+            "required": [
+              "started_at",
+              "completed_at"
+            ],
+            "not": {
+              "required": [
+                "failure"
+              ]
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "result_state"
+                ],
+                "not": {
+                  "required": [
+                    "child_result_id"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "child_result_id"
+                ],
+                "not": {
+                  "required": [
+                    "result_state"
+                  ]
+                }
+              }
+            ]
           }
         },
         {
-          "if": { "properties": { "status": { "const": "partially_completed" } }, "required": ["status"] },
-          "then": { "required": ["started_at", "completed_at", "result_state", "failure"] }
-        },
-        {
-          "if": { "properties": { "status": { "enum": ["failed", "outcome_unknown"] } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "partially_completed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
-            "required": ["started_at", "completed_at", "failure"],
-            "not": { "required": ["result_state"] }
+            "required": [
+              "started_at",
+              "completed_at",
+              "failure"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "result_state"
+                ],
+                "not": {
+                  "required": [
+                    "child_result_id"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "child_result_id"
+                ],
+                "not": {
+                  "required": [
+                    "result_state"
+                  ]
+                }
+              }
+            ]
           }
         },
         {
-          "if": { "properties": { "status": { "enum": ["empty", "skipped", "cancelled"] } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "failed",
+                  "outcome_unknown"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
-            "required": ["started_at", "completed_at"],
+            "required": [
+              "started_at",
+              "completed_at",
+              "failure"
+            ],
+            "not": {
+              "required": [
+                "result_state"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "empty",
+                  "skipped",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "started_at",
+              "completed_at"
+            ],
             "not": {
               "anyOf": [
-                { "required": ["result_state"] },
-                { "required": ["failure"] }
+                {
+                  "required": [
+                    "result_state"
+                  ]
+                },
+                {
+                  "required": [
+                    "failure"
+                  ]
+                }
               ]
             }
           }
@@ -392,69 +817,145 @@
         "input_state_digest"
       ],
       "properties": {
-        "node_attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "graph_instance_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
-        "node_id": { "$ref": "common.schema.json#/$defs/node_id" },
-        "schedule_key": { "$ref": "#/$defs/schedule_key" },
-        "eligible_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "node_attempt_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "graph_instance_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
+        "node_id": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        },
+        "schedule_key": {
+          "$ref": "#/$defs/schedule_key"
+        },
+        "eligible_at": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
         "deadline_at": {
           "oneOf": [
-            { "$ref": "common.schema.json#/$defs/timestamp" },
-            { "type": "null" }
+            {
+              "$ref": "common.schema.json#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "input_state_digest": { "$ref": "common.schema.json#/$defs/sha256" }
+        "input_state_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        }
       }
     },
     "effect_entry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["operation_id", "tool_id", "status", "arguments_digest"],
+      "required": [
+        "operation_id",
+        "tool_id",
+        "status",
+        "arguments_digest"
+      ],
       "properties": {
-        "operation_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "tool_id": { "$ref": "common.schema.json#/$defs/tool_id" },
+        "operation_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "tool_id": {
+          "$ref": "common.schema.json#/$defs/tool_id"
+        },
         "operation_attempt": {
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991
         },
         "status": {
-          "enum": ["intent_recorded", "started", "completed", "reconciliation_required"]
+          "enum": [
+            "intent_recorded",
+            "started",
+            "completed",
+            "reconciliation_required"
+          ]
         },
-        "arguments_digest": { "$ref": "common.schema.json#/$defs/sha256" },
-        "outcome_id": { "$ref": "common.schema.json#/$defs/uuid_v7" }
+        "arguments_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "outcome_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        }
       },
       "allOf": [
         {
           "if": {
-            "properties": { "status": { "const": "completed" } },
-            "required": ["status"]
+            "properties": {
+              "status": {
+                "const": "completed"
+              }
+            },
+            "required": [
+              "status"
+            ]
           },
-          "then": { "required": ["operation_attempt", "outcome_id"] }
+          "then": {
+            "required": [
+              "operation_attempt",
+              "outcome_id"
+            ]
+          }
         },
         {
           "if": {
-            "properties": { "status": { "const": "intent_recorded" } },
-            "required": ["status"]
+            "properties": {
+              "status": {
+                "const": "intent_recorded"
+              }
+            },
+            "required": [
+              "status"
+            ]
           },
           "then": {
             "not": {
               "anyOf": [
-                { "required": ["operation_attempt"] },
-                { "required": ["outcome_id"] }
+                {
+                  "required": [
+                    "operation_attempt"
+                  ]
+                },
+                {
+                  "required": [
+                    "outcome_id"
+                  ]
+                }
               ]
             }
           }
         },
         {
           "if": {
-            "properties": { "status": { "enum": ["started", "reconciliation_required"] } },
-            "required": ["status"]
+            "properties": {
+              "status": {
+                "enum": [
+                  "started",
+                  "reconciliation_required"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
           },
           "then": {
-            "required": ["operation_attempt"],
-            "not": { "required": ["outcome_id"] }
+            "required": [
+              "operation_attempt"
+            ],
+            "not": {
+              "required": [
+                "outcome_id"
+              ]
+            }
           }
         }
       ]

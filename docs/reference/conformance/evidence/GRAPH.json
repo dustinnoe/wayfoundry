@@ -5,17 +5,17 @@
   "records": [
     {
       "id": "WF-GRAPH-001",
-      "title": "WF-GRAPH-001 \u2014 A graph declaration is inspectable data compilation",
+      "title": "WF-GRAPH-001 — A graph declaration is inspectable data compilation",
       "explanation_text": "A graph declaration is inspectable data: compilation can recover every node, edge, binding, contract, and source location without running application behavior or contacting an external system.",
       "worked_example": "Compile the issue-triage source with handlers replaced by functions that panic if called; compilation still emits the same canonical manifest and the panic markers remain untouched.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -35,7 +35,7 @@
     },
     {
       "id": "WF-GRAPH-002",
-      "title": "WF-GRAPH-002 \u2014 Compilation stops when any execution-relevant fact depends",
+      "title": "WF-GRAPH-002 — Compilation stops when any execution-relevant fact depends",
       "explanation_text": "Compilation stops when any execution-relevant fact depends on runtime computation, because an incomplete static model could not support reliable validation or visualization.",
       "worked_example": "Choose a branch from os.Getenv and place the resulting builder in Graph; wayfoundry check reports the dynamic topology and emits no definition.",
       "evidence": [
@@ -57,17 +57,17 @@
     },
     {
       "id": "WF-GRAPH-003",
-      "title": "WF-GRAPH-003 \u2014 Production execution begins from the generated registry",
+      "title": "WF-GRAPH-003 — Production execution begins from the generated registry",
       "explanation_text": "Production execution begins from the generated registry and its matching manifest, never from package scanning or late registration, and a digest mismatch prevents work from starting.",
       "worked_example": "Alter one edge in the issue-triage manifest without regenerating registry.gen.go; bootstrap compares definition digests and refuses the first run.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -87,7 +87,7 @@
     },
     {
       "id": "WF-GRAPH-004",
-      "title": "WF-GRAPH-004 \u2014 Every graph has one and only one",
+      "title": "WF-GRAPH-004 — Every graph has one and only one",
       "explanation_text": "Every graph has one and only one capability category, making its allowed children and effects decidable before execution. This keeps the WF-GRAPH-004 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Place flow.Task in app/contexts/sample/v1; the constructor and path disagree, so compilation reports the category conflict instead of treating the graph as both context and task.",
       "evidence": [
@@ -109,7 +109,7 @@
     },
     {
       "id": "WF-GRAPH-005",
-      "title": "WF-GRAPH-005 \u2014 A graph starts at one known node",
+      "title": "WF-GRAPH-005 — A graph starts at one known node",
       "explanation_text": "A graph starts at one known node and every possible route either reaches a terminal or is bounded by an explicit finite limit.",
       "worked_example": "Create a switch with two independent entries and a repeat path with no maximum; checking reports both the entry ambiguity and unbounded path.",
       "evidence": [
@@ -131,13 +131,13 @@
     },
     {
       "id": "WF-GRAPH-006",
-      "title": "WF-GRAPH-006 \u2014 Structural mistakes that would make execution or",
+      "title": "WF-GRAPH-006 — Structural mistakes that would make execution or",
       "explanation_text": "Structural mistakes that would make execution or inspection ambiguous are compile-time errors, including unreachable work, reused identities, missing declarations, ambiguous routing, unjoined fan-out, and hidden cycles.",
       "worked_example": "Add an unreachable CreateIssue node and remove MergeEvidence from a parallel declaration; the compiler reports both facts before generating the registry.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/graph.go"
         },
         {
           "kind": "planned_fixture",
@@ -157,17 +157,17 @@
     },
     {
       "id": "WF-GRAPH-007",
-      "title": "WF-GRAPH-007 \u2014 A graph's canonical identity comes from application",
+      "title": "WF-GRAPH-007 — A graph's canonical identity comes from application",
       "explanation_text": "A graph's canonical identity comes from application, category, name, and major directories; source code cannot supply a competing identifier.",
       "worked_example": "Compile app/tasks/resolve_issue/v1 in the acme application and observe acme/task/resolve-issue/v1; adding an ID option to Graph is rejected rather than overriding that path-derived value.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tasks/resolve_issue/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -187,7 +187,7 @@
     },
     {
       "id": "WF-GRAPH-008",
-      "title": "WF-GRAPH-008 \u2014 Breaking contract state effect or observable behavior",
+      "title": "WF-GRAPH-008 — Breaking contract state effect or observable behavior",
       "explanation_text": "Breaking contract, state, effect, or observable behavior changes create a new major identity, while a compatible addition can stay in the same major and changes the definition digest.",
       "worked_example": "Add an optional output field under v1 and compare manifests to see a new digest; then make a required input incompatible under v1 and observe a compatibility error directing the author to v2.",
       "evidence": [
@@ -213,17 +213,17 @@
     },
     {
       "id": "WF-GRAPH-009",
-      "title": "WF-GRAPH-009 \u2014 A persisted run carries the exact specification",
+      "title": "WF-GRAPH-009 — A persisted run carries the exact specification",
       "explanation_text": "A persisted run carries the exact specification, core source, build, definition, contract, and resolved configuration identities that gave it meaning; resume checks every one.",
       "worked_example": "Change only the prompt or resolved environment configuration after saving the issue-triage checkpoint; resume reports the mismatched digest and does not execute a node.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/resume-record.json"
+          "target": "docs/reference/schemas/resume-record.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -243,17 +243,17 @@
     },
     {
       "id": "WF-GRAPH-010",
-      "title": "WF-GRAPH-010 \u2014 Human-facing labels can evolve but durable control",
+      "title": "WF-GRAPH-010 — Human-facing labels can evolve but durable control",
       "explanation_text": "Human-facing labels can evolve, but durable control decisions use canonical identities, so wording changes cannot alter joins, recovery, authorization, or event linkage.",
       "worked_example": "Rename a node display label from Merge evidence to Combine findings while keeping its path and symbol; both compiled definitions retain the same node ID, and their joins, policy keys, and events refer to that ID rather than either label.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",

@@ -1,25 +1,72 @@
-# Wayfoundry
+# WayFoundry Monorepo
 
-Wayfoundry is a proposed convention-first Go runtime for durable, inspectable workflow graphs. This repository currently contains the runtime specification, documentation, schemas, conformance cases, and a static run viewer. It does **not** contain the runtime implementation.
+This repository is a monorepo containing two independently buildable and shippable projects plus their shared specification and documentation:
 
-Specification identity: `WAYFOUNDRY-RUNTIME 0.1.0-draft`
+| Directory | What It Is | Go Module / Tech | Ships As |
+| --- | --- | --- | --- |
+| **[`wayfoundry/`](wayfoundry/README.md)** | **WayFoundry** — the convention-first Go graph language/SDK, static compiler, durable runtime (`L1`/`L2`), and CLI (`wayfoundry`). | `github.com/dustinnoe/wayfoundry/wayfoundry` (Go 1.26+) | Go library + `wayfoundry` CLI binary (tags: `wayfoundry/v*`) |
+| **[`wayfoundry-ui/`](wayfoundry-ui/README.md)** | **WayFoundry-UI** — the standalone read-only interface for visually inspecting compiled graphs, run overlays, timelines, approvals, and failures. | `github.com/dustinnoe/wayfoundry/wayfoundry-ui` (Go stdlib + embedded web UI) | Single self-contained `wayfoundry-ui` binary (tags: `wayfoundry-ui/v*`) |
+| **[`docs/`](docs/index.md)** | **Specification, Schemas & Guides** — normative `WAYFOUNDRY-RUNTIME 0.1.0-draft` specification, JSON Schema 2020-12 contracts, conformance suite, ADRs, and runnable tutorials. | Zensical + Python validation (`mkdocs.yml`) | Static documentation site |
 
-Target language: Go 1.27
+---
 
-Core architecture: [`AI-HARNESS-ARCH 1.0.0` at commit `66aeb8342ca2aa459479de80969793dfd946c2e0`](https://github.com/dustinnoe/workflow-harness-architecture/blob/66aeb8342ca2aa459479de80969793dfd946c2e0/docs/architecture/AI_HARNESS_ARCHITECTURE.md)
+## How They Fit Together
 
-## Read the specification
+Per WayFoundry's specification (`WF-INSPECT-001`, `WF-MANIFEST-018`), `wayfoundry` and `wayfoundry-ui` share **zero Go code or internal imports**. They communicate solely across versioned canonical JSON contracts (`0.1.0-draft`):
 
-The documentation is arranged in two layers:
+```mermaid
+flowchart TB
+    DOCS["docs/\nNormative Spec & JSON Schemas (0.1.0-draft)"]
+    WF["wayfoundry/\nGraph Language, Compiler, Runtime & CLI"]
+    JSON["Canonical JSON Artifacts\nmanifest.json · events.json · run-projection.json · failure.json"]
+    UI["wayfoundry-ui/\nStandalone Go Server/CLI + Embedded Web UI"]
 
-- **Learn, Build, and Operate** explain the design in plain language. These pages are explanatory and non-normative.
-- **Reference** contains the normative requirements, machine-readable schemas, and conformance cases.
+    DOCS -.->|"Defines schemas & visual rules"| WF
+    DOCS -.->|"Defines schemas & visual rules"| UI
+    WF -->|"Produces via compile, run, inspect & events"| JSON
+    JSON -->|"Consumed read-only via --bundle or --demo"| UI
+```
 
-The generated site is a review surface over the specification, not a second specification.
+---
 
-## Preview locally
+## Quick Start
 
-Python 3.11 or newer is required for the documentation toolchain.
+### 1. Build & Run WayFoundry (Graph Language, Compiler & Runtime)
+
+```powershell
+cd wayfoundry
+go test ./...
+go build -o wayfoundry.exe ./cmd/wayfoundry
+
+.\wayfoundry.exe compile --repo ..\docs\examples\hello-world
+.\wayfoundry.exe check --repo ..\docs\examples\hello-world --release
+.\wayfoundry.exe run hello/task/greet/v1 `
+  --repo ..\docs\examples\hello-world `
+  --input input.json `
+  --wait `
+  --fixed-clock 2026-01-01T00:00:00Z `
+  --acknowledge-l1-data-loss
+```
+
+See [`wayfoundry/README.md`](wayfoundry/README.md) for full CLI and authoring details.
+
+### 2. Build & Launch WayFoundry-UI (Graph & Run Inspector)
+
+```powershell
+cd wayfoundry-ui
+go test ./...
+go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
+
+# Explore the embedded Issue Triage multi-graph run out of the box:
+.\wayfoundry-ui.exe serve --demo
+
+# Or inspect any exported canonical JSON run bundle:
+.\wayfoundry-ui.exe serve --bundle .\path\to\bundle --addr 127.0.0.1:8080
+```
+
+Then open `http://127.0.0.1:8080` in your browser. See [`wayfoundry-ui/README.md`](wayfoundry-ui/README.md) for API endpoints, bundle layout, and browser tests.
+
+### 3. Preview & Validate the Documentation Site
 
 ```powershell
 py -3.11 -m venv .venv
@@ -27,30 +74,25 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\zensical serve
 ```
 
-Open `http://localhost:8000`.
+Then open `http://localhost:8000`. Everything works 100% offline — `Mermaid 12.3.0` is vendored inside `docs/assets/vendor/mermaid/`.
 
-On macOS or Linux, activate the virtual environment from `.venv/bin` and use the same `pip`, `zensical`, and Python commands.
+---
 
-The site uses no remote runtime assets. Mermaid 12.3.0 is pinned and vendored under `docs/assets/vendor/mermaid/`, so diagrams and the run viewer continue to work without a content-delivery network after the local server starts.
+## Independent Releases & CI
 
-## Run the release checks
+Each top-level area has its own path-filtered GitHub Actions workflow under `.github/workflows/`:
 
-```powershell
-.\.venv\Scripts\python scripts\generate_coverage.py
-.\.venv\Scripts\python scripts\check_docs.py
-.\.venv\Scripts\zensical build --clean --strict
-```
+- `wayfoundry.yml` — runs Go tests, CLI builds, and example checks when `wayfoundry/**` or `docs/examples/**` changes.
+- `wayfoundry-ui.yml` — runs Go tests, single-binary builds, and viewer JS validation when `wayfoundry-ui/**` changes.
+- `docs.yml` — runs coverage generation, schema/docs validation, and strict Zensical builds when `docs/**` changes.
+- `release-wayfoundry.yml` — triggered by Git tag `wayfoundry/vX.Y.Z` to publish `wayfoundry` CLI binaries and tag the Go module `github.com/dustinnoe/wayfoundry/wayfoundry@vX.Y.Z`.
+- `release-wayfoundry-ui.yml` — triggered by Git tag `wayfoundry-ui/vX.Y.Z` to publish standalone `wayfoundry-ui` binaries and tag the Go module `github.com/dustinnoe/wayfoundry/wayfoundry-ui@vX.Y.Z`.
 
-The first command deterministically regenerates the requirement coverage matrix. The second checks page metadata, complete scenario coverage, JSON and YAML schemas, and golden fixtures. The third builds the static documentation and treats broken links or anchors as errors.
+---
 
-## Repository status
+## Project Status
 
-- Runtime implementation: not started
-- Specification maturity: draft
-- Claimed conformance: none
-- Documentation publication: local only
-- Project name: working name; complete a formal trademark check before publication
-- Go module path: intentionally unset until a remote namespace exists
-- License: not yet selected
-
-The absence of a license means no permission is granted beyond rights provided by applicable law.
+- **Specification version:** `WAYFOUNDRY-RUNTIME 0.1.0-draft`
+- **Core architecture:** [`AI-HARNESS-ARCH 1.0.0` at commit `66aeb8342ca2aa459479de80969793dfd946c2e0`](https://github.com/dustinnoe/workflow-harness-architecture/blob/66aeb8342ca2aa459479de80969793dfd946c2e0/docs/architecture/AI_HARNESS_ARCHITECTURE.md)
+- **Target Go version:** Go 1.26+ (specification minimum Go 1.24+)
+- **License:** not yet selected (standard copyright rules apply until one is chosen).

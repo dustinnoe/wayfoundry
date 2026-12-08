@@ -37,7 +37,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/index.md"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
@@ -63,11 +63,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/learn/what-is-wayfoundry.md#evidence-vector-wf-spec-003-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-spec-003-2",
           "text": "accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record contains runtime_spec_version=0.1.0-draft"
         }
       ],

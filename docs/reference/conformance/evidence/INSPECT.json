@@ -11,23 +11,23 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-inspect-001-5",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-inspect-001-5",
           "text": "wayfoundry inspect <golden-run-id> --rebuild --format json -> projection equals authorized golden oracle without loading graph.go or logs"
         }
       ],
@@ -50,23 +50,23 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-inspect-002-5",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-inspect-002-5",
           "text": "wayfoundry inspect <golden-run-id> --rebuild --format json -> complete summary/tree/attempt/edge/effect/approval/artifact/budget/current projection with status-valid terminal"
         }
       ],
@@ -89,11 +89,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         }
       ],
       "scenario": {
@@ -115,11 +115,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         }
       ],
       "scenario": {
@@ -134,33 +134,6 @@
       }
     },
     {
-      "id": "WF-INSPECT-005",
-      "title": "WF-INSPECT-005 \u2014 Historical inspection includes exactly the requested sequence",
-      "explanation_text": "Historical inspection includes exactly the requested sequence and nothing later. A request beyond the committed head or inside removed history returns a clear error rather than a misleading partial view.",
-      "worked_example": "Inspecting the golden run at sequence 42 includes event 42 and projects only that prefix. Asking for sequence 89 when the head is 88 is rejected.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-inspect-005-2",
-          "text": "wayfoundry inspect 019a9f51 --at 42 --format json -> {\"as_of_sequence\":42}"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L1",
-        "given": "A run journal has committed through sequence eighty-eight.",
-        "when": "A caller requests historical inspection at sequence eighty-nine.",
-        "observe": "The requested boundary is one event beyond the committed head.",
-        "expect": "Inspection rejects the request instead of returning the current projection.",
-        "id": "WF-SCENARIO-EVIDENCE-INSPECT-005",
-        "assertion_id": "WF-ASSERT-INSPECT-005"
-      }
-    },
-    {
       "id": "WF-INSPECT-006",
       "title": "WF-INSPECT-006 \u2014 Inspection output has a stable comprehensive shape",
       "explanation_text": "Inspection output has a stable comprehensive shape: compatibility pins, historical boundary, status, graph and node flow, ledgers, artifacts, budgets, warnings, and redaction summary.",
@@ -168,19 +141,19 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-inspect-006-4",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-inspect-006-4",
           "text": "wayfoundry inspect <golden-run-id> --format json -> closed inspection document with every WF-INSPECT-006 field"
         }
       ],
@@ -198,7 +171,7 @@
     {
       "id": "WF-INSPECT-007",
       "title": "WF-INSPECT-007 \u2014 Current rows are a convenient snapshot not",
-      "explanation_text": "Current rows are a convenient snapshot, not historical evidence. A storage adapter can claim time-travel inspection only when it retained the journal needed to reproduce earlier views.",
+      "explanation_text": "Current projection rows are a convenient snapshot, not historical evidence. Inspection queries read canonical persisted records and report any retained-history limits explicitly.",
       "worked_example": "A database containing only the final succeeded row cannot answer what was running at sequence 20, even though it can return current status quickly.",
       "evidence": [
         {
@@ -225,7 +198,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -247,15 +220,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/build/inspection.md#evidence-vector-wf-inspect-009-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-inspect-009-3",
           "text": "inspection authorization vector -> run topology and safe artifact metadata visible while protected event fields and artifact bytes remain redacted"
         }
       ],
@@ -271,28 +244,6 @@
       }
     },
     {
-      "id": "WF-INSPECT-010",
-      "title": "WF-INSPECT-010 \u2014 Pagination tokens are tamper-resistant continuations tied to",
-      "explanation_text": "Pagination tokens are tamper-resistant continuations tied to the caller, query, and snapshot, with an expiration. Presenting a token never bypasses a new authorization check.",
-      "worked_example": "A token issued to Ada for one event filter and snapshot fails when Bob presents it, Ada changes the filter, the snapshot changes, the token expires, or current authorization no longer permits the run.",
-      "evidence": [
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/inspection/pagination-token-binding.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L1",
-        "given": "Continuation attempts alter, one at a time, the bound principal, query, or snapshot; another uses an expired token, and another uses a valid token after run access is revoked.",
-        "when": "The inspection API authenticates the token and performs a fresh authorization decision.",
-        "observe": "Each attempt fails its authenticated binding, expiry, or current authorization check before page retrieval.",
-        "expect": "Every mismatched or no-longer-authorized continuation is denied without disclosing additional records.",
-        "id": "WF-SCENARIO-EVIDENCE-INSPECT-010",
-        "assertion_id": "WF-ASSERT-INSPECT-010"
-      }
-    },
-    {
       "id": "WF-INSPECT-011",
       "title": "WF-INSPECT-011 \u2014 Authorization removes inaccessible records first filtering narrows",
       "explanation_text": "Authorization removes inaccessible records first, filtering narrows the authorized set second, and pagination slices last. Surviving events keep their source sequence numbers rather than being renumbered.",
@@ -300,7 +251,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -338,94 +289,6 @@
         "expect": "The response reports earliest sequence forty and the policy reason.",
         "id": "WF-SCENARIO-EVIDENCE-INSPECT-012",
         "assertion_id": "WF-ASSERT-INSPECT-012"
-      }
-    },
-    {
-      "id": "WF-INSPECT-013",
-      "title": "WF-INSPECT-013 \u2014 Retention treats event checkpoint effect approval artifact",
-      "explanation_text": "Retention treats event, checkpoint, effect, approval, artifact metadata, and artifact bytes as distinct evidence classes. References to removed content leave safe tombstones instead of dangling silently.",
-      "worked_example": "Artifact bytes may expire while the run and artifact metadata remain. Inspection then shows an expired-content tombstone with identity and digest metadata.",
-      "evidence": [
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/inspection/artifact-retention-tombstone.json"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "Artifact bytes expire while an event retaining their artifact reference remains.",
-        "when": "Retention deletes the independently governed byte object under the active policy.",
-        "observe": "The event still resolves to metadata describing intentionally removed content.",
-        "expect": "Inspection displays a tombstone and never returns a broken opaque reference.",
-        "id": "WF-SCENARIO-EVIDENCE-INSPECT-013",
-        "assertion_id": "WF-ASSERT-INSPECT-013"
-      }
-    },
-    {
-      "id": "WF-INSPECT-014",
-      "title": "WF-INSPECT-014 \u2014 A run export is a verifiable package",
-      "explanation_text": "A run export is a verifiable package of its definition pin, selected history, projection, authorized artifact metadata, schema versions, and digests. It explicitly lists every omission, redaction, and retention gap.",
-      "worked_example": "Exporting issue triage bundles the golden manifest, event range, projection, and safe artifact reference while recording that restricted bytes were omitted.",
-      "evidence": [
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/inspection/run-export.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A run export omits restricted artifact bytes without an omissions record.",
-        "when": "Export verification compares package contents with authorized source metadata.",
-        "observe": "A referenced content class is absent with no redaction or retention explanation.",
-        "expect": "The export is rejected as incomplete and potentially misleading.",
-        "id": "WF-SCENARIO-EVIDENCE-INSPECT-014",
-        "assertion_id": "WF-ASSERT-INSPECT-014"
-      }
-    },
-    {
-      "id": "WF-INSPECT-015",
-      "title": "WF-INSPECT-015 \u2014 Version 0 1 imports only to validate",
-      "explanation_text": "Version 0.1 imports only to validate an export. A valid package does not become runnable state in a different store and cannot resume work there.",
-      "worked_example": "The issue-triage export can be checked for integrity on another machine, but no ready-work row or resumable run is created.",
-      "evidence": [
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/inspection/import-validation-only.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A valid suspended-run export is presented to a different runtime store.",
-        "when": "An operator requests import followed by resume in validation-only mode.",
-        "observe": "The package validates but has no trusted local ownership or persistence history.",
-        "expect": "Validation succeeds while resume and runnable-state creation remain unavailable.",
-        "id": "WF-SCENARIO-EVIDENCE-INSPECT-015",
-        "assertion_id": "WF-ASSERT-INSPECT-015"
-      }
-    },
-    {
-      "id": "WF-INSPECT-016",
-      "title": "WF-INSPECT-016 \u2014 Export verification checks canonical bytes sequence and",
-      "explanation_text": "Export verification checks canonical bytes, sequence and causation, state transitions, pinned definition identity, and every available digest through data validation alone. It never loads or runs application handlers.",
-      "worked_example": "A verifier detects a changed event payload by digest and sequence checks even when no Go toolchain or application binary is installed.",
-      "evidence": [
-        {
-          "kind": "planned_fixture",
-          "target": "docs/reference/conformance/cases/inspection/export-verification.json"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "An exported event changes payload bytes but retains the original content digest.",
-        "when": "An offline verifier checks the package without executing application code.",
-        "observe": "Canonical payload hashing disagrees with the exported digest and projection history.",
-        "expect": "Verification fails and invokes no graph or node handler.",
-        "id": "WF-SCENARIO-EVIDENCE-INSPECT-016",
-        "assertion_id": "WF-ASSERT-INSPECT-016"
       }
     }
   ]

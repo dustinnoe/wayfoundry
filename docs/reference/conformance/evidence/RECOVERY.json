@@ -11,11 +11,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-001-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-001-2",
           "text": "startup recovery with three nonterminal runs -> decisions for all three precede scheduler.enabled"
         }
       ],
@@ -38,15 +38,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-002-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-002-3",
           "text": "inject unmatched ready_work row -> recovery conflict and adapter_calls=0"
         }
       ],
@@ -69,15 +69,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-003-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-003-3",
           "text": "corrupt latest snapshot_digest with intact prior checkpoint+journal -> verified fallback plus quarantine alert"
         }
       ],
@@ -108,7 +108,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-004-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-004-3",
           "text": "unrecoverable history matrix no_effect|in_doubt_effect -> failed(dependency)|outcome_unknown"
         }
       ],
@@ -131,15 +131,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-005-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-005-3",
           "text": "restart before merge join -> completed branch/model adapter call deltas=0"
         }
       ],
@@ -166,7 +166,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-006-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-006-2",
           "text": "wayfoundry recover --inject reconcile-unavailable -> UUIDv7 recovery_id, paired events, counts, structured failure"
         }
       ],
@@ -189,15 +189,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-007-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-007-3",
           "text": "recover twice from identical store -> duplicate approvals=0, duplicate ready=0, adapter delta=0"
         }
       ],
@@ -220,11 +220,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
@@ -250,11 +250,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-009-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-009-2",
           "text": "L1 restart_only | L2 exact pins | changed L2 definition with accepted migration -> resume denied | resume allowed | migrated records created under new pins"
         }
       ],
@@ -277,15 +277,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/internal/wayfoundrygen/registry.gen.go"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-010-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-010-3",
           "text": "registry vector old digest present|replaced -> resume|suspend incompatible_definition"
         }
       ],
@@ -316,7 +316,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-011-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-011-3",
           "text": "recover without pinned build -> suspended(incompatible_definition), original run_id retained"
         }
       ],
@@ -339,11 +339,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-012-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-012-2",
           "text": "restart after absolute deadline with persisted counters -> timeout and counters unchanged"
         }
       ],
@@ -370,7 +370,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-013-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-013-2",
           "text": "never_auto_retry operation with started/no outcome -> unknown and adapter_calls=0"
         }
       ],
@@ -393,11 +393,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-014-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-014-2",
           "text": "reconcile unavailable until remaining_retries=0 -> operation unknown"
         }
       ],
@@ -428,7 +428,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-015-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-015-3",
           "text": "terminal matrix unknown-only|known-output-plus-unknown -> outcome_unknown|partially_completed"
         }
       ],
@@ -459,7 +459,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-recovery-016-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-recovery-016-3",
           "text": "wayfoundry runs mark-succeeded RUN OPERATION -> exit nonzero with unsupported_capability"
         }
       ],

@@ -1,0 +1,260 @@
+{
+  "schema_version": "0.1.0-draft",
+  "projection_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+  "workflow_id": "01a23ee8-ac01-7000-b2e8-b1221b9396dd",
+  "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+  "definition_digest": "sha256:06540be172a22effa7c202b2f4066c704fb0b6c4459df3d34c8dc20fbd1519f6",
+  "status": "waiting_approval",
+  "observed_through_sequence": 77,
+  "created_at": "2026-12-04T02:36:05.5050467Z",
+  "started_at": "2026-12-04T02:36:05.5060828Z",
+  "completed_at": null,
+  "attempts": [
+    {
+      "attempt_id": "01a23ee8-ac01-7002-8eba-894de6e3af56",
+      "number": 1,
+      "started_at": "2026-12-04T02:36:05.5060828Z",
+      "ended_at": null,
+      "result": "running"
+    }
+  ],
+  "current": {
+    "active_graph_instance_ids": [
+      "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "01a23ee8-d231-7000-a13b-7718b44d1c68"
+    ],
+    "active_node_ids": [
+      "acme/orchestrator/issue-triage/v1#resolve_issue",
+      "acme/task/resolve-issue/v1#create_issue"
+    ],
+    "waiting_approval_ids": [
+      "01a23ee8-d237-7000-8ad9-e4bbd634e1d6"
+    ]
+  },
+  "graph_instances": [
+    {
+      "graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "graph_id": "acme/orchestrator/issue-triage/v1",
+      "parent_graph_instance_id": null,
+      "status": "running",
+      "started_at": "2026-12-04T02:36:05.5066205Z",
+      "completed_at": null
+    },
+    {
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "graph_id": "acme/context/evidence-search/v1",
+      "parent_graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5124121Z",
+      "completed_at": "2026-12-04T02:36:15.2739063Z"
+    },
+    {
+      "graph_instance_id": "01a23ee8-d231-7000-a13b-7718b44d1c68",
+      "graph_id": "acme/task/resolve-issue/v1",
+      "parent_graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "status": "running",
+      "started_at": "2026-12-04T02:36:15.2812446Z",
+      "completed_at": null
+    }
+  ],
+  "node_visits": [
+    {
+      "node_attempt_id": "01a23ee8-ac03-7000-ad54-b3ec08c0425d",
+      "graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "node_id": "acme/orchestrator/issue-triage/v1#receive_issue",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5071327Z",
+      "completed_at": "2026-12-04T02:36:05.5092445Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac07-7000-bed5-300736f8d222",
+      "graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "node_id": "acme/orchestrator/issue-triage/v1#gather_evidence",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5113654Z",
+      "completed_at": "2026-12-04T02:36:15.2749571Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac08-7002-b685-19c38b8eb9d5",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#init_search",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5129386Z",
+      "completed_at": "2026-12-04T02:36:05.513979Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac0a-7002-b24e-e330de2444a2",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#build_query",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5149864Z",
+      "completed_at": "2026-12-04T02:36:05.5162864Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac0d-7001-91ec-c0afe6341063",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#search_docs",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5173066Z",
+      "completed_at": "2026-12-04T02:36:05.5245698Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac0d-7004-aa43-9d286c3c2eb8",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#search_code",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5173066Z",
+      "completed_at": "2026-12-04T02:36:05.5255974Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac17-7001-8c9a-16194920846a",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#merge_evidence",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5277933Z",
+      "completed_at": "2026-12-04T02:36:05.5287911Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-ac19-7001-9d33-32ac8aaf70c1",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#rank_evidence",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:05.5297896Z",
+      "completed_at": "2026-12-04T02:36:15.2691075Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-d228-7000-8f0b-ede007e913f4",
+      "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+      "node_id": "acme/context/evidence-search/v1#project_evidence",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:15.272814Z",
+      "completed_at": "2026-12-04T02:36:15.2733724Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-d22d-7000-bd7b-56a2c1e32f84",
+      "graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "node_id": "acme/orchestrator/issue-triage/v1#decide_resolution",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:15.2770452Z",
+      "completed_at": "2026-12-04T02:36:15.2780877Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-d230-7000-98b7-7b154be9572b",
+      "graph_instance_id": "01a23ee8-ac02-7002-b319-62e505948eb7",
+      "node_id": "acme/orchestrator/issue-triage/v1#resolve_issue",
+      "attempt": 1,
+      "status": "running",
+      "started_at": "2026-12-04T02:36:15.2802101Z",
+      "completed_at": null
+    },
+    {
+      "node_attempt_id": "01a23ee8-d232-7000-8f24-2be4cf0e7fe7",
+      "graph_instance_id": "01a23ee8-d231-7000-a13b-7718b44d1c68",
+      "node_id": "acme/task/resolve-issue/v1#validate_request",
+      "attempt": 1,
+      "status": "succeeded",
+      "started_at": "2026-12-04T02:36:15.2823115Z",
+      "completed_at": "2026-12-04T02:36:15.2833662Z"
+    },
+    {
+      "node_attempt_id": "01a23ee8-d235-7000-b086-eae8f271b602",
+      "graph_instance_id": "01a23ee8-d231-7000-a13b-7718b44d1c68",
+      "node_id": "acme/task/resolve-issue/v1#create_issue",
+      "attempt": 1,
+      "status": "running",
+      "started_at": "2026-12-04T02:36:15.2854476Z",
+      "completed_at": null
+    }
+  ],
+  "edge_traversals": [
+    {
+      "edge_id": "acme/orchestrator/issue-triage/v1#edge/receive_issue_to_gather_evidence",
+      "on": "succeeded",
+      "sequence": 8,
+      "traversed_at": "2026-12-04T02:36:05.5102887Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/init_search_to_build_query",
+      "on": "succeeded",
+      "sequence": 16,
+      "traversed_at": "2026-12-04T02:36:05.513979Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/build_query_to_search_code",
+      "on": "succeeded",
+      "sequence": 21,
+      "traversed_at": "2026-12-04T02:36:05.5162864Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/build_query_to_search_docs",
+      "on": "succeeded",
+      "sequence": 22,
+      "traversed_at": "2026-12-04T02:36:05.5173066Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/search_code_to_merge_evidence",
+      "on": "succeeded",
+      "sequence": 39,
+      "traversed_at": "2026-12-04T02:36:05.5267764Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/search_docs_to_merge_evidence",
+      "on": "succeeded",
+      "sequence": 40,
+      "traversed_at": "2026-12-04T02:36:05.5277933Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/merge_evidence_to_rank_evidence",
+      "on": "succeeded",
+      "sequence": 43,
+      "traversed_at": "2026-12-04T02:36:05.5297896Z"
+    },
+    {
+      "edge_id": "acme/context/evidence-search/v1#edge/rank_evidence_to_project_evidence",
+      "on": "succeeded",
+      "sequence": 49,
+      "traversed_at": "2026-12-04T02:36:15.2707046Z"
+    },
+    {
+      "edge_id": "acme/orchestrator/issue-triage/v1#edge/gather_evidence_to_decide_resolution",
+      "on": "succeeded",
+      "sequence": 56,
+      "traversed_at": "2026-12-04T02:36:15.2754793Z"
+    },
+    {
+      "edge_id": "acme/orchestrator/issue-triage/v1#edge/decide_resolution_to_resolve_issue",
+      "on": "route",
+      "route_key": "create_issue",
+      "sequence": 61,
+      "traversed_at": "2026-12-04T02:36:15.2786137Z"
+    },
+    {
+      "edge_id": "acme/task/resolve-issue/v1#edge/validate_request_to_create_issue",
+      "on": "succeeded",
+      "sequence": 69,
+      "traversed_at": "2026-12-04T02:36:15.283899Z"
+    }
+  ],
+  "tool_outcome_ids": [
+    "01a23ee8-ac10-7002-99c8-745b403c3055",
+    "01a23ee8-ac11-7001-9667-73dd5f457247"
+  ],
+  "approval_ids": [
+    "01a23ee8-d237-7000-8ad9-e4bbd634e1d6"
+  ],
+  "artifact_refs": [],
+  "last_checkpoint_id": "01a23ee8-d238-7000-b910-a44addd30d62",
+  "terminal": null,
+  "history_complete": true,
+  "observation_gaps": []
+}

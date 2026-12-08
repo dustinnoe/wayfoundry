@@ -11,15 +11,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         }
       ],
       "scenario": {
@@ -41,7 +41,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "artifact",
@@ -67,15 +67,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-artifact-003-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-artifact-003-3",
           "text": "artifact commit-order fault vector -> bytes flushed, closed, hashed, and committed before artifact.committed or any state reference"
         }
       ],
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -124,7 +124,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -146,11 +146,11 @@
       "id": "WF-ARTIFACT-006",
       "title": "WF-ARTIFACT-006 \u2014 Only private adapter records connect stable artifact",
       "explanation_text": "Only private adapter records connect stable artifact identity and digest to physical storage. Resolution happens after authorization and before verified reading; public state never learns that location.",
-      "worked_example": "The golden ArtifactRef remains the same whether bytes live on the local filesystem or in object storage because only the adapter's private mapping changes.",
+      "worked_example": "The golden ArtifactRef stays identical across L1 in-memory runs and L2 local filesystem runs because only the storage adapter's private byte mapping changes behind the reference.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "planned_fixture",

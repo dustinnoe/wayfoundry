@@ -11,7 +11,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -33,19 +33,19 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.input.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "artifact",
@@ -61,7 +61,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-002-8",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-manifest-002-8",
           "text": "validate malformed UTF-8 variants of manifest, event, contract, and inspection JSON -> each decode fails before schema semantics"
         }
       ],
@@ -106,7 +106,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -132,7 +132,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -154,7 +154,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -228,7 +228,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -250,7 +250,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -276,7 +276,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -302,7 +302,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -324,7 +324,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -346,7 +346,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -368,11 +368,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         }
       ],
       "scenario": {
@@ -389,21 +389,25 @@
     {
       "id": "WF-MANIFEST-016",
       "title": "WF-MANIFEST-016 \u2014 Recursive topology is the executable graph model",
-      "explanation_text": "Recursive topology is the executable graph model, including combinator nesting and declaration order. Flat edges help display the graph but cannot replace the structure that says where a branch, join, loop, or handler belongs.",
-      "worked_example": "The issue-triage manifest retains its sequence, calls, parallel region, switch, and finish structure. A compiler that emits only edges loses the parallel join boundary and is rejected.",
+      "explanation_text": "The explicit initialization, nodes, edges, parallel_groups, collections, and loops records are the sole execution authority. Any legacy recursive topology tree field is rejected, and array order preserves source declaration order.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-MANIFEST-016 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-manifest-016/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A graph record contains nodes and edges but omits its recursive parallel topology.",
-        "when": "The loader validates the graph as an executable definition.",
-        "observe": "The join and branch ownership cannot be recovered from the authoritative structure.",
-        "expect": "The loader rejects the graph instead of inferring combinators from edges.",
+        "given": "An explicit graph declaration satisfies WF-MANIFEST-016, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Explicit initialization, nodes, edges, parallel_groups, collections, and loops are the sole execution authority while recursive topology fields are rejected.",
         "id": "WF-SCENARIO-EVIDENCE-MANIFEST-016",
         "assertion_id": "WF-ASSERT-MANIFEST-016"
       }
@@ -411,26 +415,25 @@
     {
       "id": "WF-MANIFEST-017",
       "title": "WF-MANIFEST-017 \u2014 Node and edge tables are deterministic views",
-      "explanation_text": "Node and edge tables are deterministic views of topology, with closed kinds and fields for model, subgraph, tool, routing, and join behavior. Route keys remain branch labels rather than being confused with execution outcomes.",
-      "worked_example": "The golden decision router's selected branch carries `on: route` plus its literal route_key and its fallback carries `on: default`; a separate empty-outcome vector carries `on: empty` with no route key. Every record is regenerated from recursive topology.",
+      "explanation_text": "Nodes and edges are declared execution records, not projections of a recursive tree. Node kinds include deterministic, model, subgraph, tool, artifact, router, join, approval, init, and finish, with explicit source and model boundaries.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-MANIFEST-017 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-017-2",
-          "text": "manifest edge-projection vector with empty outcome -> on=empty, no route_key, and exact agreement with recursive topology"
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-manifest-017/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A derived route edge stores its branch key in the on field as empty.",
-        "when": "The compiler compares edge projection records with recursive topology.",
-        "observe": "The projected condition changes a route choice into a graph outcome.",
-        "expect": "Compilation rejects the inconsistent edge rather than visualizing false semantics.",
+        "given": "An explicit graph declaration satisfies WF-MANIFEST-017, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "Nodes and edges are declared execution records covering the closed set of node kinds with explicit source and model boundary bindings.",
         "id": "WF-SCENARIO-EVIDENCE-MANIFEST-017",
         "assertion_id": "WF-ASSERT-MANIFEST-017"
       }
@@ -438,25 +441,25 @@
     {
       "id": "WF-MANIFEST-018",
       "title": "WF-MANIFEST-018 \u2014 Each graph record contains enough information to",
-      "explanation_text": "Each graph record contains enough information to execute, validate category rules, and visualize every combinator without opening Go source. Any disagreement between topology and its derived indexes is a corrupt definition.",
-      "worked_example": "The viewer loads the golden graph entirely from manifest.json. If a derived edge targets a node different from the matching topology branch, semantic validation stops before display or execution.",
+      "explanation_text": "A manifest is self-sufficient for scheduling, capability validation, inspection, and visualization without Go source. The compiler and loader validate references, region boundaries, router exhaustiveness, and bounded cycles.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-MANIFEST-018 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         },
         {
-          "kind": "artifact",
-          "target": "docs/assets/viewer/viewer.js"
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-manifest-018/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A manifest topology routes to CreateIssue while its derived edge routes to Noop.",
-        "when": "The loader cross-checks all topology projections before assembly.",
-        "observe": "The authoritative branch and the convenience edge disagree on their target.",
-        "expect": "The graph is rejected and neither projection is guessed to be correct.",
+        "given": "An explicit graph declaration satisfies WF-MANIFEST-018, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "The compiled manifest alone suffices for scheduling, capability checks, inspection, and visualization, validating all references, routes, regions, and bounded cycles.",
         "id": "WF-SCENARIO-EVIDENCE-MANIFEST-018",
         "assertion_id": "WF-ASSERT-MANIFEST-018"
       }
@@ -469,7 +472,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -491,11 +494,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         }
       ],
       "scenario": {
@@ -517,7 +520,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -543,11 +546,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         }
       ],
       "scenario": {
@@ -569,15 +572,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-023-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-manifest-023-3",
           "text": "operation authorization vector with repository=acme/widgets -> manifest remains issues:{repository} and private operation record holds normalized runtime scope"
         }
       ],
@@ -600,11 +603,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         }
       ],
       "scenario": {
@@ -621,12 +624,12 @@
     {
       "id": "WF-MANIFEST-025",
       "title": "WF-MANIFEST-025 \u2014 Contract identities preserve the complete owner path",
-      "explanation_text": "Contract identities preserve the complete owner path, category, role, and major version. Two legal owners cannot collide merely because adjacent path words look similar.",
+      "explanation_text": "Contract IDs must preserve the complete application/category/name owner path and major. Graph roles are input/state/output; tool owners also preserve namespace/name. Ordinary model contracts append the node kebab-case name and view/response. Control reasoning contracts append both control-owner and step kebab-case names, then view/response; deterministic step results use kind reasoning_result. Other kinds are graph_input, graph_state, graph_output, tool_input, tool_output, model_view, and model_response. Omitting or flattening owner segments is invalid.",
       "worked_example": "Evidence search input is acme/contract/context/evidence-search/input/v1, while search-code tool input retains tool/search/code as separate owner segments.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -635,7 +638,7 @@
         "given": "A compiler drops context from the evidence-search input contract identity.",
         "when": "Contract identity validation reconstructs the owner from the graph identifier.",
         "observe": "The emitted contract path no longer preserves the graph category boundary.",
-        "expect": "Compilation rejects the collision-prone contract identifier during deterministic compilation.",
+        "expect": "Contract IDs must preserve the complete application/category/name owner path and major. Graph roles are input/state/output; tool owners also preserve namespace/name. Ordinary model contracts append the node kebab-case name and view/response. Control reasoning contracts append both control-owner and step kebab-case names, then view/response; deterministic step results use kind reasoning_result. Other kinds are graph_input, graph_state, graph_output, tool_input, tool_output, model_view, and model_response. Omitting or flattening owner segments is invalid.",
         "id": "WF-SCENARIO-EVIDENCE-MANIFEST-025",
         "assertion_id": "WF-ASSERT-MANIFEST-025"
       }
@@ -648,11 +651,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/search-code.input.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         }
       ],
       "scenario": {
@@ -674,11 +677,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/issue-triage.input.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         }
       ],
       "scenario": {
@@ -700,7 +703,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -722,7 +725,7 @@
       "id": "WF-MANIFEST-029",
       "title": "WF-MANIFEST-029 \u2014 Definition compatibility excludes display and source-location noise",
       "explanation_text": "Definition compatibility excludes display and source-location noise, while executable-source and build pins independently catch code changes. Matching semantic digests never prove that executable bytes match.",
-      "worked_example": "Changing a handler body without changing compiled topology can preserve definition_digest, but it changes source_digest and the immutable build ID used by resume checks.",
+      "worked_example": "Changing a handler implementation body without changing compiled topology can preserve definition_digest, while changing the immutable build_id used to detect code drift across resumed runs.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -732,7 +735,7 @@
       "scenario": {
         "kind": "failure",
         "level": "L2",
-        "given": "A suspended run and new build share definition_digest but differ in source_digest.",
+        "given": "A suspended run and a new build share definition_digest but differ in immutable build_id.",
         "when": "Resume compares every required compatibility pin rather than semantics alone.",
         "observe": "Compiled meaning matches while executable source and build identity do not.",
         "expect": "Resume refuses the new build until an explicit tested migration applies.",
@@ -741,36 +744,10 @@
       }
     },
     {
-      "id": "WF-MANIFEST-030",
-      "title": "WF-MANIFEST-030 \u2014 The source digest hashes normalized semantic Go",
-      "explanation_text": "The source digest hashes normalized semantic Go source together with canonical paths in stable order. Prompts and generated files have separate pins and do not contaminate this source fingerprint.",
-      "worked_example": "Editing a graph handler changes source_digest, while regenerating an equivalent registry or editing a prompt changes another digest instead for that application build.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_receive_issue.go"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L1",
-        "given": "One semantic Go handler changes while prompts and generated output remain fixed.",
-        "when": "The compiler recomputes sorted path-and-source tuples for the immutable release.",
-        "observe": "Exactly the source projection changes between the two builds.",
-        "expect": "source_digest changes while prompt_digest remains unchanged for that application build.",
-        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-030",
-        "assertion_id": "WF-ASSERT-MANIFEST-030"
-      }
-    },
-    {
       "id": "WF-MANIFEST-031",
       "title": "WF-MANIFEST-031 \u2014 Digest fields never include themselves avoiding an",
       "explanation_text": "Digest fields never include themselves, avoiding an impossible recursive hash. The build pipeline assigns build identity outside both semantic and source hash projections.",
-      "worked_example": "Recomputing the golden manifest omits definition_digest from the definition projection and source_digest from the source projection, then restores their computed values.",
+      "worked_example": "Recomputing the golden manifest omits definition_digest from the semantic definition projection, computes SHA-256 over the RFC 8785 canonical JSON bytes, and verifies exact equality with the stored digest.",
       "evidence": [
         {
           "kind": "planned_fixture",
@@ -789,79 +766,29 @@
       }
     },
     {
-      "id": "WF-MANIFEST-032",
-      "title": "WF-MANIFEST-032 \u2014 A deterministic explanation command identifies which canonical",
-      "explanation_text": "A deterministic explanation command identifies which canonical semantic fields changed between two manifests. Teams can review compatibility changes without comparing unstable presentation data.",
-      "worked_example": "Comparing a manifest before and after lowering concurrency reports the limits.concurrency projection path and does not report unchanged source ranges.",
-      "evidence": [
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-032-1",
-          "text": "wayfoundry manifest diff before.json after.json --format json -> {\"changed_fields\":[\"graphs[acme/orchestrator/issue-triage/v1].limits.concurrency\"]}"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L1",
-        "given": "Two manifests differ only in the issue-triage concurrency limit.",
-        "when": "The deterministic manifest explanation command compares their canonical projections.",
-        "observe": "The output names the exact concurrency field and no excluded display fields.",
-        "expect": "Repeated comparisons emit byte-identical machine-readable change output across separate runs.",
-        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-032",
-        "assertion_id": "WF-ASSERT-MANIFEST-032"
-      }
-    },
-    {
       "id": "WF-MANIFEST-033",
       "title": "WF-MANIFEST-033 \u2014 The parallel-groups table is a derived layout",
-      "explanation_text": "The parallel-groups table is a derived layout aid with stable generated identities, declaration-ordered branch entries, the exact join, and an explicit effect mode. Empty graphs still carry an empty array.",
-      "worked_example": "Evidence search exposes its code and docs branch entries in declaration order, one join node, and pure_or_read mode. The viewer uses this record without inventing a group from edge geometry.",
+      "explanation_text": "parallel_groups explicitly records group_id, fork_node, ordered branch_entry_nodes, join_node, mode (`isolated`), and effect_mode. Named groups are authoritative across all three categories and branches run on isolated state copies before declaration-order join.",
+      "worked_example": "Inspect the explicit issue-triage declaration and its manifest, then violate the WF-MANIFEST-033 constraint described above. The proposed compiler reports the offending declaration; no contradictory execution definition is accepted.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "planned_fixture",
+          "target": "docs/reference/conformance/cases/explicit-graphs/wf-manifest-033/expected.json"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A parallel-group projection reverses branch entries relative to recursive topology.",
-        "when": "Manifest validation compares the derived group with its matching parallel combinator.",
-        "observe": "The convenience projection changes semantic declaration order for parallel branches.",
-        "expect": "The manifest is rejected instead of allowing the viewer to guess.",
+        "given": "An explicit graph declaration satisfies WF-MANIFEST-033, with one relevant constraint changed in a negative vector.",
+        "when": "The proposed compiler and manifest loader validate the declaration.",
+        "observe": "The diagnostic identifies the violated constraint and prevents dispatch.",
+        "expect": "parallel_groups records group_id, fork_node, ordered branch_entry_nodes, join_node, isolated mode, and effect_mode consistently across all graph categories.",
         "id": "WF-SCENARIO-EVIDENCE-MANIFEST-033",
         "assertion_id": "WF-ASSERT-MANIFEST-033"
-      }
-    },
-    {
-      "id": "WF-MANIFEST-034",
-      "title": "WF-MANIFEST-034 \u2014 Prompt digesting uses normalized prompt bytes and",
-      "explanation_text": "Prompt digesting uses normalized prompt bytes and canonical paths in stable order. Applications with no prompts share one well-defined empty-sequence digest.",
-      "worked_example": "Editing prompt_rank_evidence.md.tmpl changes prompt_digest while preserving source_digest; compiling a separate application with no prompts yields the specified digest of the empty canonical prompt sequence.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-manifest-034-3",
-          "text": "no-prompt application digest vector -> SHA-256 of the empty canonical prompt sequence"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L1",
-        "given": "Only one normalized model prompt changes between application builds.",
-        "when": "The compiler hashes sorted canonical prompt path and byte pairs.",
-        "observe": "The prompt projection changes while semantic Go source remains identical.",
-        "expect": "prompt_digest changes while source_digest remains unchanged. The result preserves the safety boundary described by WF-MANIFEST-034.",
-        "id": "WF-SCENARIO-EVIDENCE-MANIFEST-034",
-        "assertion_id": "WF-ASSERT-MANIFEST-034"
       }
     },
     {
@@ -872,11 +799,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -898,11 +825,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
         }
       ],
       "scenario": {
@@ -924,7 +851,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -946,11 +873,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/tools/issues/create/v1/tool.go"
+          "target": "docs/examples/issue-triage/app/tools/issues/create/v1/tool.go"
         }
       ],
       "scenario": {

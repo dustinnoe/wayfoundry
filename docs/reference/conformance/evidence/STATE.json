@@ -5,7 +5,7 @@
   "records": [
     {
       "id": "WF-STATE-001",
-      "title": "WF-STATE-001 \u2014 A committed state is a logical immutable",
+      "title": "WF-STATE-001 — A committed state is a logical immutable",
       "explanation_text": "A committed state is a logical immutable snapshot; retaining and later changing a slice, map, pointer, or nested object from a handler cannot rewrite history.",
       "worked_example": "Return State containing a slice, then mutate the retained backing array after return; the committed state digest and successor input remain unchanged.",
       "evidence": [
@@ -27,13 +27,13 @@
     },
     {
       "id": "WF-STATE-002",
-      "title": "WF-STATE-002 \u2014 A successor becomes eligible only after its",
+      "title": "WF-STATE-002 — A successor becomes eligible only after its",
       "explanation_text": "A successor becomes eligible only after its predecessor's state has been put in canonical form, validated, hashed, and committed at the profile's durability boundary.",
       "worked_example": "Inject a commit failure after hashing ValidateRequest state; CreateIssue never becomes ready and no successor-start event appears. The recorded result makes the WF-STATE-002 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -53,7 +53,7 @@
     },
     {
       "id": "WF-STATE-003",
-      "title": "WF-STATE-003 \u2014 Node decisions depend only on validated state",
+      "title": "WF-STATE-003 — Node decisions depend only on validated state",
       "explanation_text": "Node decisions depend only on validated state, compiled semantics, and values supplied and recorded through context; ambient files, environment, clocks, randomness, networks, or globals are not hidden graph inputs.",
       "worked_example": "Call os.Getenv and http.Get inside DecideResolution; static dependency analysis reports both routes even if a test happens to return stable values.",
       "evidence": [
@@ -75,7 +75,7 @@
     },
     {
       "id": "WF-STATE-004",
-      "title": "WF-STATE-004 \u2014 When deterministic logic needs time or randomness",
+      "title": "WF-STATE-004 — When deterministic logic needs time or randomness",
       "explanation_text": "When deterministic logic needs time or randomness, it obtains those values through NodeContext so each value becomes replay evidence. This keeps the WF-STATE-004 rule visible as a distinct, testable behavior in the compiled application.",
       "worked_example": "Choose a tie-break with ctx.Random and stamp it with ctx.Now; replay supplies the two recorded values and reaches the same route and state digest.",
       "evidence": [
@@ -101,13 +101,13 @@
     },
     {
       "id": "WF-STATE-005",
-      "title": "WF-STATE-005 \u2014 Parallel work cannot share mutable state and",
+      "title": "WF-STATE-005 — Parallel work cannot share mutable state and",
       "explanation_text": "Parallel work cannot share mutable state, and a join names how overlapping results combine; completion timing never selects a winner implicitly.",
       "worked_example": "Have both search branches produce a summary from isolated copies, then let MergeEvidence combine them in manifest order; randomized completion order produces the same explicitly merged summary every time.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/node_merge_evidence.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/nodes.go"
         },
         {
           "kind": "planned_fixture",
@@ -127,13 +127,13 @@
     },
     {
       "id": "WF-STATE-006",
-      "title": "WF-STATE-006 \u2014 A child graph's execution internals stay private",
+      "title": "WF-STATE-006 — A child graph's execution internals stay private",
       "explanation_text": "A child graph's execution internals stay private; its parent sends validated typed input and receives only validated typed output plus terminal status.",
       "worked_example": "Attempt to route the orchestrator by reading the evidence-search child's retry counter; analysis rejects the access, while routing on its typed output passes.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/orchestrators/issue_triage/v1/node_gather_evidence.go"
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/nodes.go"
         },
         {
           "kind": "planned_fixture",
@@ -143,9 +143,9 @@
       "scenario": {
         "kind": "failure",
         "level": "L1",
-        "given": "A parent call merger attempts to inspect a child checkpoint and retry counter.",
+        "given": "A parent call reducer attempts to inspect a child checkpoint and retry counter.",
         "when": "The typed child boundary is checked. The action is evaluated under the exact WF-STATE-006 rule.",
-        "observe": "Values available to mapper and merger are enumerated.",
+        "observe": "Values available to mapper and reducer are enumerated.",
         "expect": "Private child execution values are inaccessible and the invalid routing code is rejected.",
         "id": "WF-SCENARIO-EVIDENCE-STATE-006",
         "assertion_id": "WF-ASSERT-STATE-006"

@@ -1,0 +1,204 @@
+// Package runtime exposes Wayfoundry 0.1's public execution, approval, recovery,
+// inspection, and event-streaming interfaces per WF-API-001..007.
+// It accepts and returns only versioned contract DTOs, stable IDs, statuses,
+// failures, and credential-free artifact references.
+package runtime
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"time"
+
+	"github.com/dustinnoe/wayfoundry/wayfoundry/generated"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/engine"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/prompt"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
+)
+
+// Re-export public DTO types cleanly (WF-API-007).
+type (
+	Principal             = config.Principal
+	StartRunRequest       = engine.StartRunRequest
+	StartRunResponse      = engine.StartRunResponse
+	DecideApprovalRequest = engine.DecideApprovalRequest
+	RunRecord             = store.RunRecord
+	ApprovalRecord        = store.ApprovalRecord
+	EventEnvelope         = store.EventEnvelope
+	RunProjection         = engine.RunProjection
+	CapabilityStatement   = engine.CapabilityStatement
+	PublicError           = engine.PublicError
+	Clock                 = engine.Clock
+	FaultHook             = engine.FaultHook
+)
+
+// OpenOptions configures a Runtime instance.
+type OpenOptions struct {
+	RepoRoot              string
+	Environment           string
+	Durability            string // optional override: "L1" or "L2"
+	Registry              generated.Registry
+	ContractSchemas       map[string][]byte // from wayfoundrygen.ContractSchemas
+	PromptTemplates       map[string]string // from wayfoundrygen.PromptTemplates
+	Manifest              *manifest.ApplicationManifest
+	Config                *config.Resolved
+	Clock                 Clock
+	UUIDs                 canon.UUIDSource
+	RandomSeed            uint64
+	AcknowledgeL1DataLoss bool
+	ReadOnly              bool
+	FaultHook             FaultHook
+}
+
+// Runtime is the public Wayfoundry 0.1 execution handle.
+type Runtime struct {
+	eng   *engine.Engine
+	store store.Store
+}
+
+// Open resolves configuration, opens L1 or L2 storage, verifies digests and bindings,
+// and completes startup recovery before accepting work (WF-CONFIG-010, WF-RECOVERY-001).
+func Open(opts OpenOptions) (*Runtime, error) {
+	cfg := opts.Config
+	if cfg == nil {
+		var err error
+		cfg, err = config.Load(config.LoadOptions{
+			RepoRoot:     opts.RepoRoot,
+			Environment:  opts.Environment,
+			Durability:   opts.Durability,
+			IsProduction: opts.Environment == "production",
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var st store.Store
+	if cfg.Durability == "L1" {
+		st = store.NewMemoryStore()
+	} else {
+		dbPath := filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Metadata.Path))
+		artRoot := filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		var err error
+		st, err = store.OpenSQLite(dbPath, artRoot, opts.ReadOnly)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Decode contract schemas if supplied
+	schemaMaps := make(map[string]map[string]any, len(opts.ContractSchemas))
+	for id, raw := range opts.ContractSchemas {
+		var m map[string]any
+		if err := json.Unmarshal(raw, &m); err != nil {
+			_ = st.Close()
+			return nil, fmt.Errorf("decode contract schema %s: %w", id, err)
+		}
+		schemaMaps[id] = m
+	}
+
+	// Parse prompt templates if supplied
+	promptMap := make(map[string]*prompt.Template, len(opts.PromptTemplates))
+	for nodeID, src := range opts.PromptTemplates {
+		tmpl, err := prompt.Parse([]byte(src))
+		if err != nil {
+			_ = st.Close()
+			return nil, fmt.Errorf("parse prompt template for %s: %w", nodeID, err)
+		}
+		promptMap[nodeID] = tmpl
+	}
+
+	eng, err := engine.New(engine.Options{
+		Config:                cfg,
+		Manifest:              opts.Manifest,
+		Registry:              opts.Registry,
+		Store:                 st,
+		ContractSchemas:       schemaMaps,
+		PromptTemplates:       promptMap,
+		Clock:                 opts.Clock,
+		UUIDs:                 opts.UUIDs,
+		RandomSeed:            opts.RandomSeed,
+		AcknowledgeL1DataLoss: opts.AcknowledgeL1DataLoss,
+		SkipStartupRecovery:   opts.ReadOnly,
+		FaultHook:             opts.FaultHook,
+	})
+	if err != nil {
+		_ = st.Close()
+		return nil, err
+	}
+	return &Runtime{eng: eng, store: st}, nil
+}
+
+// StartRun validates and accepts a new workflow run (WF-API-001..003).
+func (r *Runtime) StartRun(ctx context.Context, req StartRunRequest) (StartRunResponse, error) {
+	return r.eng.StartRun(ctx, req)
+}
+
+// GetRun fetches the current persisted RunRecord (WF-API-001).
+func (r *Runtime) GetRun(runID string) (RunRecord, error) {
+	return r.eng.GetRun(runID)
+}
+
+// CancelRun durably cancels a run and any pending approvals (WF-API-001).
+func (r *Runtime) CancelRun(runID string, principal Principal, idempotencyKey, reason string) (RunRecord, error) {
+	return r.eng.CancelRun(runID, principal, idempotencyKey, reason)
+}
+
+// ListReadyApprovals returns pending approval records (WF-API-001).
+func (r *Runtime) ListReadyApprovals(runID string) ([]ApprovalRecord, error) {
+	return r.eng.ListReadyApprovals(runID)
+}
+
+// DecideApproval approves or rejects a pending approval with CAS and authorization checks (WF-API-001).
+func (r *Runtime) DecideApproval(ctx context.Context, req DecideApprovalRequest) (ApprovalRecord, error) {
+	return r.eng.DecideApproval(ctx, req)
+}
+
+// ResumeRun resumes a suspended or approved run (WF-API-001).
+func (r *Runtime) ResumeRun(ctx context.Context, runID string) (RunRecord, error) {
+	return r.eng.ResumeRun(ctx, runID)
+}
+
+// InspectRun rebuilds a RunProjection from the canonical event stream (WF-API-001, WF-INSPECT-004).
+func (r *Runtime) InspectRun(runID string) (*RunProjection, error) {
+	return r.eng.InspectRun(runID)
+}
+
+// StreamEvents streams canonical events strictly after afterSeq (WF-API-001, WF-API-005).
+func (r *Runtime) StreamEvents(runID string, afterSeq int64) ([]EventEnvelope, error) {
+	return r.eng.StreamEvents(runID, afterSeq)
+}
+
+// RecoverAll manually triggers idempotent L2 recovery (useful for testing WF-FAULT-002).
+func (r *Runtime) RecoverAll(ctx context.Context) error {
+	return r.eng.RecoverAll(ctx)
+}
+
+// CapabilityStatement returns the build and durability capability statement (WF-CONFORMANCE-008).
+func (r *Runtime) CapabilityStatement() CapabilityStatement {
+	return r.eng.CapabilityStatement()
+}
+
+// Shutdown gracefully stops accepting work and closes storage (WF-PERSIST-043..044).
+func (r *Runtime) Shutdown(ctx context.Context) error {
+	return r.eng.Shutdown(ctx)
+}
+
+// FixedClock is an injectable test clock for deterministic L1/L2 testing (WF-PERSIST-007).
+type FixedClock struct {
+	Current time.Time
+}
+
+func (c *FixedClock) Now() time.Time { return c.Current }
+func (c *FixedClock) Advance(d time.Duration) {
+	c.Current = c.Current.Add(d)
+}
+
+// NewDeterministicUUIDs creates a reproducible UUIDv7 source for tests (WF-PERSIST-007).
+func NewDeterministicUUIDs(base time.Time) canon.UUIDSource {
+	return canon.NewDeterministicUUIDv7Source(base)
+}

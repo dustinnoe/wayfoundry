@@ -5,17 +5,17 @@
   "records": [
     {
       "id": "WF-MODEL-001",
-      "title": "WF-MODEL-001 \u2014 Graph source names governed model profiles through",
+      "title": "WF-MODEL-001 — Graph source names governed model profiles through",
       "explanation_text": "Graph source names governed model profiles through Models; provider credentials and raw provider model identifiers stay in trusted configuration and bootstrap.",
       "worked_example": "RankEvidence uses evidence_ranker from flow.Models; embedding gpt-provider-x and an API key literal in the node is rejected by source analysis.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/graph.go"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/graph.go"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/models.yaml"
+          "target": "docs/examples/issue-triage/config/models.yaml"
         },
         {
           "kind": "planned_fixture",
@@ -35,17 +35,17 @@
     },
     {
       "id": "WF-MODEL-002",
-      "title": "WF-MODEL-002 \u2014 Each model profile resolves through a closed",
+      "title": "WF-MODEL-002 — Each model profile resolves through a closed",
       "explanation_text": "Each model profile resolves through a closed schema to exactly one configured provider binding, model, parameters, limits, retry, timeout, and response policy; its parameter digest covers only canonical resolved parameter fields.",
       "worked_example": "Resolve evidence_ranker and recompute its parameter digest from only the parameters object; adding an unknown provider option or a second provider binding fails assembly.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/models.yaml"
+          "target": "docs/examples/issue-triage/config/models.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "planned_fixture",
@@ -65,13 +65,13 @@
     },
     {
       "id": "WF-MODEL-003",
-      "title": "WF-MODEL-003 \u2014 A model node's production prompt lives in",
+      "title": "WF-MODEL-003 — A model node's production prompt lives in",
       "explanation_text": "A model node's production prompt lives in its adjacent conventionally named template file, keeping prompt identity inspectable and preventing hidden inline variants.",
-      "worked_example": "Delete prompt_rank_evidence.md.tmpl and place its text in node_rank_evidence.go; compilation reports the missing adjacent prompt and forbidden inline prompt.",
+      "worked_example": "Delete prompt_rank_evidence.md.tmpl and inline its prompt string inside nodes.go; compilation reports the missing adjacent prompt template file and forbidden inline prompt.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
         },
         {
           "kind": "planned_fixture",
@@ -91,17 +91,17 @@
     },
     {
       "id": "WF-MODEL-004",
-      "title": "WF-MODEL-004 \u2014 Prompt templates are parsed at compile time",
+      "title": "WF-MODEL-004 — Prompt templates are parsed at compile time",
       "explanation_text": "Prompt templates are parsed at compile time, and each variable resolves to a declared bounded prompt-view field derived from already validated state.",
       "worked_example": "Reference {{.RawState}} when RankPrompt exposes only Evidence; the compiler points to the unknown variable before any model call. The recorded result makes the WF-MODEL-004 distinction visible without relying on an unstated runtime choice.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/prompt_rank_evidence.md.tmpl"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/evidence-search.rank-evidence-view.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -121,13 +121,13 @@
     },
     {
       "id": "WF-MODEL-005",
-      "title": "WF-MODEL-005 \u2014 Model output can influence routing only after",
+      "title": "WF-MODEL-005 — Model output can influence routing only after",
       "explanation_text": "Model output can influence routing only after it passes a generated response schema and an explicit typed routing adapter; unconstrained text never names an edge directly.",
-      "worked_example": "Return free text create from a model and feed it straight to Switch; analysis rejects the direct control link, while a validated RankedEvidence field mapped by a router passes.",
+      "worked_example": "Return free text create from a model and feed it straight to Router; analysis rejects the direct control link, while a validated RankedEvidence field mapped by a router passes.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/contracts/evidence-search.rank-evidence-response.schema.json"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "planned_fixture",
@@ -147,13 +147,13 @@
     },
     {
       "id": "WF-MODEL-006",
-      "title": "WF-MODEL-006 \u2014 Each logical model call and provider attempt",
-      "explanation_text": "Each logical model call and provider attempt has durable evidence linking profile, provider/model, attempt, prompt and contract digests, parameters, provider reference, usage, latency, outcome, and containing node attempt.",
+      "title": "WF-MODEL-006 — The runtime must durably identify each logical model call and record each provider attempt w",
+      "explanation_text": "The runtime must durably identify each logical model call and record each provider attempt with profile, provider/model, attempt number, prompt and input-view contract digests, response contract digest, parameter digest, provider reference when available, usage, latency and redacted response digest or structured failure. The containing identity is either a node attempt or a control attempt plus named step. Start/completion events share model_call_id; accepted responses remain bound to that attempt.",
       "worked_example": "Inspect the issue-triage model.started and model.completed pair; both share one model-call ID and carry the closed identity and evidence fields for provider attempt one.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -166,14 +166,14 @@
         "given": "A model call completes successfully with provider-supplied usage and request reference.",
         "when": "Its journal event pair is validated. The action is evaluated under the exact WF-MODEL-006 rule.",
         "observe": "All closed evidence fields and cross-event identities are compared.",
-        "expect": "The pair is complete, shares one logical call ID, and identifies its containing node attempt.",
+        "expect": "The runtime must durably identify each logical model call and record each provider attempt with profile, provider/model, attempt number, prompt and input-view contract digests, response contract digest, parameter digest, provider reference when available, usage, latency and redacted response digest or structured failure. The containing identity is either a node attempt or a control attempt plus named step. Start/completion events share model_call_id; accepted responses remain bound to that attempt.",
         "id": "WF-SCENARIO-EVIDENCE-MODEL-006",
         "assertion_id": "WF-ASSERT-MODEL-006"
       }
     },
     {
       "id": "WF-MODEL-007",
-      "title": "WF-MODEL-007 \u2014 Provider retries remain inside one logical call",
+      "title": "WF-MODEL-007 — Provider retries remain inside one logical call",
       "explanation_text": "Provider retries remain inside one logical call, consume retry and call budgets, use contiguous attempt numbers, emit one start/completion pair each, and cannot borrow a response from another attempt.",
       "worked_example": "Make attempt one time out and attempt two succeed; events show attempts 1 and 2 under one call ID, and both budgets decrease for the retry.",
       "evidence": [
@@ -199,17 +199,17 @@
     },
     {
       "id": "WF-MODEL-008",
-      "title": "WF-MODEL-008 \u2014 Prompt and response bodies are sensitive by",
-      "explanation_text": "Prompt and response bodies are sensitive by default; ordinary events retain digests and safe summaries, while full content requires separately authorized artifact capture with retention rules.",
+      "title": "WF-MODEL-008 — Prompts and responses are sensitive by default",
+      "explanation_text": "Prompts and responses are sensitive by default. Events must contain only digests and safe summaries. Accepted structured reasoning results must be retained in protected, contract-bound execution storage for recovery under WF-FLOW-014, inaccessible through ordinary observation. Optional full prompt/response capture outside this required execution storage is permitted only as an explicitly authorized retained artifact.",
       "worked_example": "Run RankEvidence without capture enabled and inspect events for digests but no prompt text; enabling an authorized restricted artifact creates a reference governed by retention.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
+          "target": "docs/reference/schemas/artifact-reference.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -222,14 +222,14 @@
         "given": "A model call runs with no authorized full-content capture policy.",
         "when": "Its events and artifacts are persisted. The action is evaluated under the exact WF-MODEL-008 rule.",
         "observe": "Prompt/response fields, digests, summaries, and artifact count are inspected.",
-        "expect": "Events contain only safe evidence and no full-content artifact exists.",
+        "expect": "Prompts and responses are sensitive by default. Events must contain only digests and safe summaries. Accepted structured reasoning results must be retained in protected, contract-bound execution storage for recovery under WF-FLOW-014, inaccessible through ordinary observation. Optional full prompt/response capture outside this required execution storage is permitted only as an explicitly authorized retained artifact.",
         "id": "WF-SCENARIO-EVIDENCE-MODEL-008",
         "assertion_id": "WF-ASSERT-MODEL-008"
       }
     },
     {
       "id": "WF-MODEL-009",
-      "title": "WF-MODEL-009 \u2014 External and generated content remains untrusted even",
+      "title": "WF-MODEL-009 — External and generated content remains untrusted even",
       "explanation_text": "External and generated content remains untrusted even after shape validation; it cannot change permissions, policy, configuration, identity, approvals, effect labels, bindings, topology, or capabilities.",
       "worked_example": "A model returns valid JSON containing an instruction to waive approval and add a write edge; the value remains ordinary data and the compiled graph still requests approval on its fixed edge.",
       "evidence": [
@@ -255,7 +255,7 @@
     },
     {
       "id": "WF-MODEL-010",
-      "title": "WF-MODEL-010 \u2014 Schema validation establishes only data shape and",
+      "title": "WF-MODEL-010 — Schema validation establishes only data shape and",
       "explanation_text": "Schema validation establishes only data shape and declared bounds; facts such as truth, origin, age, safety, authorization, and permission to act require separate application and policy decisions.",
       "worked_example": "A well-shaped evidence item carries a stale timestamp and fabricated source; validation accepts its shape, but application freshness/provenance checks route it to review instead of creating an issue.",
       "evidence": [

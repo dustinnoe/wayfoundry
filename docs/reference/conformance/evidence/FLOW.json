@@ -1,0 +1,163 @@
+{
+  "schema_version": "0.1.0-draft",
+  "family": "WF-FLOW",
+  "public_page": "docs/learn/graphs.md",
+  "records": [
+    {
+      "id": "WF-FLOW-001",
+      "title": "Unified explicit graphs and DRY shorthand",
+      "explanation_text": "All three graph categories declare explicit connectivity with flow.Edges or the linear flow.Chain shorthand; work nodes are inferred automatically without repeating them, and optional flow.Nodes order never implies edges.",
+      "worked_example": "Declare ValidateRequest and CreateIssue without connecting them; graph validation reports unreachable work, while resolve_issue declares its linear sequence once with flow.Chain.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/tasks/resolve_issue/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/test_graph_contract.py"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "A graph package declares connectivity with flow.Chain or flow.Edges across any category without recursive topology.",
+        "when": "The compiler and graph validator inspect the compiled manifest.",
+        "observe": "Declared nodes, edges, parallel groups, collections, and loops are recorded canonically.",
+        "expect": "Explicit edges and regions govern execution while recursive topology trees are rejected.",
+        "id": "WF-SCENARIO-EVIDENCE-FLOW-001",
+        "assertion_id": "WF-ASSERT-FLOW-001"
+      }
+    },
+    {
+      "id": "WF-FLOW-002",
+      "title": "Closed graph validation",
+      "explanation_text": "The compiler and manifest loader validate unique identities, category-compatible references, single entry, reachability, exhaustive routing, region boundaries, and bounded cycles.",
+      "worked_example": "Point an edge in issue-triage to an undeclared node ID or leave a declared node disconnected from the entry node; graph validation rejects the manifest with exact diagnostics before runtime execution or visualization.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "scripts/graph_contract.py"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/test_graph_contract.py"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph manifest contains a dangling edge target or unreachable node.",
+        "when": "The graph validator checks all structural invariants against the compiled manifest.",
+        "observe": "Validation diagnostics report the exact graph ID and broken reference.",
+        "expect": "The invalid graph is rejected before runtime dispatch or visualization.",
+        "id": "WF-SCENARIO-EVIDENCE-FLOW-002",
+        "assertion_id": "WF-ASSERT-FLOW-002"
+      }
+    },
+    {
+      "id": "WF-FLOW-003",
+      "title": "Unified deterministic routing",
+      "explanation_text": "Orchestrators, Tasks, and Context Graphs all branch using deterministic flow.Router nodes with unique literal Route keys and one required Default edge.",
+      "worked_example": "In issue-triage, the DecideResolution router inspects committed state and selects create_issue or the default skip_resolution branch without any separate decider or ingress DSL.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/test_graph_contract.py"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A router node in an Orchestrator, Task, or Context Graph omits its Default edge or declares duplicate route keys.",
+        "when": "The graph validator inspects every outgoing edge declared from the router node.",
+        "observe": "Route completeness and key uniqueness diagnostics name the offending router node.",
+        "expect": "The incomplete or ambiguous router is rejected regardless of graph category.",
+        "id": "WF-SCENARIO-EVIDENCE-FLOW-003",
+        "assertion_id": "WF-ASSERT-FLOW-003"
+      }
+    },
+    {
+      "id": "WF-FLOW-004",
+      "title": "Child calls and optional state reduction",
+      "explanation_text": "A child call uses flow.Call(mapper, child.V1) with an optional deterministic .Reduce(fn) handler that runs only when the child succeeds; omitting Reduce leaves parent state unchanged, while partial and unknown outcomes stay sealed.",
+      "worked_example": "GatherEvidence maps parent state to evidence_search input and attaches MergeEvidence to update state on success, while non-success outcomes never invoke the reducer.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/orchestrators/issue_triage/v1/nodes.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/test_graph_contract.py"
+        }
+      ],
+      "scenario": {
+        "kind": "acceptance",
+        "level": "L1",
+        "given": "An orchestrator invokes a child graph with an optional reducer and receives succeeded, empty, failed, partially_completed, or outcome_unknown.",
+        "when": "The child completes across the public contract boundary.",
+        "observe": "Whether the reducer executes and how non-success outcomes propagate.",
+        "expect": "Only succeeded invokes the reducer with validated output; partial and unknown outcomes retain sealed certainty.",
+        "id": "WF-SCENARIO-EVIDENCE-FLOW-004",
+        "assertion_id": "WF-ASSERT-FLOW-004"
+      }
+    },
+    {
+      "id": "WF-FLOW-005",
+      "title": "Unified parallel and collection regions",
+      "explanation_text": "All three categories use flow.Parallel or flow.Collection with isolated branch state and deterministic declaration-order joins; flow.Parallel implies its fork/join edges once without repeating them in flow.Edges.",
+      "worked_example": "evidence_search declares flow.Parallel('searches', BuildQuery, SearchCode, SearchDocs).Join(MergeEvidence) once without repeating fork or join edges, and mutating parallel regions require an explicit IndependentEffects declaration.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "docs/examples/issue-triage/app/contexts/evidence_search/v1/graph.go"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/test_graph_contract.py"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A parallel region contains a write-effect tool without declaring IndependentEffects or reorders branches inconsistently.",
+        "when": "Parallel region and effect validation run against the manifest.",
+        "observe": "Static effect and branch-order validation errors are reported.",
+        "expect": "Undeclared concurrent mutation and non-deterministic branch order are rejected.",
+        "id": "WF-SCENARIO-EVIDENCE-FLOW-005",
+        "assertion_id": "WF-ASSERT-FLOW-005"
+      }
+    },
+    {
+      "id": "WF-FLOW-006",
+      "title": "Bounded cycles with explicit loop headers",
+      "explanation_text": "Every reachable cycle intersects a declared flow.Loop(name).Header(node).MaxVisits(n) with 1 <= n <= 256; visits count header admissions across the graph instance and fail with budget_exhausted when exceeded.",
+      "worked_example": "Declare a bounded retry loop with flow.Loop('retry').Header(Attempt).MaxVisits(5); removing the loop declaration or adding a self-loop that bypasses the header fails static cycle validation.",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "target": "scripts/graph_contract.py"
+        },
+        {
+          "kind": "artifact",
+          "target": "scripts/test_graph_contract.py"
+        }
+      ],
+      "scenario": {
+        "kind": "failure",
+        "level": "L1",
+        "given": "A graph contains a feedback edge whose cycle does not cross any declared bounded Loop header.",
+        "when": "Cycle analysis removes bounded loop headers and checks remaining edges.",
+        "observe": "Cycle validation detects and reports the remaining unbounded cycle in the manifest.",
+        "expect": "The unbounded cycle is rejected before compilation succeeds.",
+        "id": "WF-SCENARIO-EVIDENCE-FLOW-006",
+        "assertion_id": "WF-ASSERT-FLOW-006"
+      }
+    }
+  ]
+}

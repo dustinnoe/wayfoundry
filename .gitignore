@@ -5,3 +5,21 @@ site/
 node_modules/
 __pycache__/
 *.pyc
+
+# Compiled WayFoundry & WayFoundry-UI binaries and release bundles
+/wayfoundry.exe
+/wayfoundry-ui.exe
+/wayfoundry/wayfoundry
+/wayfoundry/wayfoundry.exe
+/wayfoundry-ui/wayfoundry-ui
+/wayfoundry-ui/wayfoundry-ui.exe
+/dist/
+
+# WayFoundry compiler staging and backups (internal/wayfoundrygen/ is committed per WF-CONFORMANCE-007)
+**/internal/.wayfoundrygen-stage-*/
+**/internal/wayfoundrygen.bak/
+*.bak
+
+# WayFoundry runtime storage, quarantine, and ephemeral runner dirs
+**/var/wayfoundry/
+.wayfoundry-run-*/

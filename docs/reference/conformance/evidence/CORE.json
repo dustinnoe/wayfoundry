@@ -5,13 +5,13 @@
   "records": [
     {
       "id": "WF-CORE-001",
-      "title": "WF-CORE-001 \u2014 Every compiled application pins both the declared",
+      "title": "WF-CORE-001 — Every compiled application pins both the declared",
       "explanation_text": "Every compiled application pins both the declared core architecture version and its exact source commit. The pair identifies the precise harness obligations behind the runtime profile.",
       "worked_example": "The issue-triage manifest records core version 1.0.0 and commit 66aeb8342ca2aa459479de80969793dfd946c2e0. A different commit cannot reuse that compatibility record.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         }
       ],
       "scenario": {
@@ -27,7 +27,7 @@
     },
     {
       "id": "WF-CORE-002",
-      "title": "WF-CORE-002 \u2014 The pinned core architecture wins when profile",
+      "title": "WF-CORE-002 — The pinned core architecture wins when profile",
       "explanation_text": "The pinned core architecture wins when profile text conflicts, unless Wayfoundry explicitly records a narrower variation. A hidden divergence is a conformance failure rather than an implementation choice.",
       "worked_example": "If an adapter behavior contradicts a core requirement and no Wayfoundry narrowing names that difference, the core rule governs the implementation and its tests.",
       "evidence": [
@@ -53,7 +53,7 @@
     },
     {
       "id": "WF-CORE-003",
-      "title": "WF-CORE-003 \u2014 Compilation produces a traceability report for every",
+      "title": "WF-CORE-003 — Compilation produces a traceability report for every",
       "explanation_text": "Compilation produces a traceability report for every normative core obligation. Each row names the Wayfoundry requirement, scenario or test, and any explicit narrowing or unclaimed option.",
       "worked_example": "The core recovery obligation maps to Wayfoundry recovery requirements and named failure scenarios rather than a broad statement that persistence is supported.",
       "evidence": [

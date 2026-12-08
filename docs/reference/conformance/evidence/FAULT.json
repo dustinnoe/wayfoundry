@@ -15,7 +15,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-001-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-fault-001-2",
           "text": "wayfoundry conformance fault --all-durable-boundaries -> matrix with before/after rows for every numbered step"
         }
       ],
@@ -38,19 +38,19 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-002-4",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-fault-002-4",
           "text": "fault case approval-after-commit -> double-recovery assertion bundle"
         }
       ],
@@ -73,7 +73,7 @@
       "evidence": [
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-003-1",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-fault-003-1",
           "text": "wayfoundry conformance fault --cases sqlite-busy,sqlite-rollback,full-disk,sqlite-corrupt,wal-recovery,artifact-short-write,artifact-hash-mismatch,artifact-missing,clock-advance,approval-expired,owner-stale,adapter-unavailable -> twelve result rows"
         },
         {
@@ -104,7 +104,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-004-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-fault-004-2",
           "text": "wayfoundry conformance effect --crash after-remote-success-before-local-commit --policies all -> four policy traces"
         }
       ],
@@ -127,15 +127,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-005-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-fault-005-3",
           "text": "corrupt fault result by resetting counter -> evidence_validator rejects forbidden_recovery_shortcut"
         }
       ],
@@ -148,91 +148,6 @@
         "expect": "The case fails conformance even if its final status looks successful.",
         "id": "WF-SCENARIO-EVIDENCE-FAULT-005",
         "assertion_id": "WF-ASSERT-FAULT-005"
-      }
-    },
-    {
-      "id": "WF-FAULT-006",
-      "title": "WF-FAULT-006 \u2014 Recovery is deterministic when the same durable",
-      "explanation_text": "Recovery is deterministic when the same durable bytes yield the same projection and adapter plan, aside from clock and event identities explicitly supplied by the deterministic harness.",
-      "worked_example": "Clone one crashed store twice, inject identical clock and UUID streams, recover both, and byte-compare projections and planned adapter actions.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-006-3",
-          "text": "recover cloned byte-identical stores with fixed sources -> equal projection digest and adapter action list"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "Two test stores are byte-identical and receive the same deterministic time and UUID inputs.",
-        "when": "Recovery runs independently on both. The action is evaluated under the exact WF-FAULT-006 rule.",
-        "observe": "Canonical projections and planned external actions are byte-identical after excluding only the explicitly supplied recorded values.",
-        "expect": "No scheduling or completion race changes recovery meaning.",
-        "id": "WF-SCENARIO-EVIDENCE-FAULT-006",
-        "assertion_id": "WF-ASSERT-FAULT-006"
-      }
-    },
-    {
-      "id": "WF-FAULT-007",
-      "title": "WF-FAULT-007 \u2014 A restored store is not allowed to",
-      "explanation_text": "A restored store is not allowed to schedule until both database integrity and every referenced artifact's bytes match their recorded digests.",
-      "worked_example": "Restore a valid database with one truncated referenced artifact and verify the integrity gate blocks scheduling and reports that artifact.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/artifact-reference.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-007-2",
-          "text": "wayfoundry store verify --before-schedule with truncated artifact -> dependency alert and scheduler disabled"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "A backup restore contains all metadata but one referenced artifact has the wrong byte count or digest.",
-        "when": "Pre-scheduling restore verification scans database references and artifact content.",
-        "observe": "The mismatch identifies the artifact ID, version, and expected digest without exposing its locator publicly.",
-        "expect": "Scheduling remains disabled until a complete verified restore is available.",
-        "id": "WF-SCENARIO-EVIDENCE-FAULT-007",
-        "assertion_id": "WF-ASSERT-FAULT-007"
-      }
-    },
-    {
-      "id": "WF-FAULT-008",
-      "title": "WF-FAULT-008 \u2014 An L2 release publishes its passing fault",
-      "explanation_text": "An L2 release publishes its passing fault matrix for the integrated adapter on every operating system and filesystem class it says it supports.",
-      "worked_example": "Claim Windows New Technology File System (NTFS) and Linux fourth extended filesystem (ext4) support, attach separate complete matrix results for both, and reject a release that supplies only the ext4 run.",
-      "evidence": [
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-fault-008-1",
-          "text": "wayfoundry check --release --claim L2 --platform windows-ntfs,linux-ext4 -> requires two complete passing fault matrices tied to their tested platform identities"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/conformance/CONFORMANCE_MATRIX.md"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L2",
-        "given": "Release metadata lists more supported operating-system/filesystem classes than its attached fault results cover.",
-        "when": "Release checking joins claims to matrix identities. The action is evaluated under the exact WF-FAULT-008 rule.",
-        "observe": "At least one supported class has no complete passing integrated-adapter matrix.",
-        "expect": "The L2 release claim is rejected for that advertised support set.",
-        "id": "WF-SCENARIO-EVIDENCE-FAULT-008",
-        "assertion_id": "WF-ASSERT-FAULT-008"
       }
     }
   ]

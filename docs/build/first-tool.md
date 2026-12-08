@@ -1,169 +1,211 @@
 ---
-title: Your first tool
-summary: Define a small read capability with a typed contract, narrow scope, and inspectable effect.
+title: Your First Tool
+summary: Step-by-step tutorial to scaffold, build, wire, and call a typed, scope-checked read tool in Wayfoundry.
 status: validated
 audience: first-time Wayfoundry tool author
 normative: false
 requirements: ["WF-TOOL-001", "WF-TOOL-004", "WF-SECURITY-001", "WF-CONVENTION-005", "WF-CLI-001", "WF-AUTHOR-032", "WF-AUTHOR-035", "WF-AUTHOR-038", "WF-AUTHOR-069", "WF-AUTHOR-070", "WF-AUTHOR-071"]
 ---
 
-# Your first tool
+# Your First Tool
 
-> **Explanatory, non-normative.** The authoring interface and commands shown are the specified, proposed design. No Wayfoundry runtime implementation exists yet, so the snippets are not presently executable.
+<div class="wf-prologue" markdown="1">
 
-## What is it?
+In this tutorial, you will build a typed, permission-checked **`read` tool** at `app/tools/github/get_issue/v1/` (compiled ID: `acme/tool/github/get-issue/v1`). Given a repository name and issue number, it fetches a clean summary of that GitHub issue through a clean adapter boundary.
 
-You will define the source package `app/tools/github/get_issue/v1`, whose derived identifier (ID) is `acme/tool/github/get-issue/v1`. It is a `read` tool that accepts a configured repository and issue number and returns a normalized issue snapshot. The tool declaration is short; its contract and scope carry the important meaning.
+After reading this guide, you will know:
 
-## Why does it exist?
+- Why external API calls belong in a Wayfoundry tool instead of inside a raw step function.
+- How to scaffold a tool package with `wayfoundry generate tool`.
+- How `contract.go`, `tool.go`, the `Adapter` interface, and `internal/adapters/` fit together.
+- How to compile the tool so Wayfoundry generates its typed binding, and how to invoke it safely from a graph with `flow.Uses(...)` and `tool.Call(...)`.
 
-Reading GitHub is domain input/output (I/O). A plain software development kit (SDK) call inside a node would hide validation, repository scope, credentials, effect classification, observation, and authorization. A tool makes that capability visible to the compiler and routes every invocation through the same guard.
+</div>
 
-## What do I write or configure?
+!!! info "Explanatory, non-normative"
+    This tutorial teaches tool creation step by step. Authoritative rules live in the [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-TOOL-*`, `WF-SECURITY-*`), [Authoring API](../reference/specification/AUTHORING_API.md) (`WF-AUTHOR-032`–`044`), and [Persistence and Recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md) (`WF-EFFECT-*`).
 
-### 1. Generate the package
+---
 
-The proposed command-line interface (CLI) command is:
+## 1. Why Wrap External Calls in a Tool?
 
-```shell
+Fetching a GitHub issue touches an outside network service. If a graph step simply imported a GitHub HTTP client and called it directly:
+
+- Reviewers could not see in the manifest which external repositories the graph touches.
+- Wayfoundry could not verify whether the action only reads data or mutates it.
+- Policy rules could not block unauthorized repositories or ask for human approval.
+- Credentials could accidentally leak into inputs, state, prompts, or event logs.
+
+Wrapping external calls behind a **tool** makes contract validation, scope normalization, policy checks, secret isolation, and event logging completely automatic.
+
+!!! tip "When You Do NOT Need a Tool"
+    Do not create a tool for pure string formatting, math, or domain calculations that make no external calls. Place ordinary pure Go helpers in `app/core/<domain>/` and call them directly from your step functions.
+
+---
+
+## 2. Step 1: Scaffold the Tool Package
+
+Use `wayfoundry generate tool` with the namespace (`github`), tool name (`get_issue`), effect class (`--effect read`), and major version (`--major 1`):
+
+```powershell
 wayfoundry generate tool github get_issue --effect read --major 1
 ```
 
-It creates `app/tools/github/get_issue/v1/` with `contract.go`, `adapter.go`, `tool.go`, and `tool_test.go`, plus the matching trusted adapter implementation directory.
+This creates `app/tools/github/get_issue/v1/` with three starter files:
 
-### 2. Define a narrow contract
+```text
+app/tools/github/get_issue/v1/
+├── contract.go     # Tool Input and Output structs
+├── tool.go         # Adapter interface, var Tool, and Run function
+└── tool_test.go    # Unit tests for this tool
+```
 
-The proposed application programming interface (API) uses ordinary bounded data shapes:
+Its compiled identity is derived automatically from `application_id` (`acme`), the namespace (`github`), the kebab-case tool name (`get-issue`), and the version (`v1`): **`acme/tool/github/get-issue/v1`**.
+
+---
+
+## 3. Step 2: Define Narrow Contracts (`contract.go`)
+
+Keep tool inputs narrow and specific — ask for a repository and issue number, never an arbitrary URL or raw shell command.
+
+Replace `app/tools/github/get_issue/v1/contract.go` with:
 
 ```go
-// Specified/proposed API; the runtime is not implemented yet.
+package getissue
+
 type Label struct {
-    Name string `json:"name" validate:"required,max=128"`
+	Name string `json:"name" validate:"required,max=128"`
 }
 
 type Input struct {
-    Repository string `json:"repository" validate:"required,resource_name"`
-    Number     int64  `json:"number" validate:"gte=1"`
+	Repository string `json:"repository" validate:"required,resource_name"`
+	Number     int    `json:"number" validate:"gte=1"`
 }
 
 type Output struct {
-    Number int64    `json:"number" validate:"gte=1"`
-    Title  string   `json:"title" validate:"max=500"`
-    Body   string   `json:"body" validate:"max=65536"`
-    Labels []Label `json:"labels" validate:"max=100"`
+	Number int     `json:"number" validate:"gte=1"`
+	Title  string  `json:"title" validate:"max=500"`
+	Body   string  `json:"body" validate:"max=65536"`
+	Labels []Label `json:"labels" validate:"max=100"`
 }
 ```
 
-Nested values validate from their own declared fields. The slice bounds the number of labels, while `Label.Name` bounds each label; Wayfoundry does not use a `dive` validator directive.
+Notice the `resource_name` tag on `Repository`: it enforces clean, normalized resource identifiers (such as `acme/wayfoundry`) and rejects path-traversal segments (`../`) or malformed percent-encoding before the tool ever runs.
 
-The input does not accept a credential, arbitrary API endpoint, or raw request. Repository scope is checked against trusted policy and execution context.
+---
 
-### 3. Declare and implement the tool
+## 4. Step 3: Declare the Tool and Its `Adapter` Interface (`tool.go`)
 
-The specified declaration and handler shapes are:
+An effectful tool has two parts inside `tool.go` (or you can place `Adapter` in an optional `adapter.go` file):
+
+1. **`type Adapter interface`** — the clean plug where your real GitHub SDK client connects at startup (and where a fake adapter plugs in during unit tests).
+2. **`var Tool` and `func Run`** — declares the effect (`tool.Read`), the parameterized resource scope (`tool.Scope(...)`), and how adapter results map to Wayfoundry's closed outcomes (`tool.OK`, `tool.Empty`, `tool.Fail`).
+
+Replace `app/tools/github/get_issue/v1/tool.go` with:
 
 ```go
-// Specified/proposed API; the runtime is not implemented yet.
-// Tool: Read one GitHub issue. Return a normalized issue or empty without mutating GitHub.
-var Tool = tool.Read[Input, Output](
-    Run,
-    tool.Scope("github:repository/{repository}/issues/{number}"),
-)
+package getissue
+
+import "github.com/dustinnoe/wayfoundry/wayfoundry/tool"
 
 type Adapter interface {
-    GetIssue(tool.Context, Input) (Output, bool, *tool.AdapterError)
+	GetIssue(tool.Context, Input) (Output, bool, *tool.AdapterError)
 }
+
+// Fetches one GitHub issue by repository and number without changing anything.
+var Tool = tool.Read[Input, Output](
+	Run,
+	tool.Scope("github:repository/{repository}/issues/{number}"),
+)
 
 func Run(ctx tool.Context, input Input) tool.Outcome[Output] {
-    out, found, problem := tool.Adapter[Adapter](ctx).GetIssue(ctx, input)
-    if problem != nil {
-        return tool.Fail[Output](problem.Failure())
-    }
-    if !found {
-        return tool.Empty[Output]()
-    }
-    return tool.OK(out)
+	out, found, problem := tool.Adapter[Adapter](ctx).GetIssue(ctx, input)
+	if problem != nil {
+		return tool.Fail[Output](problem.Failure())
+	}
+	if !found {
+		return tool.Empty[Output]()
+	}
+	return tool.OK(out)
 }
 ```
 
-The rigid `Tool:` comment supplies purpose and semantics. The resource template makes intended scope inspectable. `tool.Context` carries cancellation and stable operation metadata but no arbitrary client or secret getter. `tool.Adapter[Adapter]` returns the one typed provider port wired by trusted bootstrap. Public input remains ordinary validated data, and `Run` visibly maps the adapter response to the closed outcomes the compiler records.
+Look closely at `tool.Scope("github:repository/{repository}/issues/{number}")`:
 
-### 4. Bind it to an allowed graph
+- At compile time, Wayfoundry records the scope template in `manifest.gen.json` and checks that `{repository}` and `{number}` exist in `Input`.
+- At run time, before `Run` is called, Wayfoundry substitutes the validated values (for example, `github:repository/acme/wayfoundry/issues/42`), normalizes the scope, and evaluates it against `config/policies.yaml`.
 
-A Context Graph or Task Graph imports the tool's generated binding package (for example, as `getissue`), lists its exact-major reference through `flow.Uses(getissue.V1)`, and calls it with `tool.Call(ctx, getissue.V1, input)`. An Orchestrator does not call it directly. The compiler checks the binding; the runtime checks authority and scope again for each invocation.
+---
 
-`tool.Call` returns the opaque `tool.Outcome[Output]`, not `Output` directly. Read its closed status first. `Output()` returns `(output, true)` only for `ok` or `partial`; `Failure()` returns a value only for `partial`, `failed`, or `unknown`; and `Err()` is nil only for `ok`. A node that does not deliberately handle another status returns `Err()` unchanged, which preserves `empty`, `partial`, `failed`, or `unknown` for graph propagation:
+## 5. Step 4: Compile to Generate the Typed Binding
 
-```go
-result := tool.Call(ctx, getissue.V1, input)
-if result.Status() != tool.StatusOK {
-    return state, result.Err()
-}
-output, _ := result.Output() // StatusOK guarantees the value is present.
-state.Issue = output
-return state, nil
-```
+Run `wayfoundry compile`:
 
-### 5. Check and inspect
-
-```shell
+```powershell
 wayfoundry compile
-wayfoundry check
-wayfoundry manifest
-wayfoundry doctor
 ```
 
-Inspection shows tool identity/version, effect `read`, contract references, resource shape, graph bindings, and source location. `doctor` diagnoses configured adapters and dependencies without turning an unavailable provider into a successful tool call.
+Wayfoundry validates your tool and **automatically generates** `internal/wayfoundrygen/bindings/tools/github/get_issue/v1/binding.gen.go`, exporting the typed `getissue.V1` reference.
 
-## What does Wayfoundry guarantee?
+!!! note "Why Graphs Import the Generated Binding"
+    Graphs never import `app/tools/github/get_issue/v1` directly — they import `internal/wayfoundrygen/bindings/tools/github/get_issue/v1`. This lets the compiler guarantee that every tool call goes through Wayfoundry's runtime security gate.
 
-The declared effect appears in the canonical manifest and participates in category and policy checks. Input is validated before the handler, output/outcome before it crosses the boundary, and resource scope against trusted context. Provider credentials remain outside public input, graph state, prompts, normal results, and ordinary events.
+---
 
-The same checks apply when deterministic code or a model selects the tool. Calling the provider SDK from elsewhere does not become an alternative authorized path.
+## 6. Step 5: Wire the Concrete Adapter and Call the Tool from a Graph
 
-## What can fail?
+### 6.1 Implement the Real Client in `internal/adapters/`
 
-- The graph can lack a declared binding or authority.
-- Repository scope can reject the requested target.
-- Input can be malformed or the issue can be absent.
-- Provider authentication, rate limits, transport, or response validation can fail.
-- Event/evidence access can be redacted even when the call itself succeeds.
-- A read can become stale immediately after it is returned; provenance and time remain relevant.
-- Because the runtime is not implemented, current commands and imports exist only as specification fixtures.
+Put your concrete GitHub HTTP client and credential lookup in `internal/adapters/github/get_issue/v1/adapter.go` (implementing `getissue.Adapter`). At startup in `cmd/<service>/main.go`, pass your concrete adapters straight into `wayfoundrygen.Registry(adapters, providers)`. Credentials stay inside the adapter and never enter graph `Input`, `State`, prompts, or events.
 
-## Where is it specified?
+### 6.2 Declare and Call the Tool Inside a Context or Task Graph
 
-- [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md): `WF-TOOL-*`, `WF-SECURITY-*`, `WF-CLI-*`.
-- [Authoring API](../reference/specification/AUTHORING_API.md): exact proposed tool constructors, semantic-comment convention, outcome inference, invocation, and reconciliation APIs.
-- [Persistence and Recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md): `WF-EFFECT-*`.
-- [Application Conventions](../reference/specification/APPLICATION_CONVENTIONS.md): `WF-CONVENTION-*`, `WF-NAME-*`, `WF-GENERATOR-*`.
-- [Manifest, Events, and Inspection](../reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md): tool manifest and invocation-event fields.
-- [Tool outcome schema](../reference/schemas/tool-outcome.schema.json).
-
-### When the first tool is a write
-
-Use `tool.Write`, `tool.Communicate`, or `tool.Destroy` as applicable, then declare replay safety. The compiler includes uncertain completion for effectful tools automatically. For example, a write package whose `Input` includes a bounded `RequestID` can declare provider idempotency:
+In your graph's `graph.go`, declare the tool with `flow.Uses(...)`:
 
 ```go
-// Specified/proposed API; the runtime is not implemented yet.
-// Tool: Create one GitHub issue. Create at most one issue in the normalized repository scope.
-var Tool = tool.Write[Input, Output](
-    Run,
-    tool.Scope("github:repository/{repository}/issues"),
-    tool.Idempotency(func(in Input) string {
-        return in.Repository + ":" + in.RequestID
-    }),
+var Graph = flow.ContextGraph[Input, State, Output](
+	flow.Uses(getissue.V1),
+	flow.Chain(LoadIssue, flow.Finish(PresentIssue)),
 )
 ```
 
-Approval and idempotency solve different problems: approval authorizes an intended action; idempotency helps repeated attempts avoid duplicating that same action.
+Then invoke it inside `nodes.go` via `tool.Call`:
 
-### Terms used here
+```go
+func LoadIssue(ctx flow.NodeContext, state State) (State, error) {
+	result := tool.Call(ctx, getissue.V1, getissue.Input{
+		Repository: state.Repository,
+		Number:     state.Number,
+	})
+	if result.Status() != tool.StatusOK {
+		return state, result.Err()
+	}
+	output, _ := result.Output()
+	state.Issue = &output
+	return state, nil
+}
+```
 
-| Term | Meaning |
-| --- | --- |
-| Resource template | A structured description of the resource addressed by tool input. |
-| Scoped client | A provider client made available only with the authority needed for the invocation. |
-| Read effect | Domain access that does not request mutation. |
-| Tool outcome | Typed result carrying value/failure and, for effects, certainty about remote commitment. |
-| Binding | A graph’s declared dependency on a versioned tool. |
+---
+
+## 7. What Wayfoundry Guarantees — and What Can Fail
+
+### 7.1 Guarantees
+
+- The manifest records the tool's exact `read` effect, resource scope template, and contracts.
+- Only Context Graphs and Task Graphs that explicitly declare `flow.Uses(getissue.V1)` can invoke it (Orchestrators cannot call tools directly).
+- Wayfoundry validates `Input`, authorizes the normalized scope against policy, validates `Output`, records every attempt in the event log, and keeps credentials out of all logs and checkpoints.
+
+### 7.2 Failure Cases
+
+- **Missing declaration or wrong category:** Calling `getissue.V1` without `flow.Uses(getissue.V1)` or from an Orchestrator fails compilation.
+- **Policy denial:** Requesting a repository outside allowed scopes in `config/policies.yaml` stops before `Run` executes.
+- **Not found vs. failure:** A missing issue cleanly returns `tool.Empty[Output]()` (not an error), while a GitHub outage or rate limit returns `tool.Fail[Output](...)` with a structured retryable failure (up to 2 automatic retries for `read` tools).
+- **Missing adapter at startup:** Forgetting to bind `getissue.Adapter` in `wayfoundrygen.Registry(...)` fails startup cleanly.
+
+---
+
+## 8. Specification Reference and Next Steps
+
+- **Normative specifications:** [Wayfoundry Runtime Specification](../reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md) (`WF-TOOL-*`, `WF-SECURITY-*`), [Authoring API](../reference/specification/AUTHORING_API.md), [Persistence and Recovery](../reference/specification/PERSISTENCE_AND_RECOVERY.md) (`WF-EFFECT-*`), and [Application Conventions](../reference/specification/APPLICATION_CONVENTIONS.md).
+- **Continue reading:** Master write/communicate/destroy tools, idempotency, reconciliation, and approval previews in the [Tool Authoring Guide](tool-authoring.md), or explore all `flow` primitives in the [Graph Authoring Guide](graph-authoring.md).

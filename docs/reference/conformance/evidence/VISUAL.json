@@ -11,11 +11,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-001-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-visual-001-2",
           "text": "wayfoundry visualize docs/examples/issue-triage/fixtures/manifest.json --format mermaid|dot -> byte-stable outputs with all stable IDs in comments or attributes"
         }
       ],
@@ -38,15 +38,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-002-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-visual-002-3",
           "text": "visualization semantic snapshot for issue-triage -> instance/category groups, exact child links, write badge, approval kind, and join kind"
         }
       ],
@@ -69,11 +69,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/assets/viewer/viewer.js"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/assets/viewer/viewer.css"
+          "target": "docs/operate/run-viewer.md"
         }
       ],
       "scenario": {
@@ -95,19 +95,19 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/assets/viewer/viewer.js"
+          "target": "docs/operate/run-viewer.md"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-004-4",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-visual-004-4",
           "text": "historical parallel-prefix projection -> two current nodes and exact edge traversal count/first/last sequence labels"
         }
       ],
@@ -123,37 +123,6 @@
       }
     },
     {
-      "id": "WF-VISUAL-005",
-      "title": "WF-VISUAL-005 \u2014 A historical diagram folds only the event",
-      "explanation_text": "A historical diagram folds only the event prefix through its labelled sequence. Definition nodes that exist later stay visible as not yet visited rather than disappearing or appearing completed.",
-      "worked_example": "Render issue triage at sequence 20 using only events 1 through 20; issue creation remains visible from the manifest as not yet visited, and the overlay is labelled `as of sequence 20`.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-005-3",
-          "text": "wayfoundry visualize <golden-run-id> --at 20 -> labelled sequence-20 overlay with future definition nodes not-yet-visited"
-        }
-      ],
-      "scenario": {
-        "kind": "failure",
-        "level": "L1",
-        "given": "A historical view at sequence twenty incorporates an event from sequence twenty-one.",
-        "when": "The viewer rebuilds the run overlay for the requested boundary.",
-        "observe": "A future node appears visited before its first allowed event.",
-        "expect": "The view is rejected as an invalid historical projection.",
-        "id": "WF-SCENARIO-EVIDENCE-VISUAL-005",
-        "assertion_id": "WF-ASSERT-VISUAL-005"
-      }
-    },
-    {
       "id": "WF-VISUAL-006",
       "title": "WF-VISUAL-006 \u2014 Source links come directly from compiled source",
       "explanation_text": "Source links come directly from compiled source maps and stay repository-relative. A viewer never reverse-engineers filenames from definition IDs or guesses missing paths.",
@@ -161,11 +130,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-006-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-visual-006-2",
           "text": "visualization source-link vector with present then removed source-map entry -> exact recorded link then explicit missing-source state"
         }
       ],
@@ -188,11 +157,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-007-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-visual-007-2",
           "text": "visualization authorization vector for approval payload -> JSON, tooltip, and export expose the same authorized field set"
         }
       ],
@@ -215,7 +184,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "artifact",
@@ -223,7 +192,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-visual-008-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-visual-008-3",
           "text": "visualization layout-cache vector with two coordinate maps -> unchanged manifest/digest and cache key equal to definition_digest"
         }
       ],

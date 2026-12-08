@@ -11,11 +11,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-event-001-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-event-001-2",
           "text": "append-only correction vector -> update committed sequence rejected; later correction event appended at next gap-free sequence"
         }
       ],
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
@@ -64,7 +64,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -90,7 +90,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -112,7 +112,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -134,11 +134,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-event-006-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-event-006-2",
           "text": "execution-identity retry vector -> stable run attempt, new node_attempt_id, stable operation_id, contiguous operation_attempt"
         }
       ],
@@ -161,7 +161,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -183,7 +183,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
@@ -209,7 +209,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         }
       ],
       "scenario": {
@@ -231,7 +231,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -257,7 +257,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "planned_fixture",
@@ -305,15 +305,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-event-013-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-event-013-3",
           "text": "node.value_recorded plus private replay-record vector -> public key/kind/digest only and private binding to run, graph instance, node attempt, key, and digest"
         }
       ],
@@ -380,11 +380,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         }
       ],
       "scenario": {
@@ -406,11 +406,11 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/run-projection.json"
+          "target": "docs/reference/schemas/run-projection.schema.json"
         }
       ],
       "scenario": {
@@ -476,7 +476,7 @@
       "evidence": [
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-event-020-1",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-event-020-1",
           "text": "node-retry journal/projection vector -> immutable failed attempt, ready node projection, and new node_attempt_id for the next attempt"
         }
       ],
@@ -494,17 +494,17 @@
     {
       "id": "WF-EVENT-021",
       "title": "WF-EVENT-021 \u2014 Skipped describes a node that legitimately did",
-      "explanation_text": "Skipped describes a node that legitimately did not run because its Switch branch was not chosen. Cancelled, failed, and budget-exhausted nodes keep their actual terminal statuses, and skipped never becomes a graph result.",
+      "explanation_text": "`skipped` is legal only for work on a declared route that was not selected by a flow.Router node. It is not a graph outcome; cancelled, failed, or budget-exhausted work records its actual terminal status.",
       "worked_example": "Project the unselected Noop branch as skipped while the selected Create branch succeeds; then reject separate events that label a cancelled node or graph completion as skipped.",
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/manifest.json"
+          "target": "docs/reference/schemas/graph-manifest.schema.json"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/observability-and-visualization.md#evidence-vector-wf-event-021-2",
-          "text": "unselected Switch branch -> node skipped; cancelled node -> cancelled; graph outcome skipped -> rejected"
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-event-021-2",
+          "text": "unselected declared route -> node skipped; cancelled node -> cancelled; graph outcome skipped -> rejected"
         }
       ],
       "scenario": {
@@ -513,7 +513,7 @@
         "given": "A graph completion event declares skipped as its terminal outcome.",
         "when": "The graph state machine checks the closed outcome vocabulary.",
         "observe": "Skipped is a node state and not a legal graph result.",
-        "expect": "The completion event is rejected as an invalid transition.",
+        "expect": "skipped is legal only for unselected Router branches, while cancelled, failed, or budget-exhausted work records its actual terminal status.",
         "id": "WF-SCENARIO-EVIDENCE-EVENT-021",
         "assertion_id": "WF-ASSERT-EVENT-021"
       }
@@ -526,7 +526,7 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         },
         {
           "kind": "planned_fixture",

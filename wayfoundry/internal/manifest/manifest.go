@@ -1,0 +1,691 @@
+// Package manifest defines the canonical Wayfoundry 0.1 application manifest
+// matching docs/reference/schemas/graph-manifest.schema.json, semantic digest
+// calculation (WF-MANIFEST-028..031), and static topology/category validation (WF-FLOW-002).
+package manifest
+
+import (
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/dustinnoe/wayfoundry/wayfoundry"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
+)
+
+// ApplicationManifest is the root document emitted to internal/wayfoundrygen/manifest.gen.json.
+type ApplicationManifest struct {
+	SchemaVersion       string           `json:"schema_version"`
+	RuntimeSpecVersion  string           `json:"runtime_spec_version"`
+	CoreSpecVersion     string           `json:"core_spec_version"`
+	CoreSourceCommit    string           `json:"core_source_commit"`
+	ApplicationID       string           `json:"application_id"`
+	DefinitionDigest    string           `json:"definition_digest"`
+	ConfigurationDigest string           `json:"configuration_digest"`
+	BuildID             string           `json:"build_id,omitempty"`
+	Graphs              []GraphRecord    `json:"graphs"`
+	Tools               []ToolRecord     `json:"tools"`
+	Contracts           []ContractRecord `json:"contracts"`
+}
+
+// SourceLocation locates a declaration or prompt file inside the repository (WF-MANIFEST-012..015).
+type SourceLocation struct {
+	Path        string `json:"path"`
+	StartLine   int    `json:"start_line"`
+	StartColumn int    `json:"start_column"`
+	EndLine     int    `json:"end_line"`
+	EndColumn   int    `json:"end_column"`
+	Digest      string `json:"digest"`
+}
+
+// PublicContract records major version and canonical outcome behavior (WF-AUTHOR-049).
+type PublicContract struct {
+	MajorVersion     int               `json:"major_version"`
+	PossibleOutcomes []string          `json:"possible_outcomes"`
+	OutcomeBehavior  map[string]string `json:"outcome_behavior"`
+}
+
+// GraphLimits holds fully resolved finite limits for a graph (WF-MANIFEST-019).
+type GraphLimits struct {
+	WallClockMS int64 `json:"wall_clock_ms"`
+	Transitions int64 `json:"transitions"`
+	ModelCalls  int64 `json:"model_calls"`
+	ToolCalls   int64 `json:"tool_calls"`
+	Retries     int64 `json:"retries"`
+	Concurrency int64 `json:"concurrency"`
+}
+
+// RecoveryPolicy records checkpoint and resume policies derived from durability profile (WF-MANIFEST-020).
+type RecoveryPolicy struct {
+	CheckpointPolicy string `json:"checkpoint_policy"`
+	ResumePolicy     string `json:"resume_policy"`
+}
+
+// FieldMapping records one generated Input -> State field copy (WF-AUTHOR-060).
+type FieldMapping struct {
+	InputField string `json:"input_field"`
+	StateField string `json:"state_field"`
+}
+
+// InitializationRecord records either generated field mappings or an explicit Init node.
+type InitializationRecord struct {
+	Mode     string         `json:"mode"` // "generated" | "explicit"
+	Mappings []FieldMapping `json:"mappings,omitempty"`
+	Node     string         `json:"node,omitempty"`
+}
+
+// NodeRecord describes one executable work node in a graph (WF-MANIFEST-017).
+type NodeRecord struct {
+	NodeID              string          `json:"node_id"`
+	Kind                string          `json:"kind"`
+	Description         string          `json:"description,omitempty"`
+	Source              SourceLocation  `json:"source"`
+	UsesGraph           string          `json:"uses_graph,omitempty"`
+	UsesTool            string          `json:"uses_tool,omitempty"`
+	UsesModel           string          `json:"uses_model,omitempty"`
+	PromptSource        *SourceLocation `json:"prompt_source,omitempty"`
+	ModelViewSchema     string          `json:"model_view_schema,omitempty"`
+	ModelResponseSchema string          `json:"model_response_schema,omitempty"`
+	Reducer             string          `json:"reducer,omitempty"`
+}
+
+// EdgeRecord describes one authoritative directed edge in a graph.
+type EdgeRecord struct {
+	EdgeID   string `json:"edge_id"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	On       string `json:"on"`
+	RouteKey string `json:"route_key,omitempty"`
+	Label    string `json:"label,omitempty"`
+}
+
+// ParallelGroupRecord describes a Parallel fan-out/join region (WF-MANIFEST-033).
+type ParallelGroupRecord struct {
+	GroupID          string   `json:"group_id"`
+	ForkNode         string   `json:"fork_node"`
+	BranchEntryNodes []string `json:"branch_entry_nodes"`
+	JoinNode         string   `json:"join_node"`
+	EffectMode       string   `json:"effect_mode"`    // "pure_or_read" | "declared_independent"
+	Mode             string   `json:"mode,omitempty"` // "isolated"
+}
+
+// CollectionRecord describes a Collection fan-out/join region.
+type CollectionRecord struct {
+	CollectionID string `json:"collection_id"`
+	Selector     string `json:"selector"`
+	Key          string `json:"key"`
+	Item         string `json:"item"`
+	Join         string `json:"join"`
+	MaxItems     int64  `json:"max_items"`
+	EffectMode   string `json:"effect_mode"` // "pure_or_read" | "declared_independent"
+}
+
+// LoopRecord describes a bounded loop header (WF-FLOW-006).
+type LoopRecord struct {
+	LoopID    string `json:"loop_id"`
+	Header    string `json:"header"`
+	MaxVisits int64  `json:"max_visits"`
+}
+
+// GraphRecord describes one compiled graph in the manifest.
+type GraphRecord struct {
+	GraphID        string                `json:"graph_id"`
+	Category       string                `json:"category"`
+	MajorVersion   int                   `json:"major_version"`
+	PublicContract PublicContract        `json:"public_contract"`
+	Description    string                `json:"description,omitempty"`
+	Source         SourceLocation        `json:"source"`
+	InputSchema    string                `json:"input_schema"`
+	StateSchema    string                `json:"state_schema"`
+	OutputSchema   string                `json:"output_schema"`
+	EntryNode      string                `json:"entry_node"`
+	TerminalNodes  []string              `json:"terminal_nodes"`
+	Initialization InitializationRecord  `json:"initialization"`
+	Nodes          []NodeRecord          `json:"nodes"`
+	Edges          []EdgeRecord          `json:"edges"`
+	ParallelGroups []ParallelGroupRecord `json:"parallel_groups"`
+	Collections    []CollectionRecord    `json:"collections"`
+	Loops          []LoopRecord          `json:"loops"`
+	DeclaredGraphs []string              `json:"declared_graphs"`
+	DeclaredTools  []string              `json:"declared_tools"`
+	DeclaredModels []string              `json:"declared_models"`
+	Limits         GraphLimits           `json:"limits"`
+	Recovery       RecoveryPolicy        `json:"recovery"`
+}
+
+// ToolRecord describes one compiled tool in the manifest.
+type ToolRecord struct {
+	ToolID               string         `json:"tool_id"`
+	ToolDefinitionDigest string         `json:"tool_definition_digest,omitempty"`
+	MajorVersion         int            `json:"major_version"`
+	PublicContract       PublicContract `json:"public_contract"`
+	Description          string         `json:"description,omitempty"`
+	Source               SourceLocation `json:"source"`
+	InputSchema          string         `json:"input_schema"`
+	OutputSchema         string         `json:"output_schema"`
+	Effects              []string       `json:"effects"`
+	ResourceScopes       []string       `json:"resource_scopes"`
+	ApprovalRequired     bool           `json:"approval_required"`
+	RetryPolicy          string         `json:"retry_policy"`
+}
+
+// ContractRecord describes one compiled JSON Schema 2020-12 contract.
+type ContractRecord struct {
+	ContractID string `json:"contract_id"`
+	Kind       string `json:"kind"`
+	SchemaRef  string `json:"schema_ref"`
+	Version    string `json:"version"`
+	Digest     string `json:"digest"`
+}
+
+// Canonical outcome behavior tables (WF-AUTHOR-006, WF-AUTHOR-033, WF-MANIFEST-036..038).
+var GraphOutcomeBehavior = map[string]string{
+	"succeeded":           "The graph returned contract-valid Output through flow.Finish.",
+	"empty":               "The graph completed with no qualifying domain result and no ordinary failure.",
+	"failed":              "The graph ended with a structured failure and did not report success.",
+	"partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+	"outcome_unknown":     "The graph could not prove whether a reachable external effect completed.",
+}
+
+var ToolOutcomeBehavior = map[string]string{
+	"ok":      "The tool returned contract-valid Output and confirmed completion.",
+	"empty":   "The tool found no qualifying result and did not fail.",
+	"partial": "The tool returned partial Output together with a structured failure.",
+	"failed":  "The tool returned a structured failure and no Output.",
+	"unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success.",
+}
+
+// GraphOutcomeOrder is the canonical ordering for graph possible_outcomes (WF-MANIFEST-036).
+var GraphOutcomeOrder = []string{"succeeded", "empty", "failed", "partially_completed", "outcome_unknown"}
+
+// ToolOutcomeOrder is the canonical ordering for tool possible_outcomes (WF-MANIFEST-038).
+var ToolOutcomeOrder = []string{"ok", "empty", "partial", "failed", "unknown"}
+
+// BuildGraphPublicContract constructs a canonical PublicContract for a graph.
+func BuildGraphPublicContract(major int, outcomes map[string]bool) PublicContract {
+	var ordered []string
+	behavior := make(map[string]string)
+	for _, o := range GraphOutcomeOrder {
+		if outcomes[o] {
+			ordered = append(ordered, o)
+			behavior[o] = GraphOutcomeBehavior[o]
+		}
+	}
+	return PublicContract{
+		MajorVersion:     major,
+		PossibleOutcomes: ordered,
+		OutcomeBehavior:  behavior,
+	}
+}
+
+// BuildToolPublicContract constructs a canonical PublicContract for a tool.
+func BuildToolPublicContract(major int, effects []string) PublicContract {
+	outcomes := map[string]bool{
+		"ok":      true,
+		"empty":   true,
+		"partial": true,
+		"failed":  true,
+	}
+	for _, e := range effects {
+		if e == "write" || e == "communicate" || e == "destroy" {
+			outcomes["unknown"] = true
+		}
+	}
+	var ordered []string
+	behavior := make(map[string]string)
+	for _, o := range ToolOutcomeOrder {
+		if outcomes[o] {
+			ordered = append(ordered, o)
+			behavior[o] = ToolOutcomeBehavior[o]
+		}
+	}
+	return PublicContract{
+		MajorVersion:     major,
+		PossibleOutcomes: ordered,
+		OutcomeBehavior:  behavior,
+	}
+}
+
+// Canonicalize sorts top-level and set-like arrays per WF-MANIFEST-005 and WF-MANIFEST-009.
+func (m *ApplicationManifest) Canonicalize() {
+	sort.Slice(m.Graphs, func(i, j int) bool { return m.Graphs[i].GraphID < m.Graphs[j].GraphID })
+	sort.Slice(m.Tools, func(i, j int) bool { return m.Tools[i].ToolID < m.Tools[j].ToolID })
+	sort.Slice(m.Contracts, func(i, j int) bool { return m.Contracts[i].ContractID < m.Contracts[j].ContractID })
+	for i := range m.Graphs {
+		g := &m.Graphs[i]
+		sort.Strings(g.TerminalNodes)
+		sort.Strings(g.DeclaredGraphs)
+		sort.Strings(g.DeclaredTools)
+		sort.Strings(g.DeclaredModels)
+		if g.Initialization.Mode == "generated" {
+			sort.Slice(g.Initialization.Mappings, func(a, b int) bool {
+				return g.Initialization.Mappings[a].InputField < g.Initialization.Mappings[b].InputField
+			})
+		}
+		if g.Edges == nil {
+			g.Edges = []EdgeRecord{}
+		}
+		if g.ParallelGroups == nil {
+			g.ParallelGroups = []ParallelGroupRecord{}
+		}
+		if g.Collections == nil {
+			g.Collections = []CollectionRecord{}
+		}
+		if g.Loops == nil {
+			g.Loops = []LoopRecord{}
+		}
+		if g.DeclaredGraphs == nil {
+			g.DeclaredGraphs = []string{}
+		}
+		if g.DeclaredTools == nil {
+			g.DeclaredTools = []string{}
+		}
+		if g.DeclaredModels == nil {
+			g.DeclaredModels = []string{}
+		}
+	}
+	if m.Tools == nil {
+		m.Tools = []ToolRecord{}
+	}
+}
+
+// ComputeDefinitionDigest calculates SHA-256 over the RFC 8785 semantic projection
+// excluding description, label, build_id, Go source line/col ranges, and definition_digest (WF-MANIFEST-028..031).
+func (m *ApplicationManifest) ComputeDefinitionDigest() (string, error) {
+	// Build semantic projection without volatile/doc fields.
+	graphsProj := make([]map[string]any, 0, len(m.Graphs))
+	for _, g := range m.Graphs {
+		nodesProj := make([]map[string]any, 0, len(g.Nodes))
+		for _, n := range g.Nodes {
+			np := map[string]any{
+				"node_id": n.NodeID,
+				"kind":    n.Kind,
+			}
+			if n.UsesGraph != "" {
+				np["uses_graph"] = n.UsesGraph
+			}
+			if n.UsesTool != "" {
+				np["uses_tool"] = n.UsesTool
+			}
+			if n.UsesModel != "" {
+				np["uses_model"] = n.UsesModel
+			}
+			if n.PromptSource != nil {
+				np["prompt_digest"] = n.PromptSource.Digest
+				np["prompt_path"] = n.PromptSource.Path
+			}
+			if n.ModelViewSchema != "" {
+				np["model_view_schema"] = n.ModelViewSchema
+			}
+			if n.ModelResponseSchema != "" {
+				np["model_response_schema"] = n.ModelResponseSchema
+			}
+			if n.Reducer != "" {
+				np["reducer"] = n.Reducer
+			}
+			nodesProj = append(nodesProj, np)
+		}
+		edgesProj := make([]map[string]any, 0, len(g.Edges))
+		for _, e := range g.Edges {
+			ep := map[string]any{
+				"edge_id": e.EdgeID,
+				"from":    e.From,
+				"to":      e.To,
+				"on":      e.On,
+			}
+			if e.RouteKey != "" {
+				ep["route_key"] = e.RouteKey
+			}
+			edgesProj = append(edgesProj, ep)
+		}
+		gp := map[string]any{
+			"graph_id":        g.GraphID,
+			"category":        g.Category,
+			"major_version":   g.MajorVersion,
+			"public_contract": g.PublicContract,
+			"input_schema":    g.InputSchema,
+			"state_schema":    g.StateSchema,
+			"output_schema":   g.OutputSchema,
+			"entry_node":      g.EntryNode,
+			"terminal_nodes":  g.TerminalNodes,
+			"initialization":  g.Initialization,
+			"nodes":           nodesProj,
+			"edges":           edgesProj,
+			"parallel_groups": g.ParallelGroups,
+			"collections":     g.Collections,
+			"loops":           g.Loops,
+			"declared_graphs": g.DeclaredGraphs,
+			"declared_tools":  g.DeclaredTools,
+			"declared_models": g.DeclaredModels,
+			"limits":          g.Limits,
+			"recovery":        g.Recovery,
+		}
+		graphsProj = append(graphsProj, gp)
+	}
+
+	toolsProj := make([]map[string]any, 0, len(m.Tools))
+	for _, t := range m.Tools {
+		tp := map[string]any{
+			"tool_id":           t.ToolID,
+			"major_version":     t.MajorVersion,
+			"public_contract":   t.PublicContract,
+			"input_schema":      t.InputSchema,
+			"output_schema":     t.OutputSchema,
+			"effects":           t.Effects,
+			"resource_scopes":   t.ResourceScopes,
+			"approval_required": t.ApprovalRequired,
+			"retry_policy":      t.RetryPolicy,
+		}
+		toolsProj = append(toolsProj, tp)
+	}
+
+	proj := map[string]any{
+		"schema_version":       m.SchemaVersion,
+		"runtime_spec_version": m.RuntimeSpecVersion,
+		"core_spec_version":    m.CoreSpecVersion,
+		"core_source_commit":   m.CoreSourceCommit,
+		"application_id":       m.ApplicationID,
+		"graphs":               graphsProj,
+		"tools":                toolsProj,
+		"contracts":            m.Contracts,
+	}
+	digest, _, err := canon.DigestJSON(proj)
+	return digest, err
+}
+
+// ParseAndValidate strictly decodes a manifest JSON document and validates structural,
+// category, reachability, router exhaustiveness, and bounded-cycle invariants (WF-FLOW-002, WF-MANIFEST-016..020).
+func ParseAndValidate(raw []byte) (*ApplicationManifest, error) {
+	// Reject recursive topology trees explicitly (WF-FLOW-001, WF-MANIFEST-016).
+	val, err := canon.DecodeStrict(raw)
+	if err != nil {
+		return nil, fmt.Errorf("manifest JSON error: %w", err)
+	}
+	if obj, ok := val.(map[string]any); ok {
+		if gs, ok := obj["graphs"].([]any); ok {
+			for _, g := range gs {
+				if gobj, ok := g.(map[string]any); ok {
+					if _, hasTopo := gobj["topology"]; hasTopo {
+						return nil, fmt.Errorf("WF-FLOW-001: recursive topology trees are forbidden")
+					}
+				}
+			}
+		}
+	}
+
+	var m ApplicationManifest
+	if err := canon.DecodeStrictInto(raw, &m); err != nil {
+		return nil, fmt.Errorf("manifest schema error: %w", err)
+	}
+	if err := m.Validate(); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// Validate checks manifest versions, category rules, reachability, routers, parallel/collection boundaries, and bounded cycles.
+func (m *ApplicationManifest) Validate() error {
+	if m.SchemaVersion != wayfoundry.SpecVersion {
+		return fmt.Errorf("WF-CONFORMANCE-005: unsupported manifest schema_version %q", m.SchemaVersion)
+	}
+	if m.RuntimeSpecVersion != wayfoundry.SpecVersion {
+		return fmt.Errorf("WF-CONFORMANCE-005: unsupported runtime_spec_version %q", m.RuntimeSpecVersion)
+	}
+	if m.CoreSpecVersion != wayfoundry.CoreSpecVersion || m.CoreSourceCommit != wayfoundry.CoreSourceCommit {
+		return fmt.Errorf("WF-CONFORMANCE-005: incompatible core baseline %s@%s", m.CoreSpecVersion, m.CoreSourceCommit)
+	}
+	if len(m.Graphs) == 0 {
+		return fmt.Errorf("WF-GRAPH-005: manifest must contain at least one graph")
+	}
+
+	toolMap := make(map[string]ToolRecord, len(m.Tools))
+	for _, t := range m.Tools {
+		if _, dup := toolMap[t.ToolID]; dup {
+			return fmt.Errorf("WF-GRAPH-006: duplicate tool_id %q", t.ToolID)
+		}
+		toolMap[t.ToolID] = t
+	}
+	graphMap := make(map[string]GraphRecord, len(m.Graphs))
+	for _, g := range m.Graphs {
+		if _, dup := graphMap[g.GraphID]; dup {
+			return fmt.Errorf("WF-GRAPH-006: duplicate graph_id %q", g.GraphID)
+		}
+		graphMap[g.GraphID] = g
+	}
+
+	for _, g := range m.Graphs {
+		if err := validateGraph(g, graphMap, toolMap); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateGraph(g GraphRecord, graphs map[string]GraphRecord, tools map[string]ToolRecord) error {
+	// Category enforcement (WF-CATEGORY-001..003)
+	switch g.Category {
+	case "orchestrator":
+		if len(g.DeclaredTools) > 0 {
+			return fmt.Errorf("WF-CATEGORY-001: orchestrator %s must not declare tools", g.GraphID)
+		}
+		for _, cg := range g.DeclaredGraphs {
+			child, ok := graphs[cg]
+			if !ok {
+				return fmt.Errorf("WF-GRAPH-006: undeclared child graph %s in %s", cg, g.GraphID)
+			}
+			if child.Category != "context" && child.Category != "task" {
+				return fmt.Errorf("WF-CATEGORY-001: orchestrator %s cannot call %s (%s)", g.GraphID, cg, child.Category)
+			}
+		}
+	case "context":
+		for _, cg := range g.DeclaredGraphs {
+			child, ok := graphs[cg]
+			if !ok {
+				return fmt.Errorf("WF-GRAPH-006: undeclared child graph %s in %s", cg, g.GraphID)
+			}
+			if child.Category != "context" {
+				return fmt.Errorf("WF-CATEGORY-002: context graph %s cannot call %s (%s)", g.GraphID, cg, child.Category)
+			}
+		}
+		for _, tid := range g.DeclaredTools {
+			t, ok := tools[tid]
+			if !ok {
+				return fmt.Errorf("WF-GRAPH-006: undeclared tool %s in %s", tid, g.GraphID)
+			}
+			for _, eff := range t.Effects {
+				if eff != "pure" && eff != "read" {
+					return fmt.Errorf("WF-CATEGORY-002: context graph %s cannot bind %s effect via %s", g.GraphID, eff, tid)
+				}
+			}
+		}
+	case "task":
+		for _, cg := range g.DeclaredGraphs {
+			child, ok := graphs[cg]
+			if !ok {
+				return fmt.Errorf("WF-GRAPH-006: undeclared child graph %s in %s", cg, g.GraphID)
+			}
+			if child.Category != "context" {
+				return fmt.Errorf("WF-CATEGORY-003: task %s cannot call %s (%s)", g.GraphID, cg, child.Category)
+			}
+		}
+	default:
+		return fmt.Errorf("WF-GRAPH-004: invalid graph category %q", g.Category)
+	}
+
+	nodeMap := make(map[string]NodeRecord, len(g.Nodes))
+	for _, n := range g.Nodes {
+		if _, dup := nodeMap[n.NodeID]; dup {
+			return fmt.Errorf("WF-GRAPH-006: duplicate node_id %s", n.NodeID)
+		}
+		nodeMap[n.NodeID] = n
+	}
+	if _, ok := nodeMap[g.EntryNode]; !ok {
+		return fmt.Errorf("WF-GRAPH-005: entry_node %s missing from nodes", g.EntryNode)
+	}
+	if len(g.TerminalNodes) == 0 {
+		return fmt.Errorf("WF-GRAPH-005: graph %s has no terminal nodes", g.GraphID)
+	}
+
+	outEdges := make(map[string][]EdgeRecord)
+	for _, e := range g.Edges {
+		if _, ok := nodeMap[e.From]; !ok {
+			return fmt.Errorf("WF-GRAPH-006: edge %s source %s not found", e.EdgeID, e.From)
+		}
+		if _, ok := nodeMap[e.To]; !ok {
+			return fmt.Errorf("WF-GRAPH-006: edge %s target %s not found", e.EdgeID, e.To)
+		}
+		if nodeMap[e.From].Kind == "finish" {
+			return fmt.Errorf("WF-FLOW-001: terminal finish node %s cannot have outgoing edge %s", e.From, e.EdgeID)
+		}
+		outEdges[e.From] = append(outEdges[e.From], e)
+	}
+
+	// Validate routers have unique literal routes and exactly one Default edge (WF-DSL-007, WF-FLOW-003).
+	for _, n := range g.Nodes {
+		if n.Kind == "router" {
+			seenKeys := make(map[string]bool)
+			defCount := 0
+			for _, e := range outEdges[n.NodeID] {
+				switch e.On {
+				case "route":
+					if e.RouteKey == "" {
+						return fmt.Errorf("WF-DSL-007: router %s route edge missing route_key", n.NodeID)
+					}
+					if seenKeys[e.RouteKey] {
+						return fmt.Errorf("WF-DSL-007: router %s duplicate route_key %q", n.NodeID, e.RouteKey)
+					}
+					seenKeys[e.RouteKey] = true
+				case "default":
+					defCount++
+				default:
+					return fmt.Errorf("WF-DSL-007: router %s has invalid edge trigger %q", n.NodeID, e.On)
+				}
+			}
+			if defCount != 1 {
+				return fmt.Errorf("WF-DSL-007: router %s must have exactly 1 default edge, got %d", n.NodeID, defCount)
+			}
+		}
+	}
+
+	// Validate loop bounds (WF-FLOW-006)
+	loopHeaders := make(map[string]bool)
+	for _, l := range g.Loops {
+		if l.MaxVisits < 1 || l.MaxVisits > 256 {
+			return fmt.Errorf("WF-FLOW-006: loop %s max_visits %d outside 1..256", l.LoopID, l.MaxVisits)
+		}
+		if _, ok := nodeMap[l.Header]; !ok {
+			return fmt.Errorf("WF-FLOW-006: loop %s header %s not found", l.LoopID, l.Header)
+		}
+		loopHeaders[l.Header] = true
+	}
+
+	// Reachability from entry_node (WF-GRAPH-005, WF-GRAPH-006)
+	visited := make(map[string]bool)
+	queue := []string{g.EntryNode}
+	visited[g.EntryNode] = true
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, e := range outEdges[cur] {
+			if !visited[e.To] {
+				visited[e.To] = true
+				queue = append(queue, e.To)
+			}
+		}
+		// Include collection implicit edges (selector -> item -> join)
+		for _, c := range g.Collections {
+			if cur == c.Selector {
+				for _, target := range []string{c.Item, c.Join} {
+					if target != "" && !visited[target] {
+						visited[target] = true
+						queue = append(queue, target)
+					}
+				}
+			}
+			if cur == c.Item && c.Join != "" && !visited[c.Join] {
+				visited[c.Join] = true
+				queue = append(queue, c.Join)
+			}
+		}
+	}
+	for _, n := range g.Nodes {
+		if !visited[n.NodeID] {
+			return fmt.Errorf("WF-GRAPH-006: unreachable node %s in %s", n.NodeID, g.GraphID)
+		}
+	}
+	reachableTerminal := false
+	for _, tn := range g.TerminalNodes {
+		if visited[tn] {
+			reachableTerminal = true
+			break
+		}
+	}
+	if !reachableTerminal {
+		return fmt.Errorf("WF-GRAPH-005: no terminal node reachable in %s", g.GraphID)
+	}
+
+	// Cycle check after removing declared bounded loop headers (WF-FLOW-006)
+	color := make(map[string]int) // 0=white, 1=gray, 2=black
+	var dfs func(u string) error
+	dfs = func(u string) error {
+		color[u] = 1
+		for _, e := range outEdges[u] {
+			if loopHeaders[e.To] {
+				// Back-edge crossing a declared bounded loop header is permitted.
+				continue
+			}
+			if color[e.To] == 1 {
+				return fmt.Errorf("WF-FLOW-006: unbounded cycle detected involving %s -> %s in %s", u, e.To, g.GraphID)
+			}
+			if color[e.To] == 0 {
+				if err := dfs(e.To); err != nil {
+					return err
+				}
+			}
+		}
+		color[u] = 2
+		return nil
+	}
+	for _, n := range g.Nodes {
+		if color[n.NodeID] == 0 {
+			if err := dfs(n.NodeID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// FindGraph returns the GraphRecord for graphID.
+func (m *ApplicationManifest) FindGraph(graphID string) (GraphRecord, bool) {
+	for _, g := range m.Graphs {
+		if g.GraphID == graphID {
+			return g, true
+		}
+	}
+	return GraphRecord{}, false
+}
+
+// FindTool returns the ToolRecord for toolID.
+func (m *ApplicationManifest) FindTool(toolID string) (ToolRecord, bool) {
+	for _, t := range m.Tools {
+		if t.ToolID == toolID {
+			return t, true
+		}
+	}
+	return ToolRecord{}, false
+}
+
+// NodeShortName returns the <node_name> suffix after '#' from a canonical node_id.
+func NodeShortName(nodeID string) string {
+	if _, name, ok := strings.Cut(nodeID, "#"); ok {
+		return name
+	}
+	return nodeID
+}
+
+// MarshalPretty returns deterministic indented JSON for manifest.gen.json.
+func (m *ApplicationManifest) MarshalPretty() ([]byte, error) {
+	m.Canonicalize()
+	return json.MarshalIndent(m, "", "  ")
+}

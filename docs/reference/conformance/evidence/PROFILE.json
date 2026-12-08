@@ -15,7 +15,7 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-001-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-profile-001-2",
           "text": "wayfoundry conformance profile --level L1 --case process-loss -> exit 0 with resume=unsupported and prior_artifact_read=not_found"
         }
       ],
@@ -38,15 +38,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/checkpoints.json"
+          "target": "docs/reference/schemas/checkpoint.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/events.json"
+          "target": "docs/reference/schemas/event-envelope.schema.json"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/fixtures/approval-record.json"
+          "target": "docs/reference/schemas/approval-record.schema.json"
         }
       ],
       "scenario": {
@@ -68,15 +68,15 @@
       "evidence": [
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/application.yaml"
+          "target": "docs/examples/issue-triage/config/application.yaml"
         },
         {
           "kind": "artifact",
-          "target": "docs/examples/issue-triage/source/config/environments/development.yaml"
+          "target": "docs/examples/issue-triage/README.md"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-003-3",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-profile-003-3",
           "text": "wayfoundry conformance fault --profile L2 --metadata sqlite --artifacts filesystem -> passing matrix tied to the tested adapter versions and topology"
         }
       ],
@@ -95,7 +95,7 @@
       "id": "WF-PROFILE-004",
       "title": "WF-PROFILE-004 \u2014 Version 0 1 deliberately stops at one",
       "explanation_text": "Version 0.1 deliberately stops at one active recoverable runtime and does not present distributed coordination or global effect certainty as solved.",
-      "worked_example": "Attempt to declare an L3 capability with multi-active schedulers and show release checking rejects the claim because no lease, fencing, queue, or distributed fault evidence exists.",
+      "worked_example": "Attempt to declare multi-active distributed scheduling and show release checking rejects the claim because Wayfoundry 0.1 is single-process only.",
       "evidence": [
         {
           "kind": "artifact",
@@ -103,14 +103,14 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-004-2",
-          "text": "wayfoundry check --release --claim L3 -> exit nonzero with capability_not_supported"
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-profile-004-2",
+          "text": "wayfoundry check --release --claim distributed -> exit nonzero with capability_not_supported"
         }
       ],
       "scenario": {
         "kind": "failure",
         "level": "L2",
-        "given": "A capability statement requests L3 or describes multi-active scheduling as supported.",
+        "given": "A capability statement requests multi-active distributed scheduling as supported.",
         "when": "Release conformance evaluates the 0.1 profile and its evidence set.",
         "observe": "No distributed lease, fencing, durable queue, rolling-run migration, or multi-worker fault record is available.",
         "expect": "The claim is rejected rather than weakened into an untested promise.",
@@ -122,7 +122,7 @@
       "id": "WF-PROFILE-005",
       "title": "WF-PROFILE-005 \u2014 Operators and readers can tell which durability",
       "explanation_text": "Operators and readers can tell which durability promise applies because build information and each run identify L1 or L2, and unknown profiles stop startup.",
-      "worked_example": "Start with durability L2 and inspect build/run records for L2, then change the value to L3 and observe startup fail before accepting work.",
+      "worked_example": "Start with durability L2 and inspect build/run records for L2, then change the value to an unsupported profile name and observe startup fail before accepting work.",
       "evidence": [
         {
           "kind": "artifact",
@@ -130,13 +130,13 @@
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-005-2",
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-profile-005-2",
           "text": "runtime build information plus an accepted run record under L1 or L2 -> both repeat the selected durability profile"
         },
         {
           "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-005-3",
-          "text": "wayfoundry start --durability L3 -> exit nonzero with unsupported_profile before scheduler startup"
+          "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-profile-005-3",
+          "text": "wayfoundry start --durability unsupported -> exit nonzero with unsupported_profile before scheduler startup"
         }
       ],
       "scenario": {
@@ -148,37 +148,6 @@
         "expect": "Startup fails with a stable unsupported-profile error; supported runs repeat their actual profile.",
         "id": "WF-SCENARIO-EVIDENCE-PROFILE-005",
         "assertion_id": "WF-ASSERT-PROFILE-005"
-      }
-    },
-    {
-      "id": "WF-PROFILE-006",
-      "title": "WF-PROFILE-006 \u2014 PostgreSQL plus object storage is the production-shaped",
-      "explanation_text": "PostgreSQL plus object storage is the production-shaped L2 pair, but changing storage technology neither changes recovery meaning nor creates distributed execution.",
-      "worked_example": "Run the same recovery vector once on SQLite/filesystem and once on PostgreSQL/object storage and compare terminal projection, operation identities, and event order.",
-      "evidence": [
-        {
-          "kind": "artifact",
-          "target": "docs/reference/schemas/application-config.schema.json"
-        },
-        {
-          "kind": "artifact",
-          "target": "docs/reference/conformance/SCENARIO_CATALOG.json"
-        },
-        {
-          "kind": "proposed_input_output",
-          "target": "docs/operate/recovery.md#evidence-vector-wf-profile-006-3",
-          "text": "wayfoundry conformance compare --baseline sqlite-filesystem --candidate postgres-object -> equivalent L2 semantic report"
-        }
-      ],
-      "scenario": {
-        "kind": "acceptance",
-        "level": "L2",
-        "given": "A production deployment selects the closed PostgreSQL and object-storage pair.",
-        "when": "The adapter pair passes the integrated L2 semantic and fault vectors.",
-        "observe": "Recovered state, effect certainty, approval behavior, and journal order match the local baseline.",
-        "expect": "The capability statement says L2 and does not imply L3 or multi-active scheduling.",
-        "id": "WF-SCENARIO-EVIDENCE-PROFILE-006",
-        "assertion_id": "WF-ASSERT-PROFILE-006"
       }
     }
   ]

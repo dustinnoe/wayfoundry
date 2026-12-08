@@ -20,11 +20,21 @@
     "redaction"
   ],
   "properties": {
-    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
-    "event_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "run_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-    "sequence": { "$ref": "common.schema.json#/$defs/ijson_uint" },
-    "occurred_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "event_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "run_id": {
+      "$ref": "common.schema.json#/$defs/uuid_v7"
+    },
+    "sequence": {
+      "$ref": "common.schema.json#/$defs/ijson_uint"
+    },
+    "occurred_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
     "type": {
       "enum": [
         "run.created",
@@ -56,18 +66,34 @@
         "observation.gap"
       ]
     },
-    "subject": { "$ref": "common.schema.json#/$defs/subject" },
+    "subject": {
+      "$ref": "common.schema.json#/$defs/subject"
+    },
     "execution": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "graph_id": { "$ref": "common.schema.json#/$defs/graph_id" },
-        "node_id": { "$ref": "common.schema.json#/$defs/node_id" },
-        "tool_id": { "$ref": "common.schema.json#/$defs/tool_id" },
-        "graph_instance_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "node_attempt_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "model_call_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        "operation_id": { "$ref": "common.schema.json#/$defs/uuid_v7" },
+        "graph_id": {
+          "$ref": "common.schema.json#/$defs/graph_id"
+        },
+        "node_id": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        },
+        "tool_id": {
+          "$ref": "common.schema.json#/$defs/tool_id"
+        },
+        "graph_instance_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "node_attempt_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "model_call_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "operation_id": {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
         "attempt": {
           "type": "integer",
           "minimum": 1,
@@ -75,26 +101,44 @@
         }
       }
     },
-    "data": { "type": "object" },
+    "data": {
+      "type": "object"
+    },
     "causation_event_id": {
       "oneOf": [
-        { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        { "type": "null" }
+        {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        {
+          "type": "null"
+        }
       ]
     },
     "correlation_id": {
       "oneOf": [
-        { "$ref": "common.schema.json#/$defs/uuid_v7" },
-        { "type": "null" }
+        {
+          "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        {
+          "type": "null"
+        }
       ]
     },
     "redaction": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["classification", "redacted_fields"],
+      "required": [
+        "classification",
+        "redacted_fields"
+      ],
       "properties": {
         "classification": {
-          "enum": ["public", "internal", "confidential", "restricted"]
+          "enum": [
+            "public",
+            "internal",
+            "confidential",
+            "restricted"
+          ]
         },
         "redacted_fields": {
           "type": "array",
@@ -108,32 +152,538 @@
     }
   },
   "allOf": [
-    { "if": { "properties": { "type": { "const": "run.created" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/run_created" } } } },
-    { "if": { "properties": { "type": { "const": "run.started" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/run_started" } } } },
-    { "if": { "properties": { "type": { "const": "run.status_changed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/run_status_changed" } } } },
-    { "if": { "properties": { "type": { "const": "run.completed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/run_completed" } } } },
-    { "if": { "properties": { "type": { "const": "graph.started" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/graph_started" } } } },
-    { "if": { "properties": { "type": { "const": "graph.completed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/graph_completed" } } } },
-    { "if": { "properties": { "type": { "const": "node.ready" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/node_ready" } } } },
-    { "if": { "properties": { "type": { "const": "node.started" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/node_started" } } } },
-    { "if": { "properties": { "type": { "const": "node.value_recorded" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/node_value_recorded" } } } },
-    { "if": { "properties": { "type": { "const": "node.retry_scheduled" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/node_retry_scheduled" } } } },
-    { "if": { "properties": { "type": { "const": "node.completed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/node_completed" } } } },
-    { "if": { "properties": { "type": { "const": "edge.traversed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/edge_traversed" } } } },
-    { "if": { "properties": { "type": { "const": "model.started" } }, "required": ["type"] }, "then": { "properties": { "execution": { "required": ["graph_id", "node_id", "graph_instance_id", "node_attempt_id", "model_call_id", "attempt"] }, "data": { "$ref": "event-data.schema.json#/$defs/model_started" } } } },
-    { "if": { "properties": { "type": { "const": "model.completed" } }, "required": ["type"] }, "then": { "properties": { "execution": { "required": ["graph_id", "node_id", "graph_instance_id", "node_attempt_id", "model_call_id", "attempt"] }, "data": { "$ref": "event-data.schema.json#/$defs/model_completed" } } } },
-    { "if": { "properties": { "type": { "const": "tool.authorization_decided" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/tool_authorization_decided" } } } },
-    { "if": { "properties": { "type": { "const": "approval.requested" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/approval_requested" } } } },
-    { "if": { "properties": { "type": { "const": "approval.decided" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/approval_decided" } } } },
-    { "if": { "properties": { "type": { "const": "effect.intent_recorded" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/effect_intent_recorded" } } } },
-    { "if": { "properties": { "type": { "const": "effect.started" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/effect_started" } } } },
-    { "if": { "properties": { "type": { "const": "effect.completed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/effect_completed" } } } },
-    { "if": { "properties": { "type": { "const": "effect.reconciliation_started" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/effect_reconciliation_started" } } } },
-    { "if": { "properties": { "type": { "const": "effect.reconciliation_completed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/effect_reconciliation_completed" } } } },
-    { "if": { "properties": { "type": { "const": "checkpoint.committed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/checkpoint_committed" } } } },
-    { "if": { "properties": { "type": { "const": "artifact.committed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/artifact_committed" } } } },
-    { "if": { "properties": { "type": { "const": "recovery.started" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/recovery_started" } } } },
-    { "if": { "properties": { "type": { "const": "recovery.completed" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/recovery_completed" } } } },
-    { "if": { "properties": { "type": { "const": "observation.gap" } }, "required": ["type"] }, "then": { "properties": { "data": { "$ref": "event-data.schema.json#/$defs/observation_gap" } } } }
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "run.created"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/run_created"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "run.started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/run_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "run.status_changed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/run_status_changed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "run.completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/run_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "graph.started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/graph_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "graph.completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/graph_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "node.ready"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/node_ready"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "node.started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/node_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "node.value_recorded"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/node_value_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "node.retry_scheduled"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/node_retry_scheduled"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "node.completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/node_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "edge.traversed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/edge_traversed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "model.started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "required": [
+              "graph_id",
+              "node_id",
+              "graph_instance_id",
+              "node_attempt_id",
+              "model_call_id",
+              "attempt"
+            ]
+          },
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/model_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "model.completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "required": [
+              "graph_id",
+              "node_id",
+              "graph_instance_id",
+              "node_attempt_id",
+              "model_call_id",
+              "attempt"
+            ]
+          },
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/model_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "tool.authorization_decided"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/tool_authorization_decided"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "approval.requested"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/approval_requested"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "approval.decided"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/approval_decided"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "effect.intent_recorded"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/effect_intent_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "effect.started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/effect_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "effect.completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/effect_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "effect.reconciliation_started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/effect_reconciliation_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "effect.reconciliation_completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/effect_reconciliation_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "checkpoint.committed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/checkpoint_committed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "artifact.committed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/artifact_committed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "recovery.started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/recovery_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "recovery.completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/recovery_completed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "observation.gap"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "event-data.schema.json#/$defs/observation_gap"
+          }
+        }
+      }
+    }
   ]
 }
