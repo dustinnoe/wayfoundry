@@ -78,8 +78,10 @@ type RunRecord struct {
 	ApplicationID       string               `json:"application_id"`
 	RuntimeSpecVersion  string               `json:"runtime_spec_version"`
 	CoreSourceCommit    string               `json:"core_source_commit"`
-	DefinitionDigest    string               `json:"definition_digest"`
-	ConfigurationDigest string               `json:"configuration_digest"`
+	DefinitionDigest         string               `json:"definition_digest"`
+	GraphDefinitionDigest    string               `json:"graph_definition_digest,omitempty"`
+	ConfigurationDigest      string               `json:"configuration_digest"`
+	GraphConfigurationDigest string               `json:"graph_configuration_digest,omitempty"`
 	BuildID             string               `json:"build_id,omitempty"`
 	Status              string               `json:"status"`
 	Principal           config.Principal     `json:"principal"`
@@ -110,8 +112,10 @@ type Checkpoint struct {
 	LastEventID         string               `json:"last_event_id"`
 	CommittedAt         string               `json:"committed_at"`
 	RunStatus           string               `json:"run_status"`
-	DefinitionDigest    string               `json:"definition_digest"`
-	ConfigurationDigest string               `json:"configuration_digest"`
+	DefinitionDigest         string               `json:"definition_digest"`
+	GraphDefinitionDigest    string               `json:"graph_definition_digest,omitempty"`
+	ConfigurationDigest      string               `json:"configuration_digest"`
+	GraphConfigurationDigest string               `json:"graph_configuration_digest,omitempty"`
 	BuildID             string               `json:"build_id,omitempty"`
 	DefinitionPins      []DefinitionPin      `json:"definition_pins"`
 	Positions           []GraphPosition      `json:"positions"`

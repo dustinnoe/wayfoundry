@@ -46,17 +46,10 @@ func OpenSQLite(dbPath, artifactRoot string, readOnly bool) (*SQLiteStore, error
 	var lockFile *os.File
 	lockPath := dbPath + ".lock"
 	if !readOnly {
-		lf, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		lf, err := acquireOwnerLock(lockPath)
 		if err != nil {
-			if errors.Is(err, os.ErrExist) {
-				// Check if lock file is stale (process no longer alive? In single-host 0.1, caller releases on Close;
-				// return ErrStoreLocked to enforce WF-PERSIST-010).
-				return nil, fmt.Errorf("%w: %s", ErrStoreLocked, lockPath)
-			}
-			return nil, fmt.Errorf("acquire owner lock: %w", err)
+			return nil, err
 		}
-		_, _ = fmt.Fprintf(lf, "pid=%d\n", os.Getpid())
-		_ = lf.Sync()
 		lockFile = lf
 	}
 
@@ -67,8 +60,7 @@ func OpenSQLite(dbPath, artifactRoot string, readOnly bool) (*SQLiteStore, error
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		if lockFile != nil {
-			_ = lockFile.Close()
-			_ = os.Remove(lockPath)
+			_ = releaseOwnerLock(lockFile)
 		}
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
@@ -295,8 +287,7 @@ func (s *SQLiteStore) Close() error {
 		s.db = nil
 	}
 	if s.lockFile != nil {
-		_ = s.lockFile.Close()
-		_ = os.Remove(s.lockPath)
+		_ = releaseOwnerLock(s.lockFile)
 		s.lockFile = nil
 	}
 	return firstErr

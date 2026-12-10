@@ -121,6 +121,7 @@ func makeManifest(appID string, durability string, graphs []manifest.GraphRecord
 		Contracts:           contracts,
 	}
 	m.Canonicalize()
+	_ = m.PopulateToolDefinitionDigests()
 	dig, _ := m.ComputeDefinitionDigest()
 	m.DefinitionDigest = dig
 	return m

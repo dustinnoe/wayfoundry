@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WayFoundry — Graph-Native Execution Control Plane for AI Agents</title>
+  <meta name="description" content="WayFoundry is a graph-native execution control plane for AI agents: define readable, composable Go workflows and execute them in a durable runtime designed to enforce authority, govern side effects, bind human approvals, and leave inspectable execution records.">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="bg-field" aria-hidden="true"></canvas>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="page-shell">
+    <!-- Sticky Navigation -->
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="#top" aria-label="WayFoundry Home">
+          <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#0b1526" stroke="#1e3a52" stroke-width="2"/>
+            <path d="M18 20 C26 20, 26 32, 34 32" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M18 44 C26 44, 26 32, 34 32" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M34 32 L47 32" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="17" cy="20" r="4.8" fill="#0b1526" stroke="#5eead4" stroke-width="2.5"/>
+            <circle cx="17" cy="44" r="4.8" fill="#0b1526" stroke="#38bdf8" stroke-width="2.5"/>
+            <circle cx="34" cy="32" r="5.2" fill="#2dd4bf"/>
+            <rect x="44" y="26.5" width="11" height="11" rx="3" fill="#0b1526" stroke="#fbbf24" stroke-width="2.5"/>
+          </svg>
+          <span>WayFoundry</span>
+          <span class="brand-pill">0.1.0-draft</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a class="nav-link" href="#layers">How It Works</a>
+          <a class="nav-link" href="#playground">Live Graph</a>
+          <a class="nav-link" href="#architecture">Boundaries</a>
+          <a class="nav-link" href="#dsl">Go DSL</a>
+          <a class="nav-link" href="#guarantees">Guarantees</a>
+          <a class="nav-link" href="#quickstart">Quickstart</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a class="btn btn-ghost btn-sm" href="https://github.com/dustinnoe/wayfoundry" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.07.79 2.15v3.19c0 .31.21.66.79.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            GitHub
+          </a>
+          <a class="btn btn-primary btn-sm" href="./docs/">
+            Docs &amp; Guides
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container">
+          <div class="hero-eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Graph-Native Execution Control Plane for AI Agents
+          </div>
+          <h1>
+            Build agent workflows you can <span class="text-gradient">understand, govern, and trust.</span>
+          </h1>
+          <p class="hero-sub">
+            WayFoundry combines a readable Go graph language with governed execution semantics and durable runtime infrastructure.
+            Express how agents gather context, decide, and act&mdash;while enforcing authority, binding human approvals to exact operations,
+            recovering across interruptions, and recording an inspectable execution history.
+          </p>
+
+          <div class="hero-ctas">
+            <a class="btn btn-primary btn-lg" href="./docs/">
+              Explore Docs &amp; Guides
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+            <button type="button" class="btn btn-secondary btn-lg" id="hero-run-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              Run Interactive Graph
+            </button>
+            <a class="btn btn-ghost btn-lg" href="./docs/examples/issue-triage/">
+              Issue Triage Tutorial
+            </a>
+          </div>
+
+          <div class="hero-cmd-bar" role="region" aria-label="Quick CLI command">
+            <span class="hero-cmd-prompt">$</span>
+            <code class="hero-cmd-text" id="hero-cmd">wayfoundry compile --repo docs/examples/issue-triage &amp;&amp; wayfoundry run acme/orchestrator/issue-triage/v1 --wait</code>
+            <button type="button" class="btn btn-ghost btn-sm" data-copy-target="hero-cmd">Copy</button>
+          </div>
+
+          <div class="hero-metrics">
+            <div class="metric-chip">
+              <strong>Readable by design</strong>
+              <span>Explicit, typed Go graphs that show how the agent works before you run it</span>
+            </div>
+            <div class="metric-chip">
+              <strong>Governed by construction</strong>
+              <span>Effect boundaries, default-deny policies &amp; action-bound <code class="mono">binding_digest</code> approvals</span>
+            </div>
+            <div class="metric-chip">
+              <strong>Durable in operation</strong>
+              <span>SQLite WAL checkpoints, crash recovery, idempotency &amp; explicit reconciliation</span>
+            </div>
+            <div class="metric-chip">
+              <strong>Inspectable after execution</strong>
+              <span>Canonical JSON execution records explored offline in standalone <code class="mono">wayfoundry-ui</code></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Three Integrated Layers -->
+      <section class="section section-layers" id="layers">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">One Integrated System</span>
+            <h2>Readable graph language. Enforceable semantics. Durable runtime.</h2>
+            <p>
+              WayFoundry integrates three layers into a single programming and execution model.
+              The graph gives the compiler and runtime structural knowledge; the execution semantics turn that structure into enforceable rules; and the runtime maintains those rules across real execution.
+            </p>
+          </div>
+
+          <div class="layer-grid">
+            <article class="spotlight-card layer-card">
+              <div class="layer-card-top">
+                <span class="layer-badge layer-1">Layer 1 &middot; Developer Experience</span>
+              </div>
+              <h3>Express the workflow</h3>
+              <p>
+                Define orchestration, read-only context gathering, conditional routing, parallelism, and tasks in readable, composable Go graphs with explicit architectural roles.
+              </p>
+              <div class="layer-promise">
+                You can see how the agent works before you run it.
+              </div>
+            </article>
+
+            <article class="spotlight-card layer-card">
+              <div class="layer-card-top">
+                <span class="layer-badge layer-2">Layer 2 &middot; Execution Semantics</span>
+              </div>
+              <h3>Define the guarantees</h3>
+              <p>
+                Declare effect boundaries, default-deny permissions, action-bound human approvals, idempotency and reconciliation rules, and version compatibility as explicit properties of the workflow.
+              </p>
+              <div class="layer-promise">
+                The workflow declares both what should happen and the authority under which it may happen.
+              </div>
+            </article>
+
+            <article class="spotlight-card layer-card">
+              <div class="layer-card-top">
+                <span class="layer-badge layer-3">Layer 3 &middot; Runtime Infrastructure</span>
+              </div>
+              <h3>Enforce in real execution</h3>
+              <p>
+                Persist checkpoints in SQLite WAL, manage execution ownership and crash recovery, evaluate policy at the point of effect, and produce canonical records for independent offline inspection.
+              </p>
+              <div class="layer-promise">
+                Workflows survive interruptions, control consequential effects, and leave inspectable evidence.
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Live Graph Execution Studio -->
+      <section class="section" id="playground">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">Interactive Execution Studio</span>
+            <h2>Watch all three layers execute together</h2>
+            <p>
+              Pick a WayFoundry workflow, adjust routing or fault injection, and press <strong>Run</strong>.
+              Follow the graph structure, approve or deny an action-bound gate, recover from a simulated worker crash, and inspect the canonical event journal as it streams.
+            </p>
+          </div>
+
+          <div class="studio-shell">
+            <!-- Top bar: scenario switcher + digest + run state -->
+            <div class="studio-topbar">
+              <div class="scenario-tabs" role="tablist" aria-label="Sample WayFoundry workflows">
+                <button type="button" class="scenario-tab active" role="tab" aria-selected="true" data-scenario="triage">
+                  Issue Triage
+                  <span class="scenario-tag">Read &rarr; Approve &rarr; Act</span>
+                </button>
+                <button type="button" class="scenario-tab" role="tab" aria-selected="false" data-scenario="recovery">
+                  Crash Recovery
+                  <span class="scenario-tag">Durable Checkpoint</span>
+                </button>
+                <button type="button" class="scenario-tab" role="tab" aria-selected="false" data-scenario="hello">
+                  Deterministic Hello
+                  <span class="scenario-tag">Replay-Safe Task</span>
+                </button>
+              </div>
+
+              <div class="studio-status-cluster">
+                <span class="digest-pill">digest: <strong id="studio-digest">sha256:9f4c…e81a</strong></span>
+                <span class="run-status-pill" id="studio-status" data-state="ready">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="studio-status-text">READY</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Controls bar -->
+            <div class="studio-controls">
+              <div class="control-group">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-run">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                  <span id="btn-run-label">Run Workflow</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-step" title="Advance one execution step">
+                  Step &rarr;|
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-reset" title="Reset run state">
+                  Reset
+                </button>
+                <div class="speed-toggle" role="group" aria-label="Playback speed">
+                  <button type="button" class="speed-btn" data-speed="0.65">0.65&times;</button>
+                  <button type="button" class="speed-btn active" data-speed="1">1&times;</button>
+                  <button type="button" class="speed-btn" data-speed="1.8">1.8&times;</button>
+                </div>
+                <span class="clock-readout" id="studio-clock">0.00s &middot; seq #00</span>
+              </div>
+
+              <div class="control-group" id="scenario-options">
+                <!-- Populated dynamically per scenario -->
+              </div>
+            </div>
+
+            <!-- Main split stage: SVG Graph + Live Inspector -->
+            <div class="studio-body">
+              <div class="graph-stage">
+                <div class="graph-canvas-wrap">
+                  <svg id="graph-svg" viewBox="0 0 820 440" role="img" aria-label="Interactive WayFoundry workflow execution graph">
+                    <defs>
+                      <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="rgba(148,163,184,0.45)"/>
+                      </marker>
+                      <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#38bdf8"/>
+                      </marker>
+                      <marker id="arrow-succeeded" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2dd4bf"/>
+                      </marker>
+                      <marker id="arrow-denied" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#fb7185"/>
+                      </marker>
+                    </defs>
+                    <g id="layer-lanes"></g>
+                    <g id="layer-edges"></g>
+                    <g id="layer-packets"></g>
+                    <g id="layer-nodes"></g>
+                  </svg>
+                </div>
+
+                <!-- Interactive Human Approval Gate Overlay -->
+                <div class="gate-overlay gate-approval hidden" id="approval-gate" role="dialog" aria-label="Human approval required">
+                  <div class="gate-head">
+                    <span class="gate-title">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                      Run Paused &mdash; Action-Bound Human Approval Required
+                    </span>
+                    <span class="digest-pill">binding: <strong>sha256:4b8e…c219</strong></span>
+                  </div>
+                  <p class="gate-desc">
+                    Policy <code>issue_create_human_review</code> paused <code>acme/tool/issues/create/v1</code> before mutating external state.
+                    Approval authorizes this exact proposed operation&mdash;bound to its tool, arguments, and scope&mdash;and resumes from the persisted checkpoint without re-running completed reads or model ranking.
+                  </p>
+                  <div class="gate-meta">
+                    <span>effect: write</span>
+                    <span>scope: issues:acme/wayfoundry</span>
+                    <span>decider: approver</span>
+                    <span>self_approval: false</span>
+                  </div>
+                  <div class="gate-actions">
+                    <button type="button" class="btn btn-amber btn-sm" id="btn-approve">
+                      Approve &amp; Resume from Checkpoint
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" id="btn-deny">
+                      Deny Action
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Interactive Crash Recovery Overlay -->
+                <div class="gate-overlay gate-crash hidden" id="crash-gate" role="dialog" aria-label="Simulated process crash">
+                  <div class="gate-head">
+                    <span class="gate-title">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                      Simulated Worker Crash Mid-Execution
+                    </span>
+                    <span class="digest-pill">sqlite_wal: <strong>checkpoint_seq #05</strong></span>
+                  </div>
+                  <p class="gate-desc">
+                    The worker process terminated before completing <code>deploy_canary</code>. Completed preflight steps and staged artifacts are safely persisted in
+                    <code>var/wayfoundry/runtime.db</code>. Recovery advances ownership (<code>owner_epoch</code>) and resumes using the task&apos;s declared idempotency key without re-running completed preflight work.
+                  </p>
+                  <div class="gate-actions" style="margin-top: 0.75rem;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-recover">
+                      Recover &amp; Resume from SQLite WAL Checkpoint
+                    </button>
+                  </div>
+                </div>
+
+                <div class="graph-footer">
+                  <div class="legend" aria-label="Node state legend">
+                    <span class="legend-item"><span class="legend-swatch" style="background:#475569"></span>Pending</span>
+                    <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8"></span>Running</span>
+                    <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24"></span>Approval Gate</span>
+                    <span class="legend-item"><span class="legend-swatch" style="background:#34d399"></span>Succeeded</span>
+                    <span class="legend-item"><span class="legend-swatch" style="background:#fb7185"></span>Crashed / Denied</span>
+                  </div>
+                  <span>Click any node to inspect contract &amp; payload</span>
+                </div>
+              </div>
+
+              <!-- Right Inspector Pane -->
+              <aside class="inspector-pane" aria-label="Live run inspector">
+                <div class="inspector-tabs" role="tablist">
+                  <button type="button" class="inspector-tab active" role="tab" aria-selected="true" data-inspector-tab="events">
+                    Events <span class="event-count-badge" id="event-count">0</span>
+                  </button>
+                  <button type="button" class="inspector-tab" role="tab" aria-selected="false" data-inspector-tab="node">
+                    Node Inspector
+                  </button>
+                  <button type="button" class="inspector-tab" role="tab" aria-selected="false" data-inspector-tab="source">
+                    graph.go
+                  </button>
+                </div>
+
+                <div class="inspector-panel active" id="panel-events">
+                  <div class="event-empty" id="events-empty">
+                    Press <strong>Run Workflow</strong> or <strong>Step</strong> to stream the append-only causal event journal (<code class="mono">events.json</code>).
+                  </div>
+                  <ul class="event-list" id="event-list"></ul>
+                </div>
+
+                <div class="inspector-panel" id="panel-node">
+                  <div id="node-inspector-body"></div>
+                </div>
+
+                <div class="inspector-panel" id="panel-source">
+                  <div class="inspector-code-label" id="source-filename" style="margin-top:0">app/orchestrators/issue_triage/v1/graph.go</div>
+                  <div class="source-viewer" id="source-viewer"></div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture: 3 Graph Categories -->
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">Architectural Effect Boundaries</span>
+            <h2>Three graph categories that separate coordination, context, and action</h2>
+            <p>
+              Graph categories are meaningful authority boundaries, not just naming conventions.
+              Select any category below to see what the compiler validates and the runtime enforces.
+            </p>
+          </div>
+
+          <div class="arch-grid" id="arch-grid">
+            <article class="spotlight-card arch-card active" data-arch="orchestrator" tabindex="0">
+              <div class="arch-card-top">
+                <span class="arch-kind kind-orch">flow.Orchestrator</span>
+                <span class="mono" style="font-size:0.74rem;color:var(--ink-2)">app/orchestrators/</span>
+              </div>
+              <h3>Orchestrators</h3>
+              <p>Coordinate child Context &amp; Task graphs, deterministic routing, bounded loops, and final artifacts&mdash;without directly exercising external tool authority.</p>
+              <div class="effect-chips">
+                <span class="effect-chip allowed">pure</span>
+                <span class="effect-chip allowed">call subgraph</span>
+                <span class="effect-chip denied">read</span>
+                <span class="effect-chip denied">write</span>
+                <span class="effect-chip denied">destroy</span>
+              </div>
+            </article>
+
+            <article class="spotlight-card arch-card" data-arch="context" tabindex="0">
+              <div class="arch-card-top">
+                <span class="arch-kind kind-ctx">flow.ContextGraph</span>
+                <span class="mono" style="font-size:0.74rem;color:var(--ink-2)">app/contexts/</span>
+              </div>
+              <h3>Context Graphs</h3>
+              <p>Gather read-only context in parallel, render validated prompt templates, and run structured model synthesis&mdash;statically restricted from declaring write or destroy tools.</p>
+              <div class="effect-chips">
+                <span class="effect-chip allowed">pure</span>
+                <span class="effect-chip allowed">read</span>
+                <span class="effect-chip allowed">models</span>
+                <span class="effect-chip denied">write</span>
+                <span class="effect-chip denied">destroy</span>
+              </div>
+            </article>
+
+            <article class="spotlight-card arch-card" data-arch="task" tabindex="0">
+              <div class="arch-card-top">
+                <span class="arch-kind kind-task">flow.Task</span>
+                <span class="mono" style="font-size:0.74rem;color:var(--ink-2)">app/tasks/</span>
+              </div>
+              <h3>Task Graphs</h3>
+              <p>Isolate consequential external actions behind explicit permissions, narrow resource scopes, declared recovery rules (<code class="mono">Idempotency</code> / <code class="mono">Reconcile</code>), and human approval gates.</p>
+              <div class="effect-chips">
+                <span class="effect-chip allowed">pure</span>
+                <span class="effect-chip allowed">read</span>
+                <span class="effect-chip gated">write (gated)</span>
+                <span class="effect-chip gated">communicate</span>
+                <span class="effect-chip gated">destroy</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="arch-detail-bar" id="arch-detail">
+            <p id="arch-detail-text">
+              <strong>Enforced boundary for Orchestrators:</strong> Direct tool calls are rejected by static analysis and blocked at runtime. Orchestrators call typed child bindings (<code>flow.Call(GatherEvidence, evidencesearch.V1)</code>), merge outputs via deterministic reducers, and route cleanly on explicit outcomes.
+            </p>
+            <a class="btn btn-secondary btn-sm" href="./docs/learn/graphs/">Read Graphs &amp; Flow Guide &rarr;</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Go DSL <-> Static Compilation -->
+      <section class="section" id="dsl">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">Compile-Time Verification</span>
+            <h2>Readable Go in. Verifiable execution manifests out.</h2>
+            <p>
+              Author graphs and tools in ordinary typed Go under <code>app/</code> and declare governance policies in <code>config/</code>.
+              <code>wayfoundry compile</code> validates graph topology, effect boundaries, prompt contracts, and recovery rules&mdash;generating pinned manifests, typed bindings, and release checks.
+            </p>
+          </div>
+
+          <div class="code-compare">
+            <div class="code-window">
+              <div class="code-window-bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div class="code-tabs" role="tablist" aria-label="Author source files">
+                  <button type="button" class="code-tab active" data-code-left="orchestrator">orchestrator/graph.go</button>
+                  <button type="button" class="code-tab" data-code-left="context">context/graph.go</button>
+                  <button type="button" class="code-tab" data-code-left="tool">tool/issues_create.go</button>
+                  <button type="button" class="code-tab" data-code-left="policy">config/policies.yaml</button>
+                </div>
+              </div>
+              <pre class="code-pre" id="code-left"></pre>
+            </div>
+
+            <div class="code-window">
+              <div class="code-window-bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div class="code-tabs" role="tablist" aria-label="Compiler generated artifacts">
+                  <button type="button" class="code-tab active" data-code-right="manifest">manifest.gen.json</button>
+                  <button type="button" class="code-tab" data-code-right="check">wayfoundry check --release</button>
+                </div>
+              </div>
+              <pre class="code-pre" id="code-right"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Core Guarantees Bento -->
+      <section class="section" id="guarantees">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">Execution Semantics &amp; Runtime Guarantees</span>
+            <h2>Built for agent workflows that do consequential work</h2>
+            <p>
+              WayFoundry turns declared workflow structure and policy into runtime behavior&mdash;controlling authority, binding approvals, surviving interruptions, and preserving canonical execution evidence.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="spotlight-card feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <h3>Explicit Default-Deny Authorization</h3>
+              <p>Declare grants by principal class, graph, tool, effect, and narrow resource scope in <code>config/policies.yaml</code>. Authorization is evaluated fail-closed at the point an external effect is requested.</p>
+            </article>
+
+            <article class="spotlight-card feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              </div>
+              <h3>Action-Bound Human Approvals</h3>
+              <p>Pause before sensitive operations and cryptographically bind human sign-off to the proposed tool, arguments, and scopes via a <code>binding_digest</code>, redacting secrets from previews and enforcing <code>self_approval: false</code>.</p>
+            </article>
+
+            <article class="spotlight-card feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              </div>
+              <h3>Idempotency &amp; Reconciliation</h3>
+              <p>External systems can fail with uncertain outcomes. Mutating tools declare explicit strategies (<code>Idempotency</code>, <code>Reconcile</code>, or <code>NeverAutoRetry</code>) so recovery handles retries and uncertain effects deliberately.</p>
+            </article>
+
+            <article class="spotlight-card feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </div>
+              <h3>Durable Checkpoints &amp; Version-Aware Resume</h3>
+              <p>SQLite WAL persistence lets workflows pause for hours awaiting approval or recover after process failure, while pinned <code>definition_digest</code> checks verify workflow compatibility before resuming.</p>
+            </article>
+
+            <article class="spotlight-card feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              </div>
+              <h3>Structured Models &amp; Replay-Safe Determinism</h3>
+              <p>Bind logical model profiles in <code>config/models.yaml</code>, validate prompt templates and typed JSON outputs at compile time, and use injected <code>ctx.Now()</code> clocks and seeded randomness for reproducible runs.</p>
+            </article>
+
+            <article class="spotlight-card feature-card">
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </div>
+              <h3>Canonical Records &amp; Offline Inspection</h3>
+              <p>Every run writes an append-only causal event log capturing versions, transitions, approvals, and failures. Explore recorded SQLite runs or portable JSON bundles offline in the standalone <code>wayfoundry-ui</code> binary.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quickstart + Compiled Guides Gateway -->
+      <section class="section" id="quickstart">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">Get Started in Minutes</span>
+            <h2>From zero to a compiled, inspectable run</h2>
+            <p>Walk through the core CLI lifecycle, then dive straight into the compiled WayFoundry Guides.</p>
+          </div>
+
+          <div class="cli-panel">
+            <div class="cli-tabs" role="tablist" aria-label="CLI workflow steps">
+              <button type="button" class="cli-tab active" data-cli="scaffold">1. Build &amp; Scaffold</button>
+              <button type="button" class="cli-tab" data-cli="compile">2. Compile &amp; Check</button>
+              <button type="button" class="cli-tab" data-cli="run">3. Run &amp; Approve</button>
+              <button type="button" class="cli-tab" data-cli="inspect">4. Launch Run Viewer</button>
+            </div>
+            <div class="cli-body">
+              <pre class="cli-code" id="cli-code"></pre>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-target="cli-code">Copy Commands</button>
+            </div>
+          </div>
+
+          <!-- Compiled Docs / Guides Subdirectory Gateway -->
+          <div class="guides-banner">
+            <div class="guides-banner-head">
+              <div>
+                <span class="section-eyebrow">Compiled Documentation &amp; Guides</span>
+                <h2>Everything you need in the WayFoundry Guides</h2>
+              </div>
+              <a class="btn btn-primary btn-lg" href="./docs/">
+                Open Full Guides Index
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+
+            <div class="guides-grid">
+              <a class="spotlight-card guide-link-card" href="./docs/learn/getting-started/">
+                <h3>Getting Started <span class="guide-arrow" aria-hidden="true">&rarr;</span></h3>
+                <p>Install the CLI, scaffold your first project, understand generated directories, and run deterministically.</p>
+              </a>
+
+              <a class="spotlight-card guide-link-card" href="./docs/learn/graphs/">
+                <h3>Graphs, Nodes, and Flow <span class="guide-arrow" aria-hidden="true">&rarr;</span></h3>
+                <p>Master Orchestrators, Context Graphs, Task Graphs, routers, parallel fan-out, and reducers.</p>
+              </a>
+
+              <a class="spotlight-card guide-link-card" href="./docs/examples/issue-triage/">
+                <h3>Tutorial: End-to-End Issue Triage <span class="guide-arrow" aria-hidden="true">&rarr;</span></h3>
+                <p>Build the multi-graph app with parallel context reads, structured Ollama ranking, and action-bound human approval.</p>
+              </a>
+
+              <a class="spotlight-card guide-link-card" href="./docs/operate/effects-and-approvals/">
+                <h3>Effects, Policies &amp; Approvals <span class="guide-arrow" aria-hidden="true">&rarr;</span></h3>
+                <p>Configure default-deny grants, action-bound approval digests, secret redaction, and explicit recovery rules.</p>
+              </a>
+
+              <a class="spotlight-card guide-link-card" href="./docs/operate/run-viewer/">
+                <h3>Interactive Run Viewer (UI) <span class="guide-arrow" aria-hidden="true">&rarr;</span></h3>
+                <p>Launch the standalone <code>wayfoundry-ui</code> inspector to explore canonical execution records offline.</p>
+              </a>
+
+              <a class="spotlight-card guide-link-card" href="./docs/reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION/">
+                <h3>Runtime Specification <span class="guide-arrow" aria-hidden="true">&rarr;</span></h3>
+                <p>Read the normative <code>WAYFOUNDRY-RUNTIME 0.1.0-draft</code> spec, JSON schemas, and conformance suite.</p>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div>
+          <a class="brand" href="#top" style="font-size:0.98rem;">
+            <span>WayFoundry</span>
+            <span class="brand-pill">0.1.0-draft</span>
+          </a>
+          <p class="footer-meta" style="margin:0.45rem 0 0;">
+            Graph-native execution control plane for AI agents &mdash; readable workflows, governed actions, durable execution.
+          </p>
+        </div>
+
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="./docs/">Docs &amp; Guides</a>
+          <a href="./docs/learn/getting-started/">Getting Started</a>
+          <a href="./docs/examples/issue-triage/">Tutorials</a>
+          <a href="./docs/reference/GLOSSARY/">Glossary</a>
+          <a href="./docs/decisions/0001-rails-lessons-for-wayfoundry/">Design Decisions</a>
+          <a href="https://github.com/dustinnoe/wayfoundry" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </footer>
+  </div>
+
+  <div class="copy-feedback" id="copy-feedback" role="status" aria-live="polite">Copied to clipboard</div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

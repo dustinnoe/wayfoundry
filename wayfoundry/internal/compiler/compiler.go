@@ -41,6 +41,7 @@ type Diagnostic struct {
 	RequirementID string `json:"requirement_id"`
 	Severity      string `json:"severity"` // "error" | "warning"
 	Message       string `json:"message"`
+	Hint          string `json:"hint,omitempty"`
 }
 
 func (d Diagnostic) Error() string {
@@ -48,10 +49,16 @@ func (d Diagnostic) Error() string {
 	if d.Line > 0 {
 		loc = fmt.Sprintf("%s:%d:%d", d.Path, d.Line, d.Column)
 	}
+	var head string
 	if d.GraphOrToolID != "" {
-		return fmt.Sprintf("%s [%s] (%s): %s", loc, d.RequirementID, d.GraphOrToolID, d.Message)
+		head = fmt.Sprintf("%s [%s] (%s): %s", loc, d.RequirementID, d.GraphOrToolID, d.Message)
+	} else {
+		head = fmt.Sprintf("%s [%s]: %s", loc, d.RequirementID, d.Message)
 	}
-	return fmt.Sprintf("%s [%s]: %s", loc, d.RequirementID, d.Message)
+	if d.Hint != "" {
+		return head + "\n  hint: " + d.Hint
+	}
+	return head
 }
 
 // CompileError aggregates sorted compiler diagnostics.
@@ -190,6 +197,12 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 		contractSchemas: make(map[string][]byte),
 		promptSources:   make(map[string]string),
 		sourceMap:       make(map[string]manifest.SourceLocation),
+		usesToolLocs:    make(map[string]astLoc),
+		callGraphLocs:   make(map[string]astLoc),
+		nodeDeclLocs:    make(map[string]astLoc),
+		edgeLocs:        make(map[string]astLoc),
+		loopLocs:        make(map[string]astLoc),
+		graphDeclLocs:   make(map[string]astLoc),
 	}
 
 	// 1. Discover semantic directories under app/
@@ -237,12 +250,22 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 		m.Tools = append(m.Tools, t.Record)
 	}
 	m.Canonicalize()
+	if err := m.PopulateToolDefinitionDigests(); err != nil {
+		return nil, err
+	}
 
 	// Derive graph public_contract possible_outcomes (WF-AUTHOR-006)
 	c.deriveGraphPublicContracts(m)
 
-	if err := m.Validate(); err != nil {
-		c.addErr("app", 0, 0, 0, "", "WF-FLOW-002", err.Error())
+	if issues := m.ValidateAll(); len(issues) > 0 {
+		for _, iss := range issues {
+			loc := c.resolveValidationLoc(iss)
+			defID := iss.GraphID
+			if defID == "" {
+				defID = iss.ToolID
+			}
+			c.addErrWithHint(loc.path, loc.offset, loc.line, loc.col, defID, iss.RequirementID, iss.Message, iss.Hint)
+		}
 		return nil, c.buildError()
 	}
 
@@ -319,6 +342,13 @@ type discoveredTool struct {
 	toolID    string
 }
 
+type astLoc struct {
+	path   string
+	offset int
+	line   int
+	col    int
+}
+
 type compilerState struct {
 	absRoot         string
 	modPath         string
@@ -334,9 +364,73 @@ type compilerState struct {
 	contractSchemas map[string][]byte
 	promptSources   map[string]string
 	sourceMap       map[string]manifest.SourceLocation
+	usesToolLocs    map[string]astLoc
+	callGraphLocs   map[string]astLoc
+	nodeDeclLocs    map[string]astLoc
+	edgeLocs        map[string]astLoc
+	loopLocs        map[string]astLoc
+	graphDeclLocs   map[string]astLoc
+}
+
+func makeASTLoc(relPath string, fset *token.FileSet, pos token.Pos) astLoc {
+	if !pos.IsValid() || fset == nil {
+		return astLoc{path: filepath.ToSlash(relPath)}
+	}
+	p := fset.Position(pos)
+	return astLoc{
+		path:   filepath.ToSlash(relPath),
+		offset: p.Offset,
+		line:   p.Line,
+		col:    p.Column,
+	}
+}
+
+func (c *compilerState) resolveValidationLoc(iss manifest.ValidationIssue) astLoc {
+	if iss.GraphID != "" && iss.ToolID != "" {
+		if loc, ok := c.usesToolLocs[iss.GraphID+"|"+iss.ToolID]; ok && loc.path != "" {
+			return loc
+		}
+	}
+	if iss.GraphID != "" && iss.ChildGraphID != "" {
+		if loc, ok := c.callGraphLocs[iss.GraphID+"|"+iss.ChildGraphID]; ok && loc.path != "" {
+			return loc
+		}
+	}
+	if iss.EdgeID != "" {
+		if loc, ok := c.edgeLocs[iss.EdgeID]; ok && loc.path != "" {
+			return loc
+		}
+	}
+	if iss.GraphID != "" && iss.LoopID != "" {
+		if loc, ok := c.loopLocs[iss.GraphID+"|"+iss.LoopID]; ok && loc.path != "" {
+			return loc
+		}
+	}
+	if iss.NodeID != "" {
+		if loc, ok := c.nodeDeclLocs[iss.NodeID]; ok && loc.path != "" {
+			return loc
+		}
+	}
+	if iss.Source.Path != "" {
+		return astLoc{
+			path: filepath.ToSlash(iss.Source.Path),
+			line: iss.Source.StartLine,
+			col:  iss.Source.StartColumn,
+		}
+	}
+	if iss.GraphID != "" {
+		if loc, ok := c.graphDeclLocs[iss.GraphID]; ok && loc.path != "" {
+			return loc
+		}
+	}
+	return astLoc{path: "app"}
 }
 
 func (c *compilerState) addErr(relPath string, offset, line, col int, defID, reqID, msg string) {
+	c.addErrWithHint(relPath, offset, line, col, defID, reqID, msg, "")
+}
+
+func (c *compilerState) addErrWithHint(relPath string, offset, line, col int, defID, reqID, msg, hint string) {
 	c.diags = append(c.diags, Diagnostic{
 		Path:          filepath.ToSlash(relPath),
 		ByteOffset:    offset,
@@ -346,6 +440,7 @@ func (c *compilerState) addErr(relPath string, offset, line, col int, defID, req
 		RequirementID: reqID,
 		Severity:      "error",
 		Message:       msg,
+		Hint:          hint,
 	})
 }
 
@@ -1153,6 +1248,7 @@ func (c *compilerState) analyzeGraph(
 		c.addErr(graphRelPath, 0, 0, 0, dg.graphID, "WF-DSL-001", "var Graph must be initialized by flow.Orchestrator/Task/ContextGraph")
 		return meta
 	}
+	c.graphDeclLocs[dg.graphID] = makeASTLoc(graphRelPath, fset, call.Pos())
 
 	ctorName := extractCallName(call.Fun)
 	expectedCtor := map[string]string{
@@ -1205,11 +1301,22 @@ func (c *compilerState) analyzeGraph(
 		outcomes []string
 		routeKey string
 		label    string
+		pos      token.Pos
 	}
 	var rawEdges []rawEdge
 	var parallelGroups []manifest.ParallelGroupRecord
 	var collections []manifest.CollectionRecord
 	var loops []manifest.LoopRecord
+
+	recordNodeDeclLoc := func(sym string, pos token.Pos) {
+		if sym == "" || !pos.IsValid() {
+			return
+		}
+		nid := dg.graphID + "#" + flow.SymbolToSnake(sym)
+		if _, exists := c.nodeDeclLocs[nid]; !exists {
+			c.nodeDeclLocs[nid] = makeASTLoc(graphRelPath, fset, pos)
+		}
+	}
 
 	addNode := func(sym, kind string) {
 		if sym == "" {
@@ -1232,6 +1339,7 @@ func (c *compilerState) analyzeGraph(
 		switch e := expr.(type) {
 		case *ast.Ident:
 			addNode(e.Name, "deterministic")
+			recordNodeDeclLoc(e.Name, e.Pos())
 			return e.Name
 		case *ast.CallExpr:
 			name := extractCallName(e.Fun)
@@ -1240,6 +1348,7 @@ func (c *compilerState) analyzeGraph(
 				if len(e.Args) == 1 {
 					if id, ok := e.Args[0].(*ast.Ident); ok {
 						addNode(id.Name, "finish")
+						recordNodeDeclLoc(id.Name, e.Pos())
 						return id.Name
 					}
 				}
@@ -1247,6 +1356,7 @@ func (c *compilerState) analyzeGraph(
 				if len(e.Args) == 1 {
 					if id, ok := e.Args[0].(*ast.Ident); ok {
 						addNode(id.Name, "router")
+						recordNodeDeclLoc(id.Name, e.Pos())
 						return id.Name
 					}
 				}
@@ -1254,6 +1364,7 @@ func (c *compilerState) analyzeGraph(
 				if len(e.Args) == 1 {
 					if id, ok := e.Args[0].(*ast.Ident); ok {
 						addNode(id.Name, "join")
+						recordNodeDeclLoc(id.Name, e.Pos())
 						return id.Name
 					}
 				}
@@ -1261,6 +1372,7 @@ func (c *compilerState) analyzeGraph(
 				if len(e.Args) == 1 {
 					if id, ok := e.Args[0].(*ast.Ident); ok {
 						addNode(id.Name, "approval")
+						recordNodeDeclLoc(id.Name, e.Pos())
 						return id.Name
 					}
 				}
@@ -1270,8 +1382,10 @@ func (c *compilerState) analyzeGraph(
 					childID := resolveGraphRef(e.Args[1], graphImports, graphIDByBindingImport)
 					if ok1 && childID != "" {
 						addNode(mapperID.Name, "subgraph")
+						recordNodeDeclLoc(mapperID.Name, e.Pos())
 						nodeUsesGraph[mapperID.Name] = childID
 						declaredGraphsSet[childID] = true
+						c.callGraphLocs[dg.graphID+"|"+childID] = makeASTLoc(graphRelPath, fset, e.Pos())
 						return mapperID.Name
 					}
 				}
@@ -1283,8 +1397,10 @@ func (c *compilerState) analyzeGraph(
 						childID := resolveGraphRef(innerCall.Args[1], graphImports, graphIDByBindingImport)
 						if ok1 && childID != "" {
 							addNode(mapperID.Name, "subgraph")
+							recordNodeDeclLoc(mapperID.Name, innerCall.Pos())
 							nodeUsesGraph[mapperID.Name] = childID
 							declaredGraphsSet[childID] = true
+							c.callGraphLocs[dg.graphID+"|"+childID] = makeASTLoc(graphRelPath, fset, innerCall.Pos())
 							if len(e.Args) == 1 {
 								if redID, ok := e.Args[0].(*ast.Ident); ok {
 									nodeReducer[mapperID.Name] = flow.SymbolToSnake(redID.Name)
@@ -1327,6 +1443,7 @@ func (c *compilerState) analyzeGraph(
 					continue
 				}
 				seenTools[tid] = true
+				c.usesToolLocs[dg.graphID+"|"+tid] = makeASTLoc(graphRelPath, fset, ta.Pos())
 				declaredTools = append(declaredTools, tid)
 			}
 
@@ -1392,7 +1509,7 @@ func (c *compilerState) analyzeGraph(
 					entrySymbol = sym
 				}
 				if prev != "" && sym != "" {
-					rawEdges = append(rawEdges, rawEdge{from: prev, to: sym, outcomes: []string{"succeeded"}})
+					rawEdges = append(rawEdges, rawEdge{from: prev, to: sym, outcomes: []string{"succeeded"}, pos: step.Pos()})
 				}
 				prev = sym
 			}
@@ -1421,7 +1538,7 @@ func (c *compilerState) analyzeGraph(
 					}
 					fromSym := parseNodeExpr(eChain[0].Args[0])
 					toSym := parseNodeExpr(eChain[0].Args[1])
-					re := rawEdge{from: fromSym, to: toSym, outcomes: []string{"succeeded"}}
+					re := rawEdge{from: fromSym, to: toSym, outcomes: []string{"succeeded"}, pos: ea.Pos()}
 					for _, mod := range eChain[1:] {
 						mName := extractCallName(mod.Fun)
 						switch mName {
@@ -1606,6 +1723,7 @@ func (c *compilerState) analyzeGraph(
 					fmt.Sprintf("loop %q requires Header and MaxVisits in 1..256", lName))
 				continue
 			}
+			c.loopLocs[dg.graphID+"|"+lName] = makeASTLoc(graphRelPath, fset, arg.Pos())
 			loops = append(loops, manifest.LoopRecord{
 				LoopID:    lName,
 				Header:    dg.graphID + "#" + flow.SymbolToSnake(headerSym),
@@ -1756,8 +1874,12 @@ func (c *compilerState) analyzeGraph(
 			if edgePairCount[baseKey] > 1 {
 				edgeSuffix = fmt.Sprintf("%s_%d", baseKey, edgePairCount[baseKey])
 			}
+			edgeID := dg.graphID + "#edge/" + edgeSuffix
+			if re.pos.IsValid() {
+				c.edgeLocs[edgeID] = makeASTLoc(graphRelPath, fset, re.pos)
+			}
 			edgeRecords = append(edgeRecords, manifest.EdgeRecord{
-				EdgeID:   dg.graphID + "#edge/" + edgeSuffix,
+				EdgeID:   edgeID,
 				From:     dg.graphID + "#" + fromSnake,
 				To:       dg.graphID + "#" + toSnake,
 				On:       on,

@@ -52,6 +52,8 @@ type OpenOptions struct {
 	AcknowledgeL1DataLoss bool
 	ReadOnly              bool
 	FaultHook             FaultHook
+	RetrySleepFn          func(context.Context, time.Duration) error
+	MaxToolRetries        *int
 }
 
 // Runtime is the public Wayfoundry 0.1 execution handle.
@@ -125,6 +127,8 @@ func Open(opts OpenOptions) (*Runtime, error) {
 		AcknowledgeL1DataLoss: opts.AcknowledgeL1DataLoss,
 		SkipStartupRecovery:   opts.ReadOnly,
 		FaultHook:             opts.FaultHook,
+		RetrySleepFn:          opts.RetrySleepFn,
+		MaxToolRetries:        opts.MaxToolRetries,
 	})
 	if err != nil {
 		_ = st.Close()

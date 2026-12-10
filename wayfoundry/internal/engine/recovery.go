@@ -149,15 +149,15 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 		if op.Status == "started" || op.Status == "reconciling" {
 			switch op.RetryPolicy {
 			case "never_auto_retry":
-				// WF-RECOVERY-013: immediately becomes unknown
+				// WF-RECOVERY-013: immediately becomes unknown and emits explicit effect.completed(unknown).
 				op.Status = "unknown"
-				op.Failure = &cap.FailureData{
+				fail := &cap.FailureData{
 					Kind:      "dependency",
 					Code:      "EFFECT_IN_DOUBT_NEVER_AUTO_RETRY",
 					Message:   "operation was started before crash and policy is never_auto_retry",
 					Retryable: false,
 				}
-				_ = e.store.UpsertOperation(op, epoch, nil, nil, nil)
+				e.persistRecoveryEffectOutcome(&run, &op, "unknown", nil, fail)
 				hasUnknown = true
 
 			case "reconcile":
@@ -174,13 +174,13 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 				dl, derr := time.Parse(time.RFC3339Nano, run.DeadlineAt)
 				if (derr == nil && now.After(dl)) || run.BudgetUsed.ToolCallsUsed >= run.Limits.ToolCalls {
 					op.Status = "unknown"
-					op.Failure = &cap.FailureData{
+					fail := &cap.FailureData{
 						Kind:      "budget_exhausted",
 						Code:      "IN_DOUBT_BUDGET_EXHAUSTED",
 						Message:   "in-doubt operation cannot retry because deadline or budget is exhausted",
 						Retryable: false,
 					}
-					_ = e.store.UpsertOperation(op, epoch, nil, nil, nil)
+					e.persistRecoveryEffectOutcome(&run, &op, "unknown", nil, fail)
 					hasUnknown = true
 				} else {
 					// Mark ready for idempotent retry on resume
@@ -225,12 +225,81 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 	return e.finishRecovery(run, recoveryID, "succeeded", run.Status, nil)
 }
 
+func (e *Engine) persistRecoveryEffectOutcome(run *store.RunRecord, op *store.OperationRecord, outcomeStatus string, outputJSON []byte, fail *cap.FailureData) {
+	epoch := e.store.OwnerEpoch()
+	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
+	outcomeID := op.OutcomeID
+	if outcomeID == "" {
+		outcomeID = e.uuids.NewUUIDv7()
+		op.OutcomeID = outcomeID
+	}
+	op.OutcomeStatus = outcomeStatus
+	op.OutcomeOutputJSON = outputJSON
+	op.Failure = fail
+
+	var outVal any
+	if len(outputJSON) > 0 {
+		_ = json.Unmarshal(outputJSON, &outVal)
+	}
+	toRec := store.ToolOutcomeRecord{
+		SchemaVersion:  wayfoundry.SpecVersion,
+		OutcomeID:      outcomeID,
+		OperationID:    op.OperationID,
+		RunID:          run.RunID,
+		ToolID:         op.ToolID,
+		Status:         outcomeStatus,
+		Effects:        op.Effects,
+		ResourceScopes: op.Scopes,
+		ObservedAt:     nowStr,
+		Output:         outVal,
+		Failure:        fail,
+		Retry: store.ToolOutcomeRetry{
+			Policy:                op.RetryPolicy,
+			Attempt:               op.Attempt,
+			MayRetryAutomatically: false,
+		},
+	}
+	_ = e.store.SaveToolOutcome(toRec)
+
+	evID := e.uuids.NewUUIDv7()
+	cause := run.LastEventID
+	ev := store.EventEnvelope{
+		SchemaVersion: wayfoundry.SpecVersion,
+		EventID:       evID,
+		RunID:         run.RunID,
+		Sequence:      run.LastSequence + 1,
+		OccurredAt:    nowStr,
+		Type:          "effect.completed",
+		Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
+		Execution: store.EventExecution{
+			GraphID:         op.GraphID,
+			NodeID:          op.NodeID,
+			ToolID:          op.ToolID,
+			GraphInstanceID: op.GraphInstanceID,
+			NodeAttemptID:   op.NodeAttemptID,
+			OperationID:     op.OperationID,
+			Attempt:         run.AttemptNumber,
+		},
+		Data: map[string]any{
+			"operation_attempt": int64(op.Attempt),
+			"outcome_id":        outcomeID,
+			"status":            outcomeStatus,
+		},
+		CausationEventID: &cause,
+		CorrelationID:    run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+	run.LastSequence++
+	run.LastEventID = evID
+	_ = e.store.UpsertOperation(*op, epoch, []store.EventEnvelope{ev}, run, nil)
+}
+
 func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, op store.OperationRecord) (store.OperationRecord, error) {
 	bound, ok := e.registry.Tools[op.ToolID]
 	if !ok || bound.Spec.ReconcileFn == nil {
 		op.Status = "unknown"
-		op.Failure = &cap.FailureData{Kind: "incompatible_definition", Code: "RECONCILE_HANDLER_MISSING", Message: "reconcile handler unavailable"}
-		_ = e.store.UpsertOperation(op, e.store.OwnerEpoch(), nil, nil, nil)
+		fail := &cap.FailureData{Kind: "incompatible_definition", Code: "RECONCILE_HANDLER_MISSING", Message: "reconcile handler unavailable"}
+		e.persistRecoveryEffectOutcome(run, &op, "unknown", nil, fail)
 		return op, nil
 	}
 
@@ -275,24 +344,41 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 	cause2 := run.LastEventID
 	compData := map[string]any{"status": status}
 
+	var termOutcomeStatus string
+	var termOutputJSON []byte
+	var termFail *cap.FailureData
+
 	switch status {
 	case "completed":
 		outcomeID := e.uuids.NewUUIDv7()
 		op.Status = "completed"
 		op.OutcomeID = outcomeID
+		termOutcomeStatus = "ok"
 		if outcome != nil {
-			op.OutcomeStatus = outcome.Status
-			op.OutcomeOutputJSON = outcome.OutputJSON
-			op.Failure = outcome.Failure
+			termOutcomeStatus = outcome.Status
+			termOutputJSON = outcome.OutputJSON
+			termFail = outcome.Failure
+			if toolRec, hasTool := e.manifest.FindTool(op.ToolID); hasTool && (termOutcomeStatus == "ok" || termOutcomeStatus == "partial") {
+				if verr := e.validateContract(toolRec.OutputSchema, termOutputJSON); verr != nil {
+					termOutcomeStatus = "failed"
+					termOutputJSON = nil
+					termFail = &cap.FailureData{Kind: "validation", Code: "TOOL_OUTPUT_SCHEMA_FAILED", Message: verr.Error()}
+				}
+			}
 		}
+		op.OutcomeStatus = termOutcomeStatus
+		op.OutcomeOutputJSON = termOutputJSON
+		op.Failure = termFail
 		compData["outcome_id"] = outcomeID
 	case "absent":
 		op.Status = "ready"
 	default:
 		op.Status = "unknown"
+		termOutcomeStatus = "unknown"
 		if fail == nil {
 			fail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome"}
 		}
+		termFail = fail
 		op.Failure = fail
 		compData["failure"] = fail
 	}
@@ -314,6 +400,10 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 	run.LastSequence++
 	run.LastEventID = ev2ID
 	_ = e.store.UpsertOperation(op, epoch, []store.EventEnvelope{ev2}, run, nil)
+
+	if termOutcomeStatus != "" {
+		e.persistRecoveryEffectOutcome(run, &op, termOutcomeStatus, termOutputJSON, termFail)
+	}
 	return op, nil
 }
 

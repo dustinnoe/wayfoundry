@@ -50,6 +50,8 @@ type Options struct {
 	AcknowledgeL1DataLoss bool
 	SkipStartupRecovery   bool
 	FaultHook             FaultHook
+	RetrySleepFn          func(context.Context, time.Duration) error
+	MaxToolRetries        *int
 }
 
 // Engine is the Wayfoundry 0.1 single-process execution runtime.
@@ -64,6 +66,8 @@ type Engine struct {
 	uuids           canon.UUIDSource
 	randSeed        uint64
 	faultHook       FaultHook
+	retrySleepFn    func(context.Context, time.Duration) error
+	maxToolRetries  int
 
 	mu           sync.Mutex
 	activeCancel map[string]context.CancelFunc
@@ -159,6 +163,11 @@ func New(opts Options) (*Engine, error) {
 		prompts = make(map[string]*prompt.Template)
 	}
 
+	maxToolRetries := 2
+	if opts.MaxToolRetries != nil && *opts.MaxToolRetries >= 0 {
+		maxToolRetries = *opts.MaxToolRetries
+	}
+
 	e := &Engine{
 		cfg:             opts.Config,
 		manifest:        m,
@@ -170,6 +179,8 @@ func New(opts Options) (*Engine, error) {
 		uuids:           uuids,
 		randSeed:        opts.RandomSeed,
 		faultHook:       opts.FaultHook,
+		retrySleepFn:    opts.RetrySleepFn,
+		maxToolRetries:  maxToolRetries,
 		activeCancel:    make(map[string]context.CancelFunc),
 	}
 
@@ -305,18 +316,25 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
 
+	graphDefDig, graphCfgDig, err := e.graphDigests(req.GraphID)
+	if err != nil {
+		return StartRunResponse{}, err
+	}
+
 	runRec := store.RunRecord{
-		WorkflowID:          workflowID,
-		RunID:               runID,
-		GraphID:             req.GraphID,
-		Environment:         e.cfg.Environment,
-		Durability:          e.cfg.Durability,
-		ApplicationID:       e.manifest.ApplicationID,
-		RuntimeSpecVersion:  wayfoundry.SpecVersion,
-		CoreSourceCommit:    wayfoundry.CoreSourceCommit,
-		DefinitionDigest:    e.manifest.DefinitionDigest,
-		ConfigurationDigest: e.cfg.ConfigurationDigest,
-		BuildID:             e.manifest.BuildID,
+		WorkflowID:               workflowID,
+		RunID:                    runID,
+		GraphID:                  req.GraphID,
+		Environment:              e.cfg.Environment,
+		Durability:               e.cfg.Durability,
+		ApplicationID:            e.manifest.ApplicationID,
+		RuntimeSpecVersion:       wayfoundry.SpecVersion,
+		CoreSourceCommit:         wayfoundry.CoreSourceCommit,
+		DefinitionDigest:         e.manifest.DefinitionDigest,
+		GraphDefinitionDigest:    graphDefDig,
+		ConfigurationDigest:      e.cfg.ConfigurationDigest,
+		GraphConfigurationDigest: graphCfgDig,
+		BuildID:                  e.manifest.BuildID,
 		Status:              "queued",
 		Principal:           req.Principal,
 		CorrelationID:       corrPtr,
@@ -576,8 +594,14 @@ func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) 
 		}
 	}
 
-	// Verify binding_digest (WF-APPROVAL-001)
-	if req.BindingDigest != "" && req.BindingDigest != ap.BindingDigest {
+	// Verify binding_digest fail-closed (WF-APPROVAL-001)
+	if req.BindingDigest == "" {
+		return store.ApprovalRecord{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "validation", Code: "MISSING_BINDING_DIGEST", Message: "WF-APPROVAL-001: binding_digest is required to decide an approval"},
+			EntityID: req.ApprovalID,
+		}
+	}
+	if req.BindingDigest != ap.BindingDigest {
 		return store.ApprovalRecord{}, &PublicError{
 			Failure:  cap.FailureData{Kind: "conflict", Code: "APPROVAL_BINDING_MISMATCH", Message: "binding_digest does not match approval request"},
 			EntityID: req.ApprovalID,
@@ -717,9 +741,36 @@ func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) 
 	}
 
 	if req.ResumeNow {
-		_ = e.executeRun(ctx, ap.RunID)
+		if compatErr := e.checkRunCompatibility(run); compatErr != nil {
+			return updated, &PublicError{
+				Failure:  cap.FailureData{Kind: "incompatible_definition", Code: "INCOMPATIBLE_DEFINITION", Message: compatErr.Error()},
+				EntityID: ap.RunID,
+			}
+		}
+		if execErr := e.executeRun(ctx, ap.RunID); execErr != nil {
+			return updated, execErr
+		}
 	}
 	return updated, nil
+}
+
+func (e *Engine) approvalNodeAttemptID(ap store.ApprovalRecord) string {
+	if ap.NodeAttemptID != "" {
+		return ap.NodeAttemptID
+	}
+	if ap.RequestEventID == "" {
+		return ""
+	}
+	evs, err := e.store.ListEvents(ap.RunID, 0)
+	if err != nil {
+		return ""
+	}
+	for _, ev := range evs {
+		if ev.EventID == ap.RequestEventID {
+			return ev.Execution.NodeAttemptID
+		}
+	}
+	return ""
 }
 
 // ResumeRun resumes a suspended or waiting_approval run when compatible (WF-API-001, WF-RECOVERY-008..011).
@@ -903,6 +954,53 @@ func (e *Engine) triggerFault(boundary string) error {
 	return nil
 }
 
+func (e *Engine) sleepRetryDelay(ctx context.Context, deadline time.Time, delay time.Duration) error {
+	if delay <= 0 {
+		return ctx.Err()
+	}
+	if !deadline.IsZero() && e.clock.Now().UTC().Add(delay).After(deadline) {
+		return context.DeadlineExceeded
+	}
+	if e.retrySleepFn != nil {
+		return e.retrySleepFn(ctx, delay)
+	}
+	if _, isReal := e.clock.(realClock); !isReal {
+		// Deterministic / virtual test clock: skip real wall-clock wait while honoring cancellation.
+		return ctx.Err()
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func (e *Engine) graphDigests(graphID string) (string, string, error) {
+	defDig, err := e.manifest.ComputeGraphDefinitionDigest(graphID)
+	if err != nil {
+		return "", "", err
+	}
+	closure, err := e.manifest.TransitiveClosure(graphID)
+	if err != nil {
+		return "", "", err
+	}
+	cfgDig, err := e.cfg.GraphConfigurationDigest(closure.GraphIDs, closure.ToolIDs, closure.Models, closure.Effects)
+	if err != nil {
+		return "", "", err
+	}
+	return defDig, cfgDig, nil
+}
+
+func (e *Engine) graphDefDigest(graphID string) string {
+	if d, err := e.manifest.ComputeGraphDefinitionDigest(graphID); err == nil && d != "" {
+		return d
+	}
+	return e.manifest.DefinitionDigest
+}
+
 func (e *Engine) checkRunCompatibility(run store.RunRecord) error {
 	if run.RuntimeSpecVersion != wayfoundry.SpecVersion {
 		return fmt.Errorf("runtime_spec_version mismatch: run=%s runtime=%s", run.RuntimeSpecVersion, wayfoundry.SpecVersion)
@@ -913,10 +1011,38 @@ func (e *Engine) checkRunCompatibility(run store.RunRecord) error {
 	if run.ApplicationID != e.manifest.ApplicationID {
 		return fmt.Errorf("application_id mismatch: run=%s manifest=%s", run.ApplicationID, e.manifest.ApplicationID)
 	}
-	if run.DefinitionDigest != e.manifest.DefinitionDigest {
+	if _, ok := e.manifest.FindGraph(run.GraphID); !ok {
+		return fmt.Errorf("graph %q no longer present in manifest", run.GraphID)
+	}
+
+	curGraphDef, curGraphCfg, err := e.graphDigests(run.GraphID)
+	if err != nil {
+		return fmt.Errorf("compute current graph digests for %s: %w", run.GraphID, err)
+	}
+	if run.GraphDefinitionDigest != "" {
+		if run.GraphDefinitionDigest != curGraphDef {
+			return fmt.Errorf("graph_definition_digest mismatch for %s: run=%s manifest=%s", run.GraphID, run.GraphDefinitionDigest, curGraphDef)
+		}
+	} else if run.DefinitionDigest != e.manifest.DefinitionDigest {
 		return fmt.Errorf("definition_digest mismatch: run=%s manifest=%s", run.DefinitionDigest, e.manifest.DefinitionDigest)
 	}
-	if run.ConfigurationDigest != e.cfg.ConfigurationDigest {
+
+	// Verify checkpoint per-graph definition pins when present (WF-RECOVERY-008..011).
+	if cp, cerr := e.store.GetLatestCheckpoint(run.RunID); cerr == nil && cp != nil {
+		for _, pin := range cp.DefinitionPins {
+			if curPinDef, perr := e.manifest.ComputeGraphDefinitionDigest(pin.ID); perr != nil {
+				return fmt.Errorf("pinned graph %s unavailable: %w", pin.ID, perr)
+			} else if pin.Digest != curPinDef && !(run.GraphDefinitionDigest == "" && pin.Digest == e.manifest.DefinitionDigest) {
+				return fmt.Errorf("checkpoint definition_pin mismatch for %s: pinned=%s current=%s", pin.ID, pin.Digest, curPinDef)
+			}
+		}
+	}
+
+	if run.GraphConfigurationDigest != "" {
+		if run.GraphConfigurationDigest != curGraphCfg {
+			return fmt.Errorf("graph_configuration_digest mismatch for %s: run=%s config=%s", run.GraphID, run.GraphConfigurationDigest, curGraphCfg)
+		}
+	} else if run.ConfigurationDigest != e.cfg.ConfigurationDigest {
 		return fmt.Errorf("configuration_digest mismatch: run=%s config=%s", run.ConfigurationDigest, e.cfg.ConfigurationDigest)
 	}
 	return nil

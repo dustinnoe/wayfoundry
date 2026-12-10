@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="wf-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1526"/>
+      <stop offset="100%" stop-color="#060b12"/>
+    </linearGradient>
+    <linearGradient id="wf-edge" x1="12" y1="16" x2="52" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#wf-bg)" stroke="#1e3a52" stroke-width="2"/>
+  <path d="M18 20 C26 20, 26 32, 34 32" stroke="url(#wf-edge)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M18 44 C26 44, 26 32, 34 32" stroke="url(#wf-edge)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M34 32 L47 32" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="17" cy="20" r="5" fill="#0b1526" stroke="#5eead4" stroke-width="2.5"/>
+  <circle cx="17" cy="44" r="5" fill="#0b1526" stroke="#38bdf8" stroke-width="2.5"/>
+  <circle cx="34" cy="32" r="5.5" fill="#2dd4bf"/>
+  <rect x="44" y="26.5" width="11" height="11" rx="3" fill="#0b1526" stroke="#fbbf24" stroke-width="2.5"/>
+</svg>

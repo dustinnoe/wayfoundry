@@ -6,7 +6,8 @@ This repository is a monorepo containing two independently buildable and shippab
 | --- | --- | --- | --- |
 | **[`wayfoundry/`](wayfoundry/README.md)** | **WayFoundry** — the convention-first Go graph language/SDK, static compiler, durable runtime (`L1`/`L2`), and CLI (`wayfoundry`). | `github.com/dustinnoe/wayfoundry/wayfoundry` (Go 1.26+) | Go library + `wayfoundry` CLI binary (tags: `wayfoundry/v*`) |
 | **[`wayfoundry-ui/`](wayfoundry-ui/README.md)** | **WayFoundry-UI** — the standalone read-only interface for visually inspecting compiled graphs, run overlays, timelines, approvals, and failures. | `github.com/dustinnoe/wayfoundry/wayfoundry-ui` (Go stdlib + embedded web UI) | Single self-contained `wayfoundry-ui` binary (tags: `wayfoundry-ui/v*`) |
-| **[`docs/`](docs/index.md)** | **Specification, Schemas & Guides** — normative `WAYFOUNDRY-RUNTIME 0.1.0-draft` specification, JSON Schema 2020-12 contracts, conformance suite, ADRs, and runnable tutorials. | Zensical + Python validation (`mkdocs.yml`) | Static documentation site |
+| **[`landing/`](landing/index.html)** | **WayFoundry Landing Page** — interactive dark-theme splash page with mouse-reactive background, live visual graph runner, and direct links into the compiled guides. | Vanilla HTML/CSS/JS (zero external runtime assets) | Combined into `site/` with `site/docs/` |
+| **[`docs/`](docs/index.md)** | **Specification, Schemas & Guides** — normative `WAYFOUNDRY-RUNTIME 0.1.0-draft` specification, JSON Schema 2020-12 contracts, conformance suite, ADRs, and runnable tutorials. | Zensical + Python validation (`mkdocs.yml`) | Static documentation site (`site/docs/`) |
 
 ---
 
@@ -66,15 +67,15 @@ go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
 
 Then open `http://127.0.0.1:8080` in your browser. See [`wayfoundry-ui/README.md`](wayfoundry-ui/README.md) for API endpoints, bundle layout, and browser tests.
 
-### 3. Preview & Validate the Documentation Site
+### 3. Build & Preview the Landing Page + Compiled Docs Site
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-docs.txt
-.\.venv\Scripts\zensical serve
+.\.venv\Scripts\python scripts\build_site.py --serve --port 8080
 ```
 
-Then open `http://localhost:8000`. Everything works 100% offline — `Mermaid 12.3.0` is vendored inside `docs/assets/vendor/mermaid/`.
+Then open `http://127.0.0.1:8080/` for the interactive landing page and `http://127.0.0.1:8080/docs/` for the compiled WayFoundry Guides. The packaged `site/` directory can be deployed directly to Cloudflare Pages (`wrangler pages deploy site`), GitHub Pages, or any static host. Everything works 100% offline — `Mermaid 12.3.0` is vendored inside `docs/assets/vendor/mermaid/`.
 
 ---
 

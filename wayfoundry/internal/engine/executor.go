@@ -57,18 +57,49 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 	}
 
 	rs := &runState{
-		run:           runRec,
-		graphStates:   make(map[string][]byte),
-		graphStatuses: make(map[string]string),
-		graphParents:  make(map[string]*string),
-		graphIDs:      make(map[string]string),
-		activeNodes:   make(map[string]map[string]bool),
-		doneNodes:     make(map[string]map[string]bool),
-		loopVisits:    make(map[string]int64),
-		pendingApps:   make(map[string]bool),
-		deadline:      deadline,
-		prng:          rand.New(rand.NewPCG(e.randSeed+1, 0x9e3779b97f4a7c15)),
-		sem:           make(chan struct{}, conc),
+		run:            runRec,
+		graphStates:    make(map[string][]byte),
+		graphStatuses:  make(map[string]string),
+		graphParents:   make(map[string]*string),
+		graphIDs:       make(map[string]string),
+		graphCallPaths: make(map[string][]store.CallPathFrame),
+		activeNodes:    make(map[string]map[string]bool),
+		doneNodes:      make(map[string]map[string]bool),
+		nodeAttempts:   make(map[string]store.NodeAttemptSnap),
+		readyWork:      make(map[string]store.ReadyWorkItem),
+		attemptCounts:  make(map[string]int64),
+		loopVisits:      make(map[string]int64),
+		pendingApps:     make(map[string]bool),
+		modelTokensUsed: make(map[string]int64),
+		modelCostUsed:   make(map[string]int64),
+		deadline:        deadline,
+		prng:            rand.New(rand.NewPCG(e.randSeed+1, 0x9e3779b97f4a7c15)),
+		sem:             make(chan struct{}, conc),
+	}
+
+	// Hydrate cumulative model token/cost usage from persisted model.completed events
+	// so ceilings cannot be bypassed across pauses or restarts.
+	if prevEvs, perr := e.store.ListEvents(runID, 0); perr == nil {
+		for _, ev := range prevEvs {
+			if ev.Type != "model.completed" {
+				continue
+			}
+			profName, _ := ev.Data["profile"].(string)
+			if profName == "" {
+				continue
+			}
+			if uMap, ok := ev.Data["usage"].(map[string]any); ok {
+				if v, ok := jsonInt64(uMap["input_tokens"]); ok {
+					rs.modelTokensUsed[profName] += v
+				}
+				if v, ok := jsonInt64(uMap["output_tokens"]); ok {
+					rs.modelTokensUsed[profName] += v
+				}
+				if v, ok := jsonInt64(uMap["cost_microunits"]); ok {
+					rs.modelCostUsed[profName] += v
+				}
+			}
+		}
 	}
 
 	// Restore checkpoint state if resuming (L2 recovery or approval resume)
@@ -92,6 +123,22 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 			if gs.Value != nil {
 				b, _ := canon.Marshal(gs.Value)
 				rs.graphStates[gs.GraphInstanceID] = b
+			}
+		}
+		for _, na := range cp.Scheduler.NodeAttempts {
+			rs.nodeAttempts[na.NodeAttemptID] = na
+			key := na.GraphInstanceID + "|" + na.NodeID
+			if na.AttemptNumber > rs.attemptCounts[key] {
+				rs.attemptCounts[key] = na.AttemptNumber
+			}
+			if len(na.ScheduleKey.GraphCallPath) > 0 {
+				rs.graphCallPaths[na.GraphInstanceID] = append([]store.CallPathFrame(nil), na.ScheduleKey.GraphCallPath...)
+			}
+		}
+		for _, rw := range cp.Scheduler.ReadyWork {
+			rs.readyWork[rw.GraphInstanceID+"|"+rw.NodeID] = rw
+			if len(rw.ScheduleKey.GraphCallPath) > 0 {
+				rs.graphCallPaths[rw.GraphInstanceID] = append([]store.CallPathFrame(nil), rw.ScheduleKey.GraphCallPath...)
 			}
 		}
 		for _, lv := range cp.Scheduler.LoopVisits {
@@ -152,7 +199,7 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 	}
 
 	// Execute root graph (or resume from checkpoint)
-	outcome, paused, execErr := e.executeGraphInstance(ctx, rs, rs.run.GraphID, nil, rs.run.InputJSON, resumeCP)
+	outcome, paused, execErr := e.executeGraphInstance(ctx, rs, rs.run.GraphID, nil, nil, rs.run.InputJSON, resumeCP)
 	if paused != nil {
 		// Cleanly paused waiting for approval; status already persisted as waiting_approval.
 		return nil
@@ -226,6 +273,7 @@ func (e *Engine) executeGraphInstance(
 	rs *runState,
 	graphID string,
 	parentInstanceID *string,
+	callNodeID *string,
 	inputJSON []byte,
 	resumeCP *store.Checkpoint,
 ) (graphOutcome, *errApprovalPaused, error) {
@@ -240,8 +288,10 @@ func (e *Engine) executeGraphInstance(
 
 	// Build lookup maps for this graph
 	nodeByID := make(map[string]manifest.NodeRecord, len(graphRec.Nodes))
-	for _, n := range graphRec.Nodes {
+	nodeOrdByID := make(map[string]int64, len(graphRec.Nodes))
+	for i, n := range graphRec.Nodes {
 		nodeByID[n.NodeID] = n
+		nodeOrdByID[n.NodeID] = int64(i)
 	}
 	outEdges := make(map[string][]manifest.EdgeRecord)
 	for _, ed := range graphRec.Edges {
@@ -264,6 +314,7 @@ func (e *Engine) executeGraphInstance(
 	var stateJSON []byte
 	var currentNodeID string
 	var resumingAttemptID string
+	var resumingAlreadyStarted bool
 	resumed := false
 
 	// Check if resuming an active instance of this graph from checkpoint (WF-RECOVERY-005)
@@ -277,16 +328,83 @@ func (e *Engine) executeGraphInstance(
 				if len(pos.ActiveNodeIDs) > 0 {
 					currentNodeID = pos.ActiveNodeIDs[0]
 				}
-				// Find matching non-terminal node attempt ID if any
+				// Restore running status for this graph instance on resume.
+				rs.mu.Lock()
+				rs.graphStatuses[graphInstID] = "running"
+				rs.mu.Unlock()
+				// Find matching non-terminal node attempt ID if any (preferring running/waiting_approval over ready)
 				for _, na := range resumeCP.Scheduler.NodeAttempts {
-					if na.GraphInstanceID == graphInstID && na.NodeID == currentNodeID && (na.Status == "running" || na.Status == "waiting_approval" || na.Status == "ready") {
-						resumingAttemptID = na.NodeAttemptID
-						break
+					if na.GraphInstanceID == graphInstID && na.NodeID == currentNodeID {
+						if na.Status == "running" || na.Status == "waiting_approval" {
+							resumingAttemptID = na.NodeAttemptID
+							resumingAlreadyStarted = true
+							break
+						}
+						if na.Status == "ready" && resumingAttemptID == "" {
+							resumingAttemptID = na.NodeAttemptID
+							resumingAlreadyStarted = false
+						}
+					}
+				}
+				// Defense-in-depth: if crash happened after node.started before checkpoint.committed,
+				// recover the open attempt ID from the event stream after resumeCP.AfterSequence.
+				if !resumingAlreadyStarted && currentNodeID != "" {
+					if openID := e.findOpenNodeAttempt(rs.run.RunID, resumeCP.AfterSequence, graphInstID, currentNodeID); openID != "" {
+						resumingAttemptID = openID
+						resumingAlreadyStarted = true
 					}
 				}
 				resumed = true
 				break
 			}
+		}
+	}
+
+	if !resumed {
+		// Check if L2 crashed during the very first node before any checkpoint was ever committed.
+		var openGraphInstID string
+		if resumeCP == nil && rs.run.Durability == "L2" {
+			openGraphInstID = e.findOpenGraphInstance(rs.run.RunID, graphID, parentInstanceID)
+		}
+		if openGraphInstID != "" {
+			graphInstID = openGraphInstID
+			rs.mu.Lock()
+			rs.graphIDs[graphInstID] = graphID
+			rs.graphParents[graphInstID] = parentInstanceID
+			rs.graphStatuses[graphInstID] = "running"
+			rs.graphCallPaths[graphInstID] = buildGraphCallPathLocked(rs, graphID, parentInstanceID, callNodeID)
+			rs.activeNodes[graphInstID] = map[string]bool{}
+			rs.doneNodes[graphInstID] = map[string]bool{}
+			rs.mu.Unlock()
+			if graphRec.Initialization.Mode == "generated" {
+				initOut, err := bound.Spec.AutoInitFn(inputJSON)
+				if err != nil {
+					return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
+						Status:  "failed",
+						Failure: &cap.FailureData{Kind: "validation", Code: "AUTO_INIT_FAILED", Message: err.Error()},
+					}), nil, nil
+				}
+				_, canonState, err := canon.DigestRawJSON(initOut)
+				if err != nil {
+					return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
+						Status:  "failed",
+						Failure: &cap.FailureData{Kind: "validation", Code: "STATE_INVALID", Message: err.Error()},
+					}), nil, nil
+				}
+				stateJSON = canonState
+				rs.mu.Lock()
+				rs.graphStates[graphInstID] = stateJSON
+				rs.mu.Unlock()
+				currentNodeID = graphRec.EntryNode
+			} else {
+				stateJSON = inputJSON
+				currentNodeID = graphRec.Initialization.Node
+			}
+			if openID := e.findOpenNodeAttempt(rs.run.RunID, 0, graphInstID, currentNodeID); openID != "" {
+				resumingAttemptID = openID
+				resumingAlreadyStarted = true
+			}
+			resumed = true
 		}
 	}
 
@@ -299,6 +417,7 @@ func (e *Engine) executeGraphInstance(
 		rs.graphIDs[graphInstID] = graphID
 		rs.graphParents[graphInstID] = parentInstanceID
 		rs.graphStatuses[graphInstID] = "running"
+		rs.graphCallPaths[graphInstID] = buildGraphCallPathLocked(rs, graphID, parentInstanceID, callNodeID)
 		rs.activeNodes[graphInstID] = map[string]bool{}
 		rs.doneNodes[graphInstID] = map[string]bool{}
 		seq, cause := rs.nextSeqLocked()
@@ -391,8 +510,8 @@ func (e *Engine) executeGraphInstance(
 			}), nil, nil
 		}
 
-		// Check bounded loop admission (WF-FLOW-006: first visit counts, retries do not)
-		if loopRec, isLoopHeader := loopByHeader[currentNodeID]; isLoopHeader && resumingAttemptID == "" {
+		// Check bounded loop admission (WF-FLOW-006: first visit counts, retries/resumes do not)
+		if loopRec, isLoopHeader := loopByHeader[currentNodeID]; isLoopHeader && !resumingAlreadyStarted {
 			key := graphInstID + "|" + loopRec.LoopID
 			rs.mu.Lock()
 			rs.loopVisits[key]++
@@ -435,13 +554,15 @@ func (e *Engine) executeGraphInstance(
 			}
 			currentNodeID = nextEdge.To
 			resumingAttemptID = ""
+			resumingAlreadyStarted = false
 			resumeCP = nil
 			continue
 		}
 
 		// Execute single node attempt
-		res, paused, err := e.executeSingleNode(ctx, rs, graphRec, bound.Spec, graphInstID, nodeRec, stateJSON, resumingAttemptID, nil, 0, resumeCP)
+		res, paused, err := e.executeSingleNode(ctx, rs, graphRec, bound.Spec, graphInstID, nodeRec, nodeOrdByID[nodeRec.NodeID], stateJSON, resumingAttemptID, resumingAlreadyStarted, nil, 0, resumeCP)
 		resumingAttemptID = ""
+		resumingAlreadyStarted = false
 		resumeCP = nil
 		if paused != nil {
 			return graphOutcome{}, paused, nil
@@ -549,8 +670,34 @@ func (e *Engine) executeGraphInstance(
 		}
 
 		// WF-PERSIST-031: L2 checkpoint after node transition making successor ready
+		readyNow := canon.FormatTimestamp(e.clock.Now().UTC())
+		nextAttemptID := e.uuids.NewUUIDv7()
 		rs.mu.Lock()
 		rs.activeNodes[graphInstID] = map[string]bool{nextEdge.To: true}
+		nextKeyStr := graphInstID + "|" + nextEdge.To
+		rs.attemptCounts[nextKeyStr]++
+		nextAttemptNum := rs.attemptCounts[nextKeyStr]
+		nextSchedKey := buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeOrdByID[nextEdge.To], nextAttemptNum)
+		dlCopy := rs.run.DeadlineAt
+		rs.readyWork[nextKeyStr] = store.ReadyWorkItem{
+			NodeAttemptID:   nextAttemptID,
+			GraphInstanceID: graphInstID,
+			NodeID:          nextEdge.To,
+			ScheduleKey:     nextSchedKey,
+			EligibleAt:      readyNow,
+		}
+		rs.nodeAttempts[nextAttemptID] = store.NodeAttemptSnap{
+			NodeAttemptID:    nextAttemptID,
+			GraphInstanceID:  graphInstID,
+			GraphID:          graphRec.GraphID,
+			NodeID:           nextEdge.To,
+			AttemptNumber:    nextAttemptNum,
+			Status:           "ready",
+			ScheduleKey:      nextSchedKey,
+			AcceptedAt:       readyNow,
+			DeadlineAt:       &dlCopy,
+			InputStateDigest: canon.DigestBytes(stateJSON),
+		}
 		rs.mu.Unlock()
 		if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, *nextEdge); err != nil {
 			return graphOutcome{}, nil, err
@@ -582,8 +729,10 @@ func (e *Engine) executeSingleNode(
 	graphSpec cap.GraphExecSpec,
 	graphInstID string,
 	nodeRec manifest.NodeRecord,
+	nodeDeclOrd int64,
 	inputOrStateJSON []byte,
 	existingAttemptID string,
+	alreadyStarted bool,
 	scopeGuard *concurrentScopeGuard,
 	branchOrd int,
 	resumeCP *store.Checkpoint,
@@ -601,17 +750,24 @@ func (e *Engine) executeSingleNode(
 	rs.sem <- struct{}{}
 	defer func() { <-rs.sem }()
 
-	isResumingAttempt := existingAttemptID != ""
+	isResumingAttempt := existingAttemptID != "" && alreadyStarted
 	nodeAttemptID := existingAttemptID
-	if nodeAttemptID == "" {
-		nodeAttemptID = e.uuids.NewUUIDv7()
-	}
+	readyKey := graphInstID + "|" + nodeRec.NodeID
 
 	// Charge transition budget on new work-node admission (WF-LIMIT-003, WF-AUTHOR-030..031:
 	// waiting and resuming an approval does NOT charge a second transition for the same attempt!)
 	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
 	if !isResumingAttempt {
 		rs.mu.Lock()
+		if nodeAttemptID == "" {
+			if rw, ok := rs.readyWork[readyKey]; ok && rw.NodeAttemptID != "" {
+				nodeAttemptID = rw.NodeAttemptID
+			} else {
+				nodeAttemptID = e.uuids.NewUUIDv7()
+			}
+		}
+		delete(rs.readyWork, readyKey)
+
 		if e.clock.Now().UTC().After(rs.deadline) {
 			rs.mu.Unlock()
 			return nodeStepResult{
@@ -628,6 +784,34 @@ func (e *Engine) executeSingleNode(
 		}
 		rs.run.BudgetUsed.TransitionsUsed++
 		rs.activeNodes[graphInstID] = map[string]bool{nodeRec.NodeID: true}
+
+		var attemptNum int64
+		var acceptedAt string
+		var schedKey store.ScheduleKey
+		if prevSnap, ok := rs.nodeAttempts[nodeAttemptID]; ok && prevSnap.Status == "ready" {
+			attemptNum = prevSnap.AttemptNumber
+			acceptedAt = prevSnap.AcceptedAt
+			schedKey = prevSnap.ScheduleKey
+		} else {
+			rs.attemptCounts[readyKey]++
+			attemptNum = rs.attemptCounts[readyKey]
+			acceptedAt = nowStr
+			schedKey = buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeDeclOrd, attemptNum)
+		}
+		dlCopy := rs.run.DeadlineAt
+		rs.nodeAttempts[nodeAttemptID] = store.NodeAttemptSnap{
+			NodeAttemptID:    nodeAttemptID,
+			GraphInstanceID:  graphInstID,
+			GraphID:          graphRec.GraphID,
+			NodeID:           nodeRec.NodeID,
+			AttemptNumber:    attemptNum,
+			Status:           "running",
+			ScheduleKey:      schedKey,
+			AcceptedAt:       acceptedAt,
+			StartedAt:        nowStr,
+			DeadlineAt:       &dlCopy,
+			InputStateDigest: canon.DigestBytes(inputOrStateJSON),
+		}
 
 		seqR, causeR := rs.nextSeqLocked()
 		evRID := e.uuids.NewUUIDv7()
@@ -682,6 +866,32 @@ func (e *Engine) executeSingleNode(
 		if err != nil {
 			return nodeStepResult{}, nil, err
 		}
+	} else {
+		rs.mu.Lock()
+		delete(rs.readyWork, readyKey)
+		rs.activeNodes[graphInstID] = map[string]bool{nodeRec.NodeID: true}
+		if na, ok := rs.nodeAttempts[nodeAttemptID]; ok {
+			na.Status = "running"
+			rs.nodeAttempts[nodeAttemptID] = na
+		} else {
+			rs.attemptCounts[readyKey]++
+			attemptNum := rs.attemptCounts[readyKey]
+			dlCopy := rs.run.DeadlineAt
+			rs.nodeAttempts[nodeAttemptID] = store.NodeAttemptSnap{
+				NodeAttemptID:    nodeAttemptID,
+				GraphInstanceID:  graphInstID,
+				GraphID:          graphRec.GraphID,
+				NodeID:           nodeRec.NodeID,
+				AttemptNumber:    attemptNum,
+				Status:           "running",
+				ScheduleKey:      buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeDeclOrd, attemptNum),
+				AcceptedAt:       nowStr,
+				StartedAt:        nowStr,
+				DeadlineAt:       &dlCopy,
+				InputStateDigest: canon.DigestBytes(inputOrStateJSON),
+			}
+		}
+		rs.mu.Unlock()
 	}
 
 	// Immutable snapshot copy for handler isolation (WF-STATE-001)
@@ -724,7 +934,8 @@ func (e *Engine) executeSingleNode(
 				}
 				result = nodeStepResult{Status: "failed", Failure: &cap.FailureData{Kind: "validation", Code: "CHILD_INPUT_INVALID", Message: msg}}
 			} else {
-				childOut, childPaused, cerr := e.executeGraphInstance(ctx, rs, nodeRec.UsesGraph, &graphInstID, canonChildIn, resumeCP)
+				callNID := nodeRec.NodeID
+				childOut, childPaused, cerr := e.executeGraphInstance(ctx, rs, nodeRec.UsesGraph, &graphInstID, &callNID, canonChildIn, resumeCP)
 				if childPaused != nil {
 					return nodeStepResult{}, childPaused, nil
 				}
@@ -850,6 +1061,12 @@ func (e *Engine) executeSingleNode(
 		rs.doneNodes[graphInstID] = map[string]bool{}
 	}
 	rs.doneNodes[graphInstID][nodeRec.NodeID] = true
+	if na, ok := rs.nodeAttempts[nodeAttemptID]; ok {
+		na.Status = result.Status
+		na.CompletedAt = doneNow
+		na.Failure = result.Failure
+		rs.nodeAttempts[nodeAttemptID] = na
+	}
 	runSnap := rs.run
 	err := e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{compEv}, nil)
 	rs.mu.Unlock()
@@ -873,27 +1090,56 @@ func (e *Engine) handleWorkflowApprovalGate(
 	nctx *nodeCtx,
 	stateJSON []byte,
 ) (nodeStepResult, *errApprovalPaused, error) {
-	// Check if approval already exists for this node (WF-AUTHOR-026: resume reuses committed request)
+	// Check if approval already exists for this node attempt (WF-AUTHOR-026: resume reuses committed request).
 	existing, _ := e.store.ListApprovals(rs.run.RunID, false)
-	for _, ap := range existing {
+	currentStateDigest := canon.DigestBytes(stateJSON)
+	curDefDigest := e.graphDefDigest(graphRec.GraphID)
+	for i := len(existing) - 1; i >= 0; i-- {
+		ap := existing[i]
 		isGate := ap.IsWorkflowGate || ap.MatchedRuleID == "workflow_approve_gate"
-		if isGate && ap.RequestedBy.NodeID == nodeRec.NodeID && (ap.NodeAttemptID == nodeAttemptID || ap.Status == "pending" || ap.Status == "approved" || ap.Status == "rejected") {
-			switch ap.Status {
-			case "pending":
-				expT, _ := time.Parse(time.RFC3339Nano, ap.ExpiresAt)
-				if !expT.IsZero() && e.clock.Now().UTC().After(expT) {
-					_, _ = e.expireApproval(ap, e.clock.Now().UTC())
-					return nodeStepResult{Status: "failed", Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_EXPIRED", Message: "workflow approval expired"}}, nil, nil
-				}
-				return nodeStepResult{}, &errApprovalPaused{ApprovalID: ap.ApprovalID}, nil
-			case "approved":
-				return nodeStepResult{Status: "succeeded", StateJSON: stateJSON}, nil, nil
-			default:
+		if !isGate || ap.RequestedBy.NodeID != nodeRec.NodeID {
+			continue
+		}
+		apAttemptID := e.approvalNodeAttemptID(ap)
+		matchedAttempt := apAttemptID == nodeAttemptID ||
+			(apAttemptID == "" && (ap.Status == "pending" || ap.Status == "approved" || ap.Status == "rejected")) ||
+			(rs.run.Durability == "L1" && (ap.Status == "pending" || ap.Status == "approved" || ap.Status == "rejected"))
+		if !matchedAttempt {
+			continue
+		}
+		switch ap.Status {
+		case "pending":
+			expT, _ := time.Parse(time.RFC3339Nano, ap.ExpiresAt)
+			if !expT.IsZero() && e.clock.Now().UTC().After(expT) {
+				_, _ = e.expireApproval(ap, e.clock.Now().UTC())
+				return nodeStepResult{Status: "failed", Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_EXPIRED", Message: "workflow approval expired"}}, nil, nil
+			}
+			return nodeStepResult{}, &errApprovalPaused{ApprovalID: ap.ApprovalID}, nil
+		case "approved":
+			expT, _ := time.Parse(time.RFC3339Nano, ap.ExpiresAt)
+			if !expT.IsZero() && e.clock.Now().UTC().After(expT) {
+				return nodeStepResult{Status: "failed", Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_EXPIRED", Message: "workflow approval expired before resume"}}, nil, nil
+			}
+			expectedBinding := computeWorkflowApprovalBindingDigest(
+				curDefDigest, ap.Proposal.OperationID, nodeRec.NodeID, currentStateDigest,
+				ap.Proposal.PreviewDigest, e.cfg.Environment, ap.ExpiresAt,
+			)
+			if ap.Proposal.ArgumentsDigest != currentStateDigest || expectedBinding != ap.BindingDigest {
 				return nodeStepResult{
-					Status:  "failed",
-					Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_" + toUpperStatus(ap.Status), Message: fmt.Sprintf("workflow approval %s", ap.Status)},
+					Status: "failed",
+					Failure: &cap.FailureData{
+						Kind:    "approval_required",
+						Code:    "APPROVAL_BINDING_MISMATCH",
+						Message: "workflow approval state or definition changed after approval; binding_digest mismatch",
+					},
 				}, nil, nil
 			}
+			return nodeStepResult{Status: "succeeded", StateJSON: stateJSON}, nil, nil
+		default:
+			return nodeStepResult{
+				Status:  "failed",
+				Failure: &cap.FailureData{Kind: "approval_required", Code: "APPROVAL_" + toUpperStatus(ap.Status), Message: fmt.Sprintf("workflow approval %s", ap.Status)},
+			}, nil, nil
 		}
 	}
 
@@ -912,21 +1158,16 @@ func (e *Engine) handleWorkflowApprovalGate(
 	}
 	var previewObj any
 	_ = json.Unmarshal(req.PreviewJSON, &previewObj)
-	argsDigest := canon.DigestBytes(stateJSON)
+	argsDigest := currentStateDigest
 
 	nowT := e.clock.Now().UTC()
 	reqAt := canon.FormatTimestamp(nowT)
 	expAt := canon.FormatTimestamp(nowT.Add(time.Duration(req.ExpiresAfterMS) * time.Millisecond))
 	opID := e.uuids.NewUUIDv7()
 	apID := e.uuids.NewUUIDv7()
-	bindingDigest, _, _ := canon.DigestJSON(map[string]any{
-		"operation_id":     opID,
-		"node_id":          nodeRec.NodeID,
-		"arguments_digest": argsDigest,
-		"preview_digest":   previewDigest,
-		"environment":      e.cfg.Environment,
-		"expires_at":       expAt,
-	})
+	bindingDigest := computeWorkflowApprovalBindingDigest(
+		curDefDigest, opID, nodeRec.NodeID, argsDigest, previewDigest, e.cfg.Environment, expAt,
+	)
 
 	rs.mu.Lock()
 	seq1, cause1 := rs.nextSeqLocked()
@@ -982,6 +1223,11 @@ func (e *Engine) handleWorkflowApprovalGate(
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
 	rs.run.LastEventID = scEvID
+	if na, ok := rs.nodeAttempts[nodeAttemptID]; ok {
+		na.Status = "waiting_approval"
+		rs.nodeAttempts[nodeAttemptID] = na
+	}
+	rs.graphStatuses[graphInstID] = "waiting_approval"
 	runSnap := rs.run
 	rs.mu.Unlock()
 
@@ -995,7 +1241,7 @@ func (e *Engine) handleWorkflowApprovalGate(
 		Environment:         e.cfg.Environment,
 		RequestingPrincipal: rs.run.Principal,
 		RequestedBy:         store.ApprovalRequester{GraphID: graphRec.GraphID, NodeID: nodeRec.NodeID},
-		DefinitionDigest:    e.manifest.DefinitionDigest,
+		DefinitionDigest:    curDefDigest,
 		BuildID:             e.manifest.BuildID,
 		ConfigurationDigest: e.cfg.ConfigurationDigest,
 		PolicyDigest:        e.cfg.PolicyDigest,
@@ -1057,7 +1303,7 @@ func (e *Engine) executeParallelRegion(
 			// Isolated copy of base state (WF-STATE-005)
 			baseCopy := make([]byte, len(baseStateJSON))
 			copy(baseCopy, baseStateJSON)
-			res, paused, err := e.executeSingleNode(ctx, rs, graphRec, graphSpec, graphInstID, bRec, baseCopy, "", guard, idx, nil)
+			res, paused, err := e.executeSingleNode(ctx, rs, graphRec, graphSpec, graphInstID, bRec, int64(idx), baseCopy, "", false, guard, idx, nil)
 			mu.Lock()
 			defer mu.Unlock()
 			if paused != nil {
@@ -1430,7 +1676,7 @@ func (e *Engine) commitCheckpoint(rs *runState) error {
 
 	for _, id := range instIDs {
 		gid := rs.graphIDs[id]
-		pinsMap[gid] = e.manifest.DefinitionDigest
+		pinsMap[gid] = e.graphDefDigest(gid)
 		active := make([]string, 0, len(rs.activeNodes[id]))
 		for n := range rs.activeNodes[id] {
 			active = append(active, n)
@@ -1515,6 +1761,43 @@ func (e *Engine) commitCheckpoint(rs *runState) error {
 		})
 	}
 
+	nodeAttemptSnaps := make([]store.NodeAttemptSnap, 0, len(rs.nodeAttempts))
+	for _, na := range rs.nodeAttempts {
+		if na.ScheduleKey.GraphCallPath == nil {
+			na.ScheduleKey.GraphCallPath = []store.CallPathFrame{{GraphID: na.GraphID, CallNodeID: nil, InvocationPath: []store.IterationFrame{}}}
+		}
+		if na.ScheduleKey.IterationPath == nil {
+			na.ScheduleKey.IterationPath = []store.IterationFrame{}
+		}
+		nodeAttemptSnaps = append(nodeAttemptSnaps, na)
+	}
+	sort.Slice(nodeAttemptSnaps, func(i, j int) bool {
+		if nodeAttemptSnaps[i].GraphInstanceID != nodeAttemptSnaps[j].GraphInstanceID {
+			return nodeAttemptSnaps[i].GraphInstanceID < nodeAttemptSnaps[j].GraphInstanceID
+		}
+		if nodeAttemptSnaps[i].AttemptNumber != nodeAttemptSnaps[j].AttemptNumber {
+			return nodeAttemptSnaps[i].AttemptNumber < nodeAttemptSnaps[j].AttemptNumber
+		}
+		return nodeAttemptSnaps[i].NodeAttemptID < nodeAttemptSnaps[j].NodeAttemptID
+	})
+
+	readyWorkItems := make([]store.ReadyWorkItem, 0, len(rs.readyWork))
+	for _, rw := range rs.readyWork {
+		if rw.ScheduleKey.IterationPath == nil {
+			rw.ScheduleKey.IterationPath = []store.IterationFrame{}
+		}
+		readyWorkItems = append(readyWorkItems, rw)
+	}
+	sort.Slice(readyWorkItems, func(i, j int) bool {
+		if readyWorkItems[i].GraphInstanceID != readyWorkItems[j].GraphInstanceID {
+			return readyWorkItems[i].GraphInstanceID < readyWorkItems[j].GraphInstanceID
+		}
+		if readyWorkItems[i].NodeID != readyWorkItems[j].NodeID {
+			return readyWorkItems[i].NodeID < readyWorkItems[j].NodeID
+		}
+		return readyWorkItems[i].NodeAttemptID < readyWorkItems[j].NodeAttemptID
+	})
+
 	dlStr := rs.run.DeadlineAt
 	cp := store.Checkpoint{
 		SchemaVersion:       wayfoundry.SpecVersion,
@@ -1533,8 +1816,8 @@ func (e *Engine) commitCheckpoint(rs *runState) error {
 		GraphStates:         graphStates,
 		Scheduler: store.SchedulerSnapshot{
 			RunDeadlineAt: &dlStr,
-			NodeAttempts:  []store.NodeAttemptSnap{},
-			ReadyWork:     []store.ReadyWorkItem{},
+			NodeAttempts:  nodeAttemptSnaps,
+			ReadyWork:     readyWorkItems,
 			LoopVisits:    loopVisits,
 		},
 		PendingApprovalIDs: pendingIDs,
@@ -1660,4 +1943,116 @@ func findMatchingEdge(edges []manifest.EdgeRecord, on, routeKey string) *manifes
 		return ed
 	}
 	return nil
+}
+
+func buildGraphCallPathLocked(rs *runState, graphID string, parentInstanceID *string, callNodeID *string) []store.CallPathFrame {
+	var path []store.CallPathFrame
+	if parentInstanceID != nil {
+		if parentPath, ok := rs.graphCallPaths[*parentInstanceID]; ok && len(parentPath) > 0 {
+			path = append(path, parentPath...)
+		} else if pgid, ok := rs.graphIDs[*parentInstanceID]; ok && pgid != "" {
+			path = append(path, store.CallPathFrame{
+				GraphID:        pgid,
+				CallNodeID:     nil,
+				InvocationPath: []store.IterationFrame{},
+			})
+		}
+	}
+	var cnPtr *string
+	if callNodeID != nil && *callNodeID != "" {
+		c := *callNodeID
+		cnPtr = &c
+	}
+	path = append(path, store.CallPathFrame{
+		GraphID:        graphID,
+		CallNodeID:     cnPtr,
+		InvocationPath: []store.IterationFrame{},
+	})
+	return path
+}
+
+func buildScheduleKeyLocked(rs *runState, graphID, graphInstID string, declOrd, attemptNum int64) store.ScheduleKey {
+	if attemptNum < 1 {
+		attemptNum = 1
+	}
+	path := rs.graphCallPaths[graphInstID]
+	if len(path) == 0 {
+		path = []store.CallPathFrame{{
+			GraphID:        graphID,
+			CallNodeID:     nil,
+			InvocationPath: []store.IterationFrame{},
+		}}
+	} else {
+		cp := make([]store.CallPathFrame, len(path))
+		copy(cp, path)
+		path = cp
+	}
+	return store.ScheduleKey{
+		GraphCallPath:      path,
+		DeclarationOrdinal: declOrd,
+		IterationPath:      []store.IterationFrame{},
+		NodeAttemptNumber:  attemptNum,
+	}
+}
+
+func (e *Engine) findOpenNodeAttempt(runID string, afterSeq int64, graphInstID, nodeID string) string {
+	evs, err := e.store.ListEvents(runID, afterSeq)
+	if err != nil {
+		return ""
+	}
+	openID := ""
+	completed := make(map[string]bool)
+	for _, ev := range evs {
+		if ev.Execution.GraphInstanceID != graphInstID || ev.Execution.NodeID != nodeID {
+			continue
+		}
+		switch ev.Type {
+		case "node.started":
+			if ev.Execution.NodeAttemptID != "" {
+				openID = ev.Execution.NodeAttemptID
+			}
+		case "node.completed":
+			if ev.Execution.NodeAttemptID != "" {
+				completed[ev.Execution.NodeAttemptID] = true
+			}
+		}
+	}
+	if openID != "" && !completed[openID] {
+		return openID
+	}
+	return ""
+}
+
+func (e *Engine) findOpenGraphInstance(runID, graphID string, parentInstanceID *string) string {
+	evs, err := e.store.ListEvents(runID, 0)
+	if err != nil {
+		return ""
+	}
+	openID := ""
+	completed := make(map[string]bool)
+	for _, ev := range evs {
+		if ev.Execution.GraphID != graphID {
+			continue
+		}
+		switch ev.Type {
+		case "graph.started":
+			var evParent string
+			if v, ok := ev.Data["parent_graph_instance_id"].(string); ok {
+				evParent = v
+			}
+			sameParent := (parentInstanceID == nil && evParent == "") ||
+				(parentInstanceID != nil && *parentInstanceID == evParent)
+			if sameParent && ev.Execution.GraphInstanceID != "" {
+				openID = ev.Execution.GraphInstanceID
+			}
+		case "graph.completed":
+			if ev.Execution.GraphInstanceID != "" {
+				completed[ev.Execution.GraphInstanceID] = true
+			}
+		}
+	}
+	if openID != "" && !completed[openID] {
+		return openID
+	}
+	return ""
 }

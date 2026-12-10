@@ -1,7 +1,8 @@
 site_name: Wayfoundry Guides
+site_url: https://wayfoundry.dev/docs/
 site_description: Accessible, Rails Guides-style documentation and tutorials for Wayfoundry — the convention-first Go framework for durable, inspectable workflow graphs.
 docs_dir: docs
-site_dir: site
+site_dir: site/docs
 strict: true
 use_directory_urls: true
 

@@ -588,6 +588,7 @@
   "tools": [
     {
       "tool_id": "acme/tool/issues/create/v1",
+      "tool_definition_digest": "sha256:ba4881e80950455b4c1cbf52f8bbe200b174891405eb41e233a5a11cd3691e7a",
       "major_version": 1,
       "public_contract": {
         "major_version": 1,
@@ -628,6 +629,7 @@
     },
     {
       "tool_id": "acme/tool/search/code/v1",
+      "tool_definition_digest": "sha256:f4365767964962076439db26a6c2078a7924194b72844adddf9d4167460a6e19",
       "major_version": 1,
       "public_contract": {
         "major_version": 1,
@@ -666,6 +668,7 @@
     },
     {
       "tool_id": "acme/tool/search/docs/v1",
+      "tool_definition_digest": "sha256:db2ee8f17283c33fef8c3d0f6c224c53fb97e586ed779ab6888ba56b174d6ad4",
       "major_version": 1,
       "public_contract": {
         "major_version": 1,

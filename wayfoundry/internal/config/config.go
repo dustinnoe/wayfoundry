@@ -1099,6 +1099,107 @@ func ParameterDigest(params *ModelParameters) (string, error) {
 	return d, err
 }
 
+// GraphConfigurationDigest computes a scoped configuration & policy digest for one graph's
+// transitive dependency closure (reachable graphs, tools, model profiles, and tool effects).
+// Editing unrelated model profiles or policies for other graphs does not change this digest.
+func (r *Resolved) GraphConfigurationDigest(reachableGraphs, reachableTools, reachableModels, reachableEffects []string) (string, error) {
+	graphSet := make(map[string]bool, len(reachableGraphs))
+	for _, g := range reachableGraphs {
+		graphSet[g] = true
+	}
+	toolSet := make(map[string]bool, len(reachableTools))
+	for _, t := range reachableTools {
+		toolSet[t] = true
+	}
+	effectSet := make(map[string]bool, len(reachableEffects))
+	for _, e := range reachableEffects {
+		effectSet[e] = true
+	}
+
+	scopedModels := make(map[string]ModelProfile)
+	scopedDisabled := make([]string, 0)
+	scopedProviders := make(map[string]AdapterConfig)
+	if r.Models != nil {
+		for _, mp := range reachableModels {
+			if prof, ok := r.Models.Profiles[mp]; ok {
+				scopedModels[mp] = prof
+				if r.DisabledModelProfiles[mp] {
+					scopedDisabled = append(scopedDisabled, mp)
+				}
+				if provCfg, ok := r.Application.ModelProviders[prof.Provider]; ok {
+					scopedProviders[prof.Provider] = provCfg
+				}
+			}
+		}
+	}
+	sort.Strings(scopedDisabled)
+
+	scopedReqApproval := make([]string, 0)
+	for eff := range r.RequireApprovalFor {
+		if effectSet[eff] {
+			scopedReqApproval = append(scopedReqApproval, eff)
+		}
+	}
+	sort.Strings(scopedReqApproval)
+
+	scopedGrants := make([]AuthorizationGrant, 0)
+	scopedApprovalRules := make([]ApprovalRule, 0)
+	authzDefault := "deny"
+	approvalDefault := "required"
+	if r.Policies != nil {
+		authzDefault = r.Policies.Authorization.Default
+		approvalDefault = r.Policies.Approval.Default
+		for _, g := range r.Policies.Authorization.Grants {
+			if !containsStr(g.Environments, r.Environment) {
+				continue
+			}
+			graphMatch := false
+			for _, gg := range g.Graphs {
+				if graphSet[gg] {
+					graphMatch = true
+					break
+				}
+			}
+			toolMatch := false
+			for _, gt := range g.Tools {
+				if toolSet[gt] {
+					toolMatch = true
+					break
+				}
+			}
+			if graphMatch && toolMatch {
+				scopedGrants = append(scopedGrants, g)
+			}
+		}
+		for _, rule := range r.Policies.Approval.Rules {
+			if rule.Environment != r.Environment {
+				continue
+			}
+			if graphSet[rule.Graph] && toolSet[rule.Tool] {
+				scopedApprovalRules = append(scopedApprovalRules, rule)
+			}
+		}
+	}
+
+	proj := map[string]any{
+		"environment":             r.Environment,
+		"durability":              r.Durability,
+		"limits":                  r.Limits,
+		"storage":                 r.Storage,
+		"models":                  scopedModels,
+		"disabled_model_profiles": scopedDisabled,
+		"model_providers":         scopedProviders,
+		"has_explicit_policies":   r.HasExplicitPolicies,
+		"authorization_default":   authzDefault,
+		"authorization_grants":    scopedGrants,
+		"approval_default":        approvalDefault,
+		"approval_rules":          scopedApprovalRules,
+		"require_approval_for":    scopedReqApproval,
+	}
+	d, _, err := canon.DigestJSON(proj)
+	return d, err
+}
+
 // SortedKeys returns map keys in ascending Unicode code-point order.
 func SortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))

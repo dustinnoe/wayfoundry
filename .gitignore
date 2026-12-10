@@ -23,3 +23,5 @@ __pycache__/
 # WayFoundry runtime storage, quarantine, and ephemeral runner dirs
 **/var/wayfoundry/
 .wayfoundry-run-*/
+
+tmp/
