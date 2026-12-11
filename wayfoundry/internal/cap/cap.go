@@ -219,16 +219,31 @@ type LoopExecSpec struct {
 	MaxVisits    uint32
 }
 
+// TargetExecSpec carries resolved external-system consistency, idempotency retention,
+// and reconciliation bounds for a tool definition.
+type TargetExecSpec struct {
+	BaseTargetID           string
+	Consistency            string // "" | "strong" | "eventual"
+	SettleWindowMS         int64
+	MaxReconcileAttempts   uint32
+	IdempotencySupported   bool
+	IdempotencyRetentionMS int64
+	Reconcilable           bool
+	Unverifiable           bool
+	Overrides              []string
+}
+
 // ToolExecSpec is the runtime-executable representation of a tool definition.
 type ToolExecSpec struct {
 	Effects        []string
 	ScopeTemplates []string
 	RetryPolicy    string
 	HasPreview     bool
+	Target         *TargetExecSpec
 	RunFn          func(ctx any, inputJSON []byte) ToolOutcomeData
 	IdempotencyFn  func(inputJSON []byte) (string, error)
 	PreviewFn      func(ctx any, inputJSON []byte) ([]byte, error)
-	ReconcileFn    func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (status string, outcome *ToolOutcomeData, fail *FailureData)
+	ReconcileFn    func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (status string, outcome *ToolOutcomeData, pendingReason string, fail *FailureData)
 	ValidateInput  func([]byte) error
 	ValidateOutput func([]byte) error
 }

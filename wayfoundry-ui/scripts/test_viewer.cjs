@@ -71,4 +71,25 @@ assert.equal(zoomed.ty, -50);
 const centered = context.computeCenteredTransform(600, 400, 1000, 800, 1);
 assert.deepEqual({ ...centered }, { scale: 1, tx: 200, ty: 200 });
 
-console.log("WayFoundry-UI viewer fixture, cycle-layout, and pan/zoom checks passed.");
+// Verify Phase 2 governance fixtures and event detail extraction helpers.
+const [approvals, operations, toolOutcomes] = [
+  "approvals.json",
+  "operations.json",
+  "tool-outcomes.json",
+].map((name) => read(fx + name));
+assert.ok(Array.isArray(approvals) && approvals.length === 1);
+assert.ok(Array.isArray(operations) && operations.length === 3);
+assert.ok(Array.isArray(toolOutcomes) && toolOutcomes.length === 2);
+
+const approvalEvent = events.find((e) => e.type === "approval.requested");
+assert.ok(approvalEvent, "expected approval.requested event in demo fixture");
+const approvalFacts = context.buildEventDetailFacts(approvalEvent);
+assert.ok(approvalFacts.some(([k, v]) => k === "Binding digest" && v.startsWith("sha256:")));
+assert.ok(approvalFacts.some(([k, v]) => k === "Matched rule" && v === "issue_create_human_review"));
+assert.ok(context.eventSummaryTag(approvalEvent).includes("issue_create_human_review"));
+
+const authEvent = events.find((e) => e.type === "tool.authorization_decided");
+assert.ok(authEvent, "expected tool.authorization_decided event in demo fixture");
+assert.ok(context.eventSummaryTag(authEvent).includes("allowed"));
+
+console.log("WayFoundry-UI viewer fixture, governance helpers, cycle-layout, and pan/zoom checks passed.");

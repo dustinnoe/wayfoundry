@@ -25,6 +25,7 @@ type ApplicationManifest struct {
 	BuildID             string           `json:"build_id,omitempty"`
 	Graphs              []GraphRecord    `json:"graphs"`
 	Tools               []ToolRecord     `json:"tools"`
+	Targets             []TargetRecord   `json:"targets,omitempty"`
 	Contracts           []ContractRecord `json:"contracts"`
 }
 
@@ -153,20 +154,51 @@ type GraphRecord struct {
 	Recovery       RecoveryPolicy        `json:"recovery"`
 }
 
+// IdempotencyCapability describes an external target's write-side deduplication capability.
+type IdempotencyCapability struct {
+	Supported   bool  `json:"supported"`
+	RetentionMS int64 `json:"retention_ms,omitempty"`
+}
+
+// TargetRecord describes one reusable external-system target declared under app/targets/<name>/target.go.
+type TargetRecord struct {
+	TargetID             string                 `json:"target_id"`
+	Description          string                 `json:"description,omitempty"`
+	Source               SourceLocation         `json:"source"`
+	Consistency          string                 `json:"consistency,omitempty"`
+	SettleWindowMS       int64                  `json:"settle_window_ms,omitempty"`
+	MaxReconcileAttempts uint32                 `json:"max_reconcile_attempts,omitempty"`
+	IdempotencyKeys      *IdempotencyCapability `json:"idempotency_keys,omitempty"`
+	Unverifiable         bool                   `json:"unverifiable,omitempty"`
+}
+
+// ToolTargetSpec records a tool's resolved external-system target capabilities and per-tool overrides.
+type ToolTargetSpec struct {
+	BaseTargetID         string                 `json:"base_target_id,omitempty"`
+	Overrides            []string               `json:"overrides,omitempty"`
+	Consistency          string                 `json:"consistency,omitempty"`
+	SettleWindowMS       int64                  `json:"settle_window_ms,omitempty"`
+	MaxReconcileAttempts uint32                 `json:"max_reconcile_attempts,omitempty"`
+	IdempotencyKeys      *IdempotencyCapability `json:"idempotency_keys,omitempty"`
+	Reconcilable         bool                   `json:"reconcilable,omitempty"`
+	Unverifiable         bool                   `json:"unverifiable,omitempty"`
+}
+
 // ToolRecord describes one compiled tool in the manifest.
 type ToolRecord struct {
-	ToolID               string         `json:"tool_id"`
-	ToolDefinitionDigest string         `json:"tool_definition_digest,omitempty"`
-	MajorVersion         int            `json:"major_version"`
-	PublicContract       PublicContract `json:"public_contract"`
-	Description          string         `json:"description,omitempty"`
-	Source               SourceLocation `json:"source"`
-	InputSchema          string         `json:"input_schema"`
-	OutputSchema         string         `json:"output_schema"`
-	Effects              []string       `json:"effects"`
-	ResourceScopes       []string       `json:"resource_scopes"`
-	ApprovalRequired     bool           `json:"approval_required"`
-	RetryPolicy          string         `json:"retry_policy"`
+	ToolID               string          `json:"tool_id"`
+	ToolDefinitionDigest string          `json:"tool_definition_digest,omitempty"`
+	MajorVersion         int             `json:"major_version"`
+	PublicContract       PublicContract  `json:"public_contract"`
+	Description          string          `json:"description,omitempty"`
+	Source               SourceLocation  `json:"source"`
+	InputSchema          string          `json:"input_schema"`
+	OutputSchema         string          `json:"output_schema"`
+	Effects              []string        `json:"effects"`
+	ResourceScopes       []string        `json:"resource_scopes"`
+	ApprovalRequired     bool            `json:"approval_required"`
+	RetryPolicy          string          `json:"retry_policy"`
+	Target               *ToolTargetSpec `json:"target,omitempty"`
 }
 
 // ContractRecord describes one compiled JSON Schema 2020-12 contract.
@@ -250,7 +282,13 @@ func BuildToolPublicContract(major int, effects []string) PublicContract {
 func (m *ApplicationManifest) Canonicalize() {
 	sort.Slice(m.Graphs, func(i, j int) bool { return m.Graphs[i].GraphID < m.Graphs[j].GraphID })
 	sort.Slice(m.Tools, func(i, j int) bool { return m.Tools[i].ToolID < m.Tools[j].ToolID })
+	sort.Slice(m.Targets, func(i, j int) bool { return m.Targets[i].TargetID < m.Targets[j].TargetID })
 	sort.Slice(m.Contracts, func(i, j int) bool { return m.Contracts[i].ContractID < m.Contracts[j].ContractID })
+	for i := range m.Tools {
+		if m.Tools[i].Target != nil && len(m.Tools[i].Target.Overrides) > 0 {
+			sort.Strings(m.Tools[i].Target.Overrides)
+		}
+	}
 	for i := range m.Graphs {
 		g := &m.Graphs[i]
 		sort.Strings(g.TerminalNodes)
@@ -461,8 +499,30 @@ func projectGraphSemantic(g GraphRecord) map[string]any {
 	}
 }
 
+func projectTargetSemantic(t TargetRecord) map[string]any {
+	p := map[string]any{
+		"target_id": t.TargetID,
+	}
+	if t.Consistency != "" {
+		p["consistency"] = t.Consistency
+	}
+	if t.SettleWindowMS > 0 {
+		p["settle_window_ms"] = t.SettleWindowMS
+	}
+	if t.MaxReconcileAttempts > 0 {
+		p["max_reconcile_attempts"] = t.MaxReconcileAttempts
+	}
+	if t.IdempotencyKeys != nil {
+		p["idempotency_keys"] = t.IdempotencyKeys
+	}
+	if t.Unverifiable {
+		p["unverifiable"] = true
+	}
+	return p
+}
+
 func projectToolSemantic(t ToolRecord) map[string]any {
-	return map[string]any{
+	p := map[string]any{
 		"tool_id":           t.ToolID,
 		"major_version":     t.MajorVersion,
 		"public_contract":   t.PublicContract,
@@ -473,6 +533,10 @@ func projectToolSemantic(t ToolRecord) map[string]any {
 		"approval_required": t.ApprovalRequired,
 		"retry_policy":      t.RetryPolicy,
 	}
+	if t.Target != nil {
+		p["target"] = t.Target
+	}
+	return p
 }
 
 // ComputeGraphDefinitionDigest calculates SHA-256 over the RFC 8785 semantic projection
@@ -598,6 +662,13 @@ func (m *ApplicationManifest) ComputeDefinitionDigest() (string, error) {
 		"tools":                toolsProj,
 		"contracts":            m.Contracts,
 	}
+	if len(m.Targets) > 0 {
+		targetsProj := make([]map[string]any, 0, len(m.Targets))
+		for _, tgt := range m.Targets {
+			targetsProj = append(targetsProj, projectTargetSemantic(tgt))
+		}
+		proj["targets"] = targetsProj
+	}
 	digest, _, err := canon.DigestJSON(proj)
 	return digest, err
 }
@@ -706,6 +777,27 @@ func (m *ApplicationManifest) ValidateAll() []ValidationIssue {
 		return issues
 	}
 
+	targetMap := make(map[string]TargetRecord, len(m.Targets))
+	for _, tgt := range m.Targets {
+		if _, dup := targetMap[tgt.TargetID]; dup {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-GRAPH-006",
+				Source:        tgt.Source,
+				Message:       fmt.Sprintf("duplicate target_id %q", tgt.TargetID),
+				Hint:          "Ensure each shared target has a unique directory under app/targets/.",
+			})
+			continue
+		}
+		if tgt.Consistency != "" && tgt.Consistency != "strong" && tgt.Consistency != "eventual" {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-TOOL-012",
+				Source:        tgt.Source,
+				Message:       fmt.Sprintf("target %s has invalid consistency %q", tgt.TargetID, tgt.Consistency),
+			})
+		}
+		targetMap[tgt.TargetID] = tgt
+	}
+
 	toolMap := make(map[string]ToolRecord, len(m.Tools))
 	for _, t := range m.Tools {
 		if _, dup := toolMap[t.ToolID]; dup {
@@ -717,6 +809,27 @@ func (m *ApplicationManifest) ValidateAll() []ValidationIssue {
 				Hint:          "Ensure each tool has a unique namespace/name/version directory under app/tools/.",
 			})
 			continue
+		}
+		if t.Target != nil {
+			if t.Target.BaseTargetID != "" {
+				if _, ok := targetMap[t.Target.BaseTargetID]; !ok {
+					issues = append(issues, ValidationIssue{
+						RequirementID: "WF-TOOL-012",
+						ToolID:        t.ToolID,
+						Source:        t.Source,
+						Message:       fmt.Sprintf("tool %s references undeclared target %q", t.ToolID, t.Target.BaseTargetID),
+						Hint:          "Declare the shared target under app/targets/<name>/target.go and run `wayfoundry compile`.",
+					})
+				}
+			}
+			if t.Target.Consistency != "" && t.Target.Consistency != "strong" && t.Target.Consistency != "eventual" {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-TOOL-012",
+					ToolID:        t.ToolID,
+					Source:        t.Source,
+					Message:       fmt.Sprintf("tool %s has invalid target consistency %q", t.ToolID, t.Target.Consistency),
+				})
+			}
 		}
 		toolMap[t.ToolID] = t
 	}

@@ -54,7 +54,7 @@ func printHelp() {
 	fmt.Printf(`wayfoundry-ui (%s) — Standalone inspector for WayFoundry graphs and graph runs
 
 Usage:
-  wayfoundry-ui serve [--demo | --repo DIR | --db FILE [--manifest FILE] | --bundle DIR] [--addr HOST:PORT]
+  wayfoundry-ui serve [--demo | --repo DIR | --db FILE [--manifest FILE] | --bundle DIR|ARCHIVE] [--addr HOST:PORT]
   wayfoundry-ui version
   wayfoundry-ui help
 
@@ -63,7 +63,7 @@ Flags for serve:
   --repo DIR      Start with a WayFoundry app or database directory (auto-detects SQLite runtime.db + manifest.gen.json)
   --db FILE       Start with a specific WayFoundry L2 SQLite database file (opened strictly read-only)
   --manifest FILE Optional explicit manifest.gen.json / manifest.json path when using --db or --repo
-  --bundle DIR    Start with a directory of canonical JSON files (manifest.json, events.json, run-projection.json)
+  --bundle PATH   Start with a directory or archive (.zip/.tar.gz) of canonical JSON bundle files
   --addr ADDR     TCP address to bind (default 127.0.0.1:8080)
 
 Note: You can also switch directories, SQLite databases, and runs dynamically at runtime from the web UI.
@@ -92,7 +92,7 @@ func cmdServe(args []string) int {
 	repoDir := fs.String("repo", "", "WayFoundry application or database directory")
 	dbPath := fs.String("db", "", "Path to a WayFoundry L2 SQLite database file")
 	manifestPath := fs.String("manifest", "", "Optional path to manifest.gen.json or manifest.json")
-	bundleDir := fs.String("bundle", "", "Directory containing manifest.json, events.json, run-projection.json, and optional failure.json")
+	bundleDir := fs.String("bundle", "", "Directory or archive (.zip/.tar.gz) containing canonical bundle JSON files")
 	demo := fs.Bool("demo", false, "Serve the embedded issue-triage demo bundle")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

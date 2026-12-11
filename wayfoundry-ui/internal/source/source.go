@@ -51,6 +51,9 @@ type DataSource interface {
 	ListRuns() ([]RunSummary, error)
 	Events(runID string) ([]byte, error)
 	RunProjection(runID string) ([]byte, error)
+	Approvals(runID string) ([]byte, error)
+	Operations(runID string) ([]byte, error)
+	ToolOutcomes(runID string) ([]byte, error)
 	Failure() ([]byte, bool, error)
 	Close() error
 }

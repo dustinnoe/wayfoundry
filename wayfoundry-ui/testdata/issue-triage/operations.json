@@ -1,0 +1,67 @@
+[
+  {
+    "operation_id": "01a23ee8-ac0f-7000-956c-1f3817c3382e",
+    "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+    "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+    "node_attempt_id": "01a23ee8-ac0d-7001-91ec-c0afe6341063",
+    "graph_id": "acme/context/evidence-search/v1",
+    "node_id": "acme/context/evidence-search/v1#search_docs",
+    "tool_id": "acme/tool/search/docs/v1",
+    "arguments_digest": "sha256:22131b720951adec048c3609d94a0fe69f86b4e61c2d119769fc888c9d7baf3d",
+    "effects": [
+      "read"
+    ],
+    "scopes": [
+      "repository:acme/wayfoundry"
+    ],
+    "retry_policy": "safe_retry",
+    "status": "succeeded",
+    "attempt": 1,
+    "approval_id": null,
+    "outcome_id": "01a23ee8-ac10-7002-99c8-745b403c3055",
+    "outcome_status": "ok"
+  },
+  {
+    "operation_id": "01a23ee8-ac0f-7004-8566-06d78957f0de",
+    "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+    "graph_instance_id": "01a23ee8-ac08-7000-bd3c-417f7b61ee45",
+    "node_attempt_id": "01a23ee8-ac0d-7004-aa43-9d286c3c2eb8",
+    "graph_id": "acme/context/evidence-search/v1",
+    "node_id": "acme/context/evidence-search/v1#search_code",
+    "tool_id": "acme/tool/search/code/v1",
+    "arguments_digest": "sha256:22131b720951adec048c3609d94a0fe69f86b4e61c2d119769fc888c9d7baf3d",
+    "effects": [
+      "read"
+    ],
+    "scopes": [
+      "repository:acme/wayfoundry"
+    ],
+    "retry_policy": "safe_retry",
+    "status": "succeeded",
+    "attempt": 1,
+    "approval_id": null,
+    "outcome_id": "01a23ee8-ac11-7001-9667-73dd5f457247",
+    "outcome_status": "ok"
+  },
+  {
+    "operation_id": "01a23ee8-d236-7000-84f4-56e48e98168c",
+    "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+    "graph_instance_id": "01a23ee8-d231-7000-a13b-7718b44d1c68",
+    "node_attempt_id": "01a23ee8-d235-7000-b086-eae8f271b602",
+    "graph_id": "acme/task/resolve-issue/v1",
+    "node_id": "acme/task/resolve-issue/v1#create_issue",
+    "tool_id": "acme/tool/issues/create/v1",
+    "arguments_digest": "sha256:8cbff8e6c05382f02180a4a6e8ec27d1128c8b0fb5aacf3a88b38d5aba2e661d",
+    "effects": [
+      "write"
+    ],
+    "scopes": [
+      "issues:acme/wayfoundry"
+    ],
+    "retry_policy": "idempotency_key",
+    "idempotency_key": "issue:acme/wayfoundry:wal-checkpoint-recovery",
+    "status": "waiting_approval",
+    "attempt": 0,
+    "approval_id": "01a23ee8-d237-7000-8ad9-e4bbd634e1d6"
+  }
+]

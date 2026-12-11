@@ -147,6 +147,13 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 			continue
 		}
 		if op.Status == "started" || op.Status == "reconciling" {
+			// Idempotency guard (WF-RECOVERY-007): if a prior startup recovery already ran
+			// probe #1 and deferred remaining probes to ResumeRun while the run is suspended,
+			// do not re-probe again on repeated RecoverAll calls.
+			if op.Status == "reconciling" && op.ReconcileAttempts > 0 && run.Status == "suspended" {
+				continue
+			}
+
 			switch op.RetryPolicy {
 			case "never_auto_retry":
 				// WF-RECOVERY-013: immediately becomes unknown and emits explicit effect.completed(unknown).
@@ -161,7 +168,8 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 				hasUnknown = true
 
 			case "reconcile":
-				// WF-EFFECT-014..017: invoke read-only reconcile handler!
+				// WF-EFFECT-014..017: invoke read-only reconcile handler (immediate probe #1;
+				// if still pending within settle bounds, stays reconciling for ResumeRun).
 				resolved, rerr := e.reconcileOperation(ctx, &run, op)
 				if rerr != nil || resolved.Status == "unknown" {
 					hasUnknown = true
@@ -170,6 +178,31 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 				}
 
 			case "idempotency_key", "safe_retry":
+				// Check remote idempotency key retention window before allowing blind replay.
+				toolRec, _ := e.manifest.FindTool(op.ToolID)
+				bound, hasBound := e.registry.Tools[op.ToolID]
+				if op.RetryPolicy == "idempotency_key" && hasBound && isIdempotencyRetentionExpired(toolRec, bound.Spec, op, now) {
+					if bound.Spec.ReconcileFn != nil {
+						resolved, rerr := e.reconcileOperation(ctx, &run, op)
+						if rerr != nil || resolved.Status == "unknown" {
+							hasUnknown = true
+						} else if resolved.Status == "completed" && resolved.OutcomeStatus == "ok" {
+							hasCompleted = true
+						}
+					} else {
+						op.Status = "unknown"
+						fail := &cap.FailureData{
+							Kind:      "dependency",
+							Code:      "IDEMPOTENCY_KEY_EXPIRED",
+							Message:   "idempotency key retention window expired during downtime; blind replay forbidden",
+							Retryable: false,
+						}
+						e.persistRecoveryEffectOutcome(&run, &op, "unknown", nil, fail)
+						hasUnknown = true
+					}
+					continue
+				}
+
 				// WF-RECOVERY-014: may proceed if deadline & budgets permit; otherwise becomes unknown
 				dl, derr := time.Parse(time.RFC3339Nano, run.DeadlineAt)
 				if (derr == nil && now.After(dl)) || run.BudgetUsed.ToolCallsUsed >= run.Limits.ToolCalls {
@@ -303,9 +336,27 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 		return op, nil
 	}
 
+	toolRec, hasTool := e.manifest.FindTool(op.ToolID)
+	eff := resolveEffectiveTarget(toolRec, bound.Spec)
+	isEventual := eff.consistency == "eventual"
+	now := e.clock.Now().UTC()
+
+	if op.ReconcileAttempts >= eff.maxReconcileAttempts || (op.ReconcileAttempts > 0 && isSettleWindowExpired(eff, op, now)) {
+		op.Status = "unknown"
+		fail := &cap.FailureData{
+			Kind:      "dependency",
+			Code:      "RECONCILIATION_WINDOW_EXHAUSTED",
+			Message:   "reconciliation probes or settle window exhausted during recovery",
+			Retryable: false,
+		}
+		e.persistRecoveryEffectOutcome(run, &op, "unknown", nil, fail)
+		return op, nil
+	}
+
 	epoch := e.store.OwnerEpoch()
-	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
+	nowStr := canon.FormatTimestamp(now)
 	op.Status = "reconciling"
+	op.ReconcileAttempts++
 	ev1ID := e.uuids.NewUUIDv7()
 	cause1 := run.LastEventID
 	ev1 := store.EventEnvelope{
@@ -317,7 +368,7 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 		Type:             "effect.reconciliation_started",
 		Subject:          store.EventSubject{Kind: "effect", ID: op.OperationID},
 		Execution:        store.EventExecution{GraphID: op.GraphID, NodeID: op.NodeID, ToolID: op.ToolID, GraphInstanceID: op.GraphInstanceID, NodeAttemptID: op.NodeAttemptID, OperationID: op.OperationID, Attempt: run.AttemptNumber},
-		Data:             map[string]any{"reconciliation_attempt": int64(1)},
+		Data:             map[string]any{"reconciliation_attempt": int64(op.ReconcileAttempts)},
 		CausationEventID: &cause1,
 		CorrelationID:    run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -330,16 +381,27 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 	tctx := &toolCtx{
 		ctx:     ctx,
 		opID:    op.OperationID,
-		attempt: op.Attempt,
+		attempt: op.ReconcileAttempts,
 		effects: toToolEffects(op.Effects),
 		scopes:  op.Scopes,
 		idemKey: op.IdempotencyKey,
 		hasIdem: op.IdempotencyKey != "",
 		adapter: bound.Adapter,
 	}
-	status, outcome, fail := bound.Spec.ReconcileFn(tctx, op.OperationID, op.ArgumentsJSON, op.IdempotencyDigest, op.Attempt)
+	status, outcome, pendingReason, fail := bound.Spec.ReconcileFn(tctx, op.OperationID, op.ArgumentsJSON, op.IdempotencyDigest, op.ReconcileAttempts)
 
-	doneNow := canon.FormatTimestamp(e.clock.Now().UTC())
+	if status == "absent" && isEventual {
+		status = "unknown"
+		fail = &cap.FailureData{
+			Kind:      "bug",
+			Code:      "EVENTUAL_ABSENT_FORBIDDEN",
+			Message:   "reconcile returned absent for an eventually consistent target; auto-retry forbidden",
+			Retryable: false,
+		}
+	}
+
+	doneTime := e.clock.Now().UTC()
+	doneNow := canon.FormatTimestamp(doneTime)
 	ev2ID := e.uuids.NewUUIDv7()
 	cause2 := run.LastEventID
 	compData := map[string]any{"status": status}
@@ -358,7 +420,7 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 			termOutcomeStatus = outcome.Status
 			termOutputJSON = outcome.OutputJSON
 			termFail = outcome.Failure
-			if toolRec, hasTool := e.manifest.FindTool(op.ToolID); hasTool && (termOutcomeStatus == "ok" || termOutcomeStatus == "partial") {
+			if hasTool && (termOutcomeStatus == "ok" || termOutcomeStatus == "partial") {
 				if verr := e.validateContract(toolRec.OutputSchema, termOutputJSON); verr != nil {
 					termOutcomeStatus = "failed"
 					termOutputJSON = nil
@@ -372,6 +434,25 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 		compData["outcome_id"] = outcomeID
 	case "absent":
 		op.Status = "ready"
+	case "pending":
+		if pendingReason != "" {
+			pendingReason, _ = canon.RedactString(pendingReason)
+			compData["reason"] = pendingReason
+		}
+		if op.ReconcileAttempts < eff.maxReconcileAttempts && !isSettleWindowExpired(eff, op, doneTime) && run.BudgetUsed.ToolCallsUsed < run.Limits.ToolCalls {
+			// Keep op in reconciling so ResumeRun performs remaining bounded backoff probes without blocking startup.
+			op.Status = "reconciling"
+		} else {
+			op.Status = "unknown"
+			termOutcomeStatus = "unknown"
+			termFail = &cap.FailureData{
+				Kind:      "dependency",
+				Code:      "RECONCILIATION_WINDOW_EXHAUSTED",
+				Message:   "reconciliation remained pending past max probes or settle window",
+				Retryable: false,
+			}
+			op.Failure = termFail
+		}
 	default:
 		op.Status = "unknown"
 		termOutcomeStatus = "unknown"

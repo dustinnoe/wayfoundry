@@ -403,8 +403,14 @@ select {
 }
 
 .graph-edge { fill: none; stroke: #9eb2c0; stroke-width: 2; }
+.graph-edge.fallback-unvisited { stroke: #b4c3ce; stroke-width: 1.5; stroke-dasharray: 5 4; }
 .graph-edge.visited { stroke: var(--ocean); stroke-width: 2.5; }
-.edge-label { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.edge-label-bg { fill: rgba(251, 253, 254, 0.94); stroke: #d8e3ea; stroke-width: 1; }
+.edge-label-group.visited .edge-label-bg { fill: #edf9f6; stroke: #9ad8cc; }
+.edge-label-group.unvisited .edge-label-bg { fill: rgba(251, 253, 254, 0.9); stroke: #dce5ec; stroke-dasharray: 3 2; }
+.edge-label { fill: var(--muted); font-size: 10px; font-weight: 700; }
+.edge-label.visited { fill: var(--ocean-dark); }
+.edge-label.unvisited { fill: #7c8f9f; font-weight: 600; font-style: italic; }
 .node-group { cursor: pointer; }
 .node-group:focus { outline: none; }
 .node-group:focus .node-box { stroke-width: 4; }
@@ -875,5 +881,286 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
     max-width: calc(100vw - 0.75rem);
     max-height: calc(100vh - 0.75rem);
     border-radius: 0.75rem;
+  }
+}
+
+/* Phase 2 Governance Inspector enhancements */
+.graph-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  font-size: 0.8rem;
+}
+
+.breadcrumb-btn {
+  padding: 0.18rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--ocean-dark);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.breadcrumb-btn:hover,
+.breadcrumb-btn:focus-visible {
+  border-color: var(--ocean);
+  background: var(--mint);
+}
+
+.breadcrumb-sep {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.breadcrumb-current {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.node-badge-pill {
+  rx: 4;
+  ry: 4;
+  stroke-width: 1;
+}
+
+.node-badge-text {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.node-badge-read .node-badge-pill { fill: #e7f0fb; stroke: #93c5fd; }
+.node-badge-read .node-badge-text { fill: #075985; }
+.node-badge-write .node-badge-pill { fill: #fff5d6; stroke: #e3b341; }
+.node-badge-write .node-badge-text { fill: #9a650d; }
+.node-badge-destroy .node-badge-pill { fill: #fee9e7; stroke: #f29a94; }
+.node-badge-destroy .node-badge-text { fill: #b42318; }
+.node-badge-approval .node-badge-pill { fill: #fef3c7; stroke: #d97706; }
+.node-badge-approval .node-badge-text { fill: #92400e; }
+.node-badge-subgraph { cursor: pointer; }
+.node-badge-subgraph .node-badge-pill { fill: #dff7f2; stroke: #0b6e75; }
+.node-badge-subgraph .node-badge-text { fill: #07535a; }
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.detail-actions:empty {
+  display: none;
+}
+
+/* Governance panel (Approvals & External Operations) */
+.governance-panel {
+  margin-top: 0.8rem;
+}
+
+.governance-heading {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.governance-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.gov-pill {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.governance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.governance-column h3 {
+  margin: 0 0 0.65rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.governance-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gov-card {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--paper);
+}
+
+.gov-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+}
+
+.gov-card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.gov-card-sub {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.gov-card .detail-list {
+  margin: 0.5rem 0 0;
+}
+
+.gov-card .detail-list div {
+  padding: 0.42rem 0;
+}
+
+.gov-card .detail-list div:last-child {
+  border-bottom: none;
+}
+
+.gov-json-block {
+  margin: 0.35rem 0 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  max-height: 14rem;
+}
+
+/* Expandable timeline events */
+.event-toggle {
+  display: grid;
+  grid-template-columns: 4.5rem 1rem 1fr auto auto;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  border: none;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-toggle:hover,
+.event-toggle:focus-visible {
+  background: var(--paper);
+}
+
+.event-toggle:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: -2px;
+}
+
+.event-summary-pill {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.08rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.event-chevron {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  align-self: start;
+  padding-top: 0.15rem;
+}
+
+.event-expandable {
+  display: block;
+  min-height: 0;
+}
+
+.event-detail {
+  margin: 0.15rem 0 0.85rem 5.9rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--paper);
+}
+
+.event-detail .detail-list {
+  margin: 0;
+}
+
+.event-detail .detail-list div {
+  padding: 0.38rem 0;
+}
+
+.event-detail .detail-list div:last-child {
+  border-bottom: none;
+}
+
+.event-raw-json {
+  margin-top: 0.6rem;
+}
+
+.event-raw-json summary {
+  color: var(--ocean-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .governance-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .event-toggle {
+    grid-template-columns: 2.4rem 0.8rem 1fr auto;
+  }
+  .event-detail {
+    margin-left: 1rem;
   }
 }

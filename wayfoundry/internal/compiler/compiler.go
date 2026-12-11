@@ -95,6 +95,7 @@ type CompiledUnit struct {
 	PromptSources   map[string]string // node_id -> normalized template source
 	Graphs          []CompiledGraphMeta
 	Tools           []CompiledToolMeta
+	Targets         []CompiledTargetMeta
 	SourceMap       SourceMapDocument
 	GeneratedFiles  map[string][]byte // repo-relative path -> formatted bytes
 	Warnings        []Diagnostic
@@ -125,6 +126,15 @@ type CompiledToolMeta struct {
 	HasAdapter bool
 	BindingRel string
 	BindingPkg string
+}
+
+// CompiledTargetMeta holds Go import/package info for a reusable external target.
+type CompiledTargetMeta struct {
+	Record     manifest.TargetRecord
+	RelDir     string // e.g. app/targets/stripe
+	ImportPath string
+	PkgName    string
+	NameSeg    string // lower_snake
 }
 
 // SourceMapDocument maps canonical IDs to repo-relative source locations (WF-GENERATOR-008).
@@ -249,6 +259,12 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 	for _, t := range c.tools {
 		m.Tools = append(m.Tools, t.Record)
 	}
+	if len(c.targets) > 0 {
+		m.Targets = make([]manifest.TargetRecord, 0, len(c.targets))
+		for _, tgt := range c.targets {
+			m.Targets = append(m.Targets, tgt.Record)
+		}
+	}
 	m.Canonicalize()
 	if err := m.PopulateToolDefinitionDigests(); err != nil {
 		return nil, err
@@ -306,6 +322,7 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 		PromptSources:   c.promptSources,
 		Graphs:          c.graphs,
 		Tools:           c.tools,
+		Targets:         c.targets,
 		SourceMap: SourceMapDocument{
 			SchemaVersion:    wayfoundry.SpecVersion,
 			DefinitionDigest: defDigest,
@@ -342,6 +359,13 @@ type discoveredTool struct {
 	toolID    string
 }
 
+type discoveredTarget struct {
+	name     string
+	relDir   string
+	absDir   string
+	targetID string
+}
+
 type astLoc struct {
 	path   string
 	offset int
@@ -357,9 +381,11 @@ type compilerState struct {
 	diags           []Diagnostic
 	discGraphs      []discoveredGraph
 	discTools       []discoveredTool
+	discTargets     []discoveredTarget
 	coreDirs        []string
 	graphs          []CompiledGraphMeta
 	tools           []CompiledToolMeta
+	targets         []CompiledTargetMeta
 	contracts       []manifest.ContractRecord
 	contractSchemas map[string][]byte
 	promptSources   map[string]string
@@ -679,6 +705,43 @@ func (c *compilerState) discover() error {
 		}
 	}
 
+	// Discover shared external targets: app/targets/<name>/target.go
+	targetsBase := filepath.Join(appDir, "targets")
+	if tEntries, err := os.ReadDir(targetsBase); err == nil {
+		for _, te := range tEntries {
+			if !te.IsDir() {
+				continue
+			}
+			tName := te.Name()
+			tDir := filepath.Join(targetsBase, tName)
+			if err := c.verifyInsideRoot(tDir); err != nil {
+				c.addErr(filepath.Join("app/targets", tName), 0, 0, 0, "", "WF-CONVENTION-008", err.Error())
+				continue
+			}
+			if err := validateSegmentName(tName); err != nil {
+				c.addErr(filepath.Join("app/targets", tName), 0, 0, 0, "", "WF-NAME-002", err.Error())
+				continue
+			}
+			foldKey := "targets/" + strings.ToLower(tName)
+			if prev, dup := seenFold[foldKey]; dup {
+				c.addErr(filepath.Join("app/targets", tName), 0, 0, 0, "", "WF-NAME-006", fmt.Sprintf("case-folding collision with %s", prev))
+				continue
+			}
+			seenFold[foldKey] = tName
+			relDir := filepath.ToSlash(filepath.Join("app", "targets", tName))
+			targetID := fmt.Sprintf("%s/target/%s", c.cfg.Application.ApplicationID, toKebab(tName))
+			if _, err := os.Stat(filepath.Join(tDir, "target.go")); err != nil {
+				c.addErr(relDir+"/target.go", 0, 0, 0, targetID, "WF-CONVENTION-001", "missing required file target.go")
+			}
+			c.discTargets = append(c.discTargets, discoveredTarget{
+				name:     tName,
+				relDir:   relDir,
+				absDir:   tDir,
+				targetID: targetID,
+			})
+		}
+	}
+
 	// Discover app/core/* packages for import boundary checks (WF-CONVENTION-006)
 	coreBase := filepath.Join(appDir, "core")
 	if entries, err := os.ReadDir(coreBase); err == nil {
@@ -691,11 +754,15 @@ func (c *compilerState) discover() error {
 
 	sort.Slice(c.discGraphs, func(i, j int) bool { return c.discGraphs[i].graphID < c.discGraphs[j].graphID })
 	sort.Slice(c.discTools, func(i, j int) bool { return c.discTools[i].toolID < c.discTools[j].toolID })
+	sort.Slice(c.discTargets, func(i, j int) bool { return c.discTargets[i].targetID < c.discTargets[j].targetID })
 	return nil
 }
 
 func (c *compilerState) loadAndAnalyze() error {
-	patterns := make([]string, 0, len(c.discGraphs)+len(c.discTools)+len(c.coreDirs))
+	patterns := make([]string, 0, len(c.discTargets)+len(c.discGraphs)+len(c.discTools)+len(c.coreDirs))
+	for _, tgt := range c.discTargets {
+		patterns = append(patterns, "./"+tgt.relDir)
+	}
 	for _, t := range c.discTools {
 		patterns = append(patterns, "./"+t.relDir)
 	}
@@ -742,6 +809,20 @@ func (c *compilerState) loadAndAnalyze() error {
 		}
 	}
 
+	// Analyze shared external targets before tools
+	targetMetaByImport := make(map[string]CompiledTargetMeta, len(c.discTargets))
+	for _, dt := range c.discTargets {
+		imp := c.modPath + "/" + dt.relDir
+		pkg, ok := byImport[imp]
+		if !ok {
+			c.addErr(dt.relDir, 0, 0, 0, dt.targetID, "WF-COMPILER-002", "failed to load target package")
+			continue
+		}
+		meta := c.analyzeTarget(pkg, fset, dt)
+		c.targets = append(c.targets, meta)
+		targetMetaByImport[imp] = meta
+	}
+
 	// Analyze tools
 	toolMetaByImport := make(map[string]CompiledToolMeta)
 	for _, dt := range c.discTools {
@@ -751,7 +832,7 @@ func (c *compilerState) loadAndAnalyze() error {
 			c.addErr(dt.relDir, 0, 0, 0, dt.toolID, "WF-COMPILER-002", "failed to load tool package")
 			continue
 		}
-		meta := c.analyzeTool(pkg, fset, dt)
+		meta := c.analyzeTool(pkg, fset, dt, targetMetaByImport)
 		c.tools = append(c.tools, meta)
 		toolMetaByImport[c.modPath+"/"+meta.BindingRel] = meta
 	}
@@ -788,7 +869,8 @@ func (c *compilerState) analyzeCorePackage(pkg *packages.Package, relDir string)
 			}
 			if forbiddenGraphImports[path] || strings.Contains(path, "/flow") || strings.Contains(path, "/tool") ||
 				strings.Contains(path, "/model") || strings.Contains(path, "/artifact") || strings.Contains(path, "/wayfoundrygen") ||
-				strings.Contains(path, "/app/orchestrators/") || strings.Contains(path, "/app/tasks/") || strings.Contains(path, "/app/contexts/") {
+				strings.Contains(path, "/app/orchestrators/") || strings.Contains(path, "/app/tasks/") || strings.Contains(path, "/app/contexts/") ||
+				strings.Contains(path, "/app/targets/") {
 				c.addErr(relFile, 0, 0, 0, "", "WF-CONVENTION-006", fmt.Sprintf("forbidden import %q in app/core", path))
 			}
 		}
@@ -803,7 +885,286 @@ func (c *compilerState) analyzeCorePackage(pkg *packages.Package, relDir string)
 	}
 }
 
-func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, dt discoveredTool) CompiledToolMeta {
+func (c *compilerState) analyzeTarget(pkg *packages.Package, fset *token.FileSet, dt discoveredTarget) CompiledTargetMeta {
+	meta := CompiledTargetMeta{
+		RelDir:     dt.relDir,
+		ImportPath: pkg.PkgPath,
+		PkgName:    pkg.Name,
+		NameSeg:    dt.name,
+	}
+
+	var targetFile *ast.File
+	var targetRelPath string
+	for i, file := range pkg.Syntax {
+		relFile := c.toRelPath(pkg.CompiledGoFiles[i])
+		if filepath.Base(pkg.CompiledGoFiles[i]) == "target.go" {
+			targetFile = file
+			targetRelPath = relFile
+		}
+		for _, imp := range file.Imports {
+			p := strings.Trim(imp.Path.Value, `"`)
+			if imp.Name != nil && imp.Name.Name == "_" {
+				c.addErr(relFile, 0, 0, 0, dt.targetID, "WF-COMPILER-004", "blank import is forbidden in target package")
+			}
+			if strings.Contains(p, "/app/orchestrators/") || strings.Contains(p, "/app/tasks/") || strings.Contains(p, "/app/contexts/") ||
+				strings.Contains(p, "/app/tools/") || strings.Contains(p, "/app/targets/") || strings.Contains(p, "/wayfoundrygen") {
+				c.addErr(relFile, 0, 0, 0, dt.targetID, "WF-COMPILER-013", fmt.Sprintf("target package cannot import %q", p))
+			}
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "init" {
+				c.addErr(relFile, 0, 0, 0, dt.targetID, "WF-COMPILER-004", "init() is forbidden in target package")
+			}
+		}
+	}
+	if targetFile == nil {
+		c.addErr(dt.relDir+"/target.go", 0, 0, 0, dt.targetID, "WF-CONVENTION-001", "missing target.go")
+		return meta
+	}
+
+	var targetSpec *ast.ValueSpec
+	var targetDoc string
+	var targetDeclNode ast.Node
+	targetVarCount := 0
+	for _, decl := range targetFile.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.VAR {
+			continue
+		}
+		for _, sp := range gd.Specs {
+			vs, ok := sp.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for _, id := range vs.Names {
+				if id.Name == "Target" {
+					targetVarCount++
+					targetSpec = vs
+					targetDeclNode = gd
+					if vs.Doc != nil {
+						targetDoc = strings.TrimSpace(vs.Doc.Text())
+					} else if gd.Doc != nil {
+						targetDoc = strings.TrimSpace(gd.Doc.Text())
+					}
+				} else {
+					c.addErr(targetRelPath, 0, fset.Position(id.Pos()).Line, fset.Position(id.Pos()).Column, dt.targetID, "WF-COMPILER-004",
+						fmt.Sprintf("unexpected package-level var %q in target.go", id.Name))
+				}
+			}
+		}
+	}
+	if targetVarCount != 1 || targetSpec == nil || len(targetSpec.Values) != 1 {
+		c.addErr(targetRelPath, 0, 0, 0, dt.targetID, "WF-CONVENTION-001", "target.go must declare exactly one var Target = tool.DefineTarget(...)")
+		return meta
+	}
+
+	call, ok := targetSpec.Values[0].(*ast.CallExpr)
+	if !ok || extractCallName(call.Fun) != "DefineTarget" {
+		c.addErr(targetRelPath, 0, fset.Position(targetSpec.Pos()).Line, 1, dt.targetID, "WF-TOOL-012",
+			"var Target must be initialized by tool.DefineTarget(...)")
+		return meta
+	}
+
+	parsed := c.parseTargetProfileOptions(call.Args, pkg.TypesInfo, fset, targetRelPath, dt.targetID, false)
+
+	srcLoc := c.makeSourceLocation(targetRelPath, fset, targetDeclNode)
+	c.sourceMap[dt.targetID] = srcLoc
+
+	rec := manifest.TargetRecord{
+		TargetID:             dt.targetID,
+		Description:          truncateString(targetDoc, 512),
+		Source:               srcLoc,
+		Consistency:          parsed.consistency,
+		SettleWindowMS:       parsed.settleWindowMS,
+		MaxReconcileAttempts: parsed.maxProbes,
+		Unverifiable:         parsed.unverifiable,
+	}
+	if parsed.hasIdemSupport {
+		rec.IdempotencyKeys = &manifest.IdempotencyCapability{
+			Supported:   parsed.idemSupported,
+			RetentionMS: parsed.idemRetentionMS,
+		}
+	}
+	meta.Record = rec
+	return meta
+}
+
+type parsedTargetOpts struct {
+	baseTarget        *CompiledTargetMeta
+	hasConsistency    bool
+	consistency       string
+	settleWindowMS    int64
+	maxProbes         uint32
+	hasIdemSupport    bool
+	idemSupported     bool
+	hasIdemRetention  bool
+	idemRetentionMS   int64
+	unverifiable      bool
+	hasIdemKeyFn      bool
+	hasVerifyWith     bool
+	verifyHandlerName string
+	verifyHandlerPos  token.Pos
+}
+
+func (c *compilerState) parseTargetProfileOptions(
+	args []ast.Expr,
+	info *types.Info,
+	fset *token.FileSet,
+	relPath string,
+	defID string,
+	allowToolBindings bool,
+) parsedTargetOpts {
+	var res parsedTargetOpts
+	for _, arg := range args {
+		optCall, ok := arg.(*ast.CallExpr)
+		if !ok {
+			c.addErr(relPath, 0, fset.Position(arg.Pos()).Line, fset.Position(arg.Pos()).Column, defID, "WF-TOOL-012",
+				"target option must be a direct tool target option call")
+			continue
+		}
+		name := extractCallName(optCall.Fun)
+		line := fset.Position(optCall.Pos()).Line
+		col := fset.Position(optCall.Pos()).Column
+		switch name {
+		case "StrongConsistency":
+			if res.hasConsistency {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate consistency option in target declaration")
+				continue
+			}
+			res.hasConsistency = true
+			res.consistency = "strong"
+		case "EventualConsistency":
+			if res.hasConsistency {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate consistency option in target declaration")
+				continue
+			}
+			if len(optCall.Args) < 1 {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "tool.EventualConsistency requires a settleWindow duration argument")
+				continue
+			}
+			winMS, ok := evalDurationMSExpr(optCall.Args[0], info)
+			if !ok || winMS < 1 || winMS > 86400000 {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "tool.EventualConsistency settleWindow must be a constant duration between 1ms and 24h")
+				continue
+			}
+			var probes uint32 = 3
+			seenProbes := false
+			for _, sub := range optCall.Args[1:] {
+				subCall, ok := sub.(*ast.CallExpr)
+				if !ok || extractCallName(subCall.Fun) != "MaxProbes" || len(subCall.Args) != 1 {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "EventualConsistency only accepts tool.MaxProbes(n)")
+					continue
+				}
+				if seenProbes {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "duplicate tool.MaxProbes option")
+					continue
+				}
+				seenProbes = true
+				n, ok := evalUint32Expr(subCall.Args[0], info)
+				if !ok || n < 1 || n > 64 {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "tool.MaxProbes must be a constant integer in 1..64")
+					continue
+				}
+				probes = n
+			}
+			res.hasConsistency = true
+			res.consistency = "eventual"
+			res.settleWindowMS = winMS
+			res.maxProbes = probes
+		case "SupportsIdempotencyKeys":
+			if res.hasIdemSupport {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate idempotency capability option in target declaration")
+				continue
+			}
+			res.hasIdemSupport = true
+			res.idemSupported = true
+			for _, sub := range optCall.Args {
+				subCall, ok := sub.(*ast.CallExpr)
+				if !ok || extractCallName(subCall.Fun) != "Retention" || len(subCall.Args) != 1 {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "SupportsIdempotencyKeys only accepts tool.Retention(duration)")
+					continue
+				}
+				if res.hasIdemRetention {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "duplicate tool.Retention option")
+					continue
+				}
+				retMS, ok := evalDurationMSExpr(subCall.Args[0], info)
+				if !ok || retMS < 1 || retMS > 31536000000 {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "tool.Retention must be a positive constant duration (<= 365d)")
+					continue
+				}
+				res.hasIdemRetention = true
+				res.idemRetentionMS = retMS
+			}
+		case "NoIdempotencyKeys":
+			if res.hasIdemSupport {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate idempotency capability option in target declaration")
+				continue
+			}
+			res.hasIdemSupport = true
+			res.idemSupported = false
+		case "Unverifiable":
+			if res.unverifiable {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate tool.Unverifiable option")
+				continue
+			}
+			res.unverifiable = true
+		case "IdempotencyKey":
+			if !allowToolBindings {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "tool.IdempotencyKey is a per-tool binding and cannot be used in DefineTarget")
+				continue
+			}
+			if res.hasIdemKeyFn {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate tool.IdempotencyKey option")
+				continue
+			}
+			res.hasIdemKeyFn = true
+			for _, sub := range optCall.Args[1:] {
+				subCall, ok := sub.(*ast.CallExpr)
+				if !ok || extractCallName(subCall.Fun) != "Retention" || len(subCall.Args) != 1 {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "IdempotencyKey only accepts tool.Retention(duration)")
+					continue
+				}
+				if res.hasIdemRetention {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "duplicate tool.Retention option")
+					continue
+				}
+				retMS, ok := evalDurationMSExpr(subCall.Args[0], info)
+				if !ok || retMS < 1 || retMS > 31536000000 {
+					c.addErr(relPath, 0, fset.Position(sub.Pos()).Line, 1, defID, "WF-TOOL-012", "tool.Retention must be a positive constant duration (<= 365d)")
+					continue
+				}
+				res.hasIdemRetention = true
+				res.idemRetentionMS = retMS
+			}
+		case "VerifyWith":
+			if !allowToolBindings {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "tool.VerifyWith is a per-tool binding and cannot be used in DefineTarget")
+				continue
+			}
+			if res.hasVerifyWith {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "duplicate tool.VerifyWith option")
+				continue
+			}
+			if len(optCall.Args) != 1 {
+				c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", "tool.VerifyWith requires 1 Reconcile handler argument")
+				continue
+			}
+			res.hasVerifyWith = true
+			res.verifyHandlerName = identName(optCall.Args[0])
+			res.verifyHandlerPos = optCall.Args[0].Pos()
+		default:
+			c.addErr(relPath, 0, line, col, defID, "WF-TOOL-012", fmt.Sprintf("unknown target option %q", name))
+		}
+	}
+
+	if res.unverifiable && (res.idemSupported || res.hasIdemKeyFn || res.hasVerifyWith) {
+		c.addErr(relPath, 0, 0, 0, defID, "WF-TOOL-012", "tool.Unverifiable cannot be combined with idempotency keys or VerifyWith")
+	}
+	return res
+}
+
+func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, dt discoveredTool, targetMetaByImport map[string]CompiledTargetMeta) CompiledToolMeta {
 	bindingRel := fmt.Sprintf("internal/wayfoundrygen/bindings/tools/%s/%s/v%d", dt.namespace, dt.name, dt.major)
 	meta := CompiledToolMeta{
 		RelDir:     dt.relDir,
@@ -957,9 +1318,12 @@ func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, 
 
 	var scopes []string
 	var retryPolicy string
+	var resolvedTarget *manifest.ToolTargetSpec
 	hasPreview := false
 	hasAlso := false
 	hasRetryOpt := false
+	hasTargetOpt := false
+	toolImports := fileImportsMap(pkg, toolRelPath)
 
 	// Inspect tool options (args[1:])
 	for _, arg := range call.Args[1:] {
@@ -1015,23 +1379,154 @@ func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, 
 				}
 			}
 		case "Idempotency":
-			if hasRetryOpt || baseEffect == "pure" {
+			if hasRetryOpt || hasTargetOpt || baseEffect == "pure" {
 				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-AUTHOR-036", "invalid or duplicate retry option")
 			}
 			hasRetryOpt = true
 			retryPolicy = "idempotency_key"
 		case "Reconcile":
-			if hasRetryOpt || baseEffect == "pure" {
+			if hasRetryOpt || hasTargetOpt || baseEffect == "pure" {
 				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-AUTHOR-036", "invalid or duplicate retry option")
 			}
 			hasRetryOpt = true
 			retryPolicy = "reconcile"
 		case "NeverAutoRetry":
-			if hasRetryOpt || baseEffect == "pure" {
+			if hasRetryOpt || hasTargetOpt || baseEffect == "pure" {
 				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-AUTHOR-036", "invalid or duplicate retry option")
 			}
 			hasRetryOpt = true
 			retryPolicy = "never_auto_retry"
+		case "Target":
+			if hasTargetOpt || hasRetryOpt || baseEffect == "pure" {
+				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-TOOL-012",
+					"invalid, duplicate, or conflicting tool.Target option (cannot be used on pure tools or combined with legacy Idempotency/Reconcile/NeverAutoRetry)")
+				continue
+			}
+			hasTargetOpt = true
+			tArgs := optCall.Args
+			var baseMeta *CompiledTargetMeta
+			if len(tArgs) > 0 {
+				if _, isCall := tArgs[0].(*ast.CallExpr); !isCall {
+					if tm, ok := resolveTargetProfileRef(tArgs[0], toolImports, targetMetaByImport); ok {
+						cp := tm
+						baseMeta = &cp
+						tArgs = tArgs[1:]
+					} else {
+						c.addErr(toolRelPath, 0, fset.Position(tArgs[0].Pos()).Line, 1, dt.toolID, "WF-TOOL-012",
+							"first non-call argument to tool.Target must reference a declared app/targets/<name>.Target")
+						continue
+					}
+				}
+			}
+			local := c.parseTargetProfileOptions(tArgs, pkg.TypesInfo, fset, toolRelPath, dt.toolID, true)
+			if baseEffect == "read" && (local.hasIdemKeyFn || local.hasVerifyWith) {
+				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-AUTHOR-036",
+					"read tools use safe_retry and must not declare IdempotencyKey or VerifyWith")
+			}
+
+			// Merge base TargetProfile with tool-local overrides
+			spec := &manifest.ToolTargetSpec{}
+			overrideSet := map[string]bool{}
+			if baseMeta != nil {
+				spec.BaseTargetID = baseMeta.Record.TargetID
+				spec.Consistency = baseMeta.Record.Consistency
+				spec.SettleWindowMS = baseMeta.Record.SettleWindowMS
+				spec.MaxReconcileAttempts = baseMeta.Record.MaxReconcileAttempts
+				if baseMeta.Record.IdempotencyKeys != nil {
+					cp := *baseMeta.Record.IdempotencyKeys
+					spec.IdempotencyKeys = &cp
+				}
+				spec.Unverifiable = baseMeta.Record.Unverifiable
+			}
+			if local.hasConsistency {
+				if baseMeta != nil && baseMeta.Record.Consistency != "" {
+					overrideSet["consistency"] = true
+				}
+				spec.Consistency = local.consistency
+				spec.SettleWindowMS = local.settleWindowMS
+				spec.MaxReconcileAttempts = local.maxProbes
+			}
+			if local.hasIdemSupport {
+				if baseMeta != nil && baseMeta.Record.IdempotencyKeys != nil {
+					overrideSet["idempotency_keys"] = true
+				}
+				spec.IdempotencyKeys = &manifest.IdempotencyCapability{
+					Supported:   local.idemSupported,
+					RetentionMS: local.idemRetentionMS,
+				}
+			}
+			if local.hasIdemRetention && !local.hasIdemSupport {
+				if baseMeta != nil && baseMeta.Record.IdempotencyKeys != nil && baseMeta.Record.IdempotencyKeys.RetentionMS > 0 {
+					overrideSet["idempotency_keys"] = true
+				}
+				if spec.IdempotencyKeys == nil {
+					spec.IdempotencyKeys = &manifest.IdempotencyCapability{Supported: true}
+				}
+				spec.IdempotencyKeys.RetentionMS = local.idemRetentionMS
+			}
+			if local.unverifiable {
+				spec.Unverifiable = true
+				spec.IdempotencyKeys = &manifest.IdempotencyCapability{Supported: false}
+			}
+
+			// Safety checks for mutating tools referencing a shared base target
+			isMutating := baseEffect != "pure" && baseEffect != "read"
+			if isMutating {
+				if baseMeta != nil && baseMeta.Record.IdempotencyKeys != nil && baseMeta.Record.IdempotencyKeys.Supported {
+					// Base target supports idempotency keys; require explicit key fn OR explicit NoIdempotencyKeys / Unverifiable!
+					if !local.hasIdemKeyFn && !(local.hasIdemSupport && !local.idemSupported) && !local.unverifiable {
+						c.addErrWithHint(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-TOOL-012",
+							fmt.Sprintf("tool targets %s (which supports idempotency keys) without declaring tool.IdempotencyKey(...)", baseMeta.Record.TargetID),
+							"Supply tool.IdempotencyKey(fn) or explicitly override this endpoint with tool.NoIdempotencyKeys() or tool.Unverifiable().")
+					}
+				}
+				if local.hasIdemKeyFn {
+					if baseMeta != nil && (baseMeta.Record.IdempotencyKeys == nil || !baseMeta.Record.IdempotencyKeys.Supported) && !(local.hasIdemSupport && local.idemSupported) {
+						c.addErrWithHint(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-TOOL-012",
+							fmt.Sprintf("tool declares tool.IdempotencyKey(...) on target %s which does not declare SupportsIdempotencyKeys()", baseMeta.Record.TargetID),
+							"Add tool.SupportsIdempotencyKeys(...) on the target or explicitly override on this tool.")
+					}
+					if spec.IdempotencyKeys == nil {
+						spec.IdempotencyKeys = &manifest.IdempotencyCapability{Supported: true, RetentionMS: local.idemRetentionMS}
+					} else {
+						spec.IdempotencyKeys.Supported = true
+					}
+				}
+				if local.hasVerifyWith {
+					spec.Reconcilable = true
+					if spec.Unverifiable {
+						c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-TOOL-012",
+							"cannot combine tool.VerifyWith with an Unverifiable target")
+					}
+					if spec.Consistency == "eventual" && local.verifyHandlerName != "" {
+						if absPos, callsAbs := checkFuncCallsAbsent(pkg, local.verifyHandlerName); callsAbs {
+							p := fset.Position(absPos)
+							c.addErrWithHint(c.toRelPath(p.Filename), p.Offset, p.Line, p.Column, dt.toolID, "WF-AUTHOR-043",
+								fmt.Sprintf("reconcile handler %s must not return tool.Absent() for an eventually consistent target", local.verifyHandlerName),
+								"On eventually consistent APIs, absence in a read lookup cannot prove a write failed. Return tool.ReconcilePending(...) while settling or tool.ReconcileUnknown(...) instead.")
+						}
+					}
+				}
+			}
+
+			for k := range overrideSet {
+				spec.Overrides = append(spec.Overrides, k)
+			}
+			sort.Strings(spec.Overrides)
+			resolvedTarget = spec
+
+			// Derive canonical retry_policy
+			if baseEffect == "read" {
+				retryPolicy = "safe_retry"
+			} else if spec.Unverifiable {
+				retryPolicy = "never_auto_retry"
+			} else if local.hasIdemKeyFn {
+				retryPolicy = "idempotency_key"
+			} else if local.hasVerifyWith {
+				retryPolicy = "reconcile"
+			} else {
+				retryPolicy = "never_auto_retry"
+			}
 		case "Preview":
 			if hasPreview {
 				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-AUTHOR-032", "duplicate tool.Preview option")
@@ -1085,6 +1580,7 @@ func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, 
 		ResourceScopes:   scopes,
 		ApprovalRequired: approvalReq,
 		RetryPolicy:      retryPolicy,
+		Target:           resolvedTarget,
 	}
 	return meta
 }
@@ -2514,6 +3010,84 @@ func evalEffectConst(expr ast.Expr, info *types.Info) string {
 		}
 	}
 	return ""
+}
+
+func evalDurationMSExpr(expr ast.Expr, info *types.Info) (int64, bool) {
+	if info == nil {
+		return 0, false
+	}
+	tv, ok := info.Types[expr]
+	if !ok || tv.Value == nil || tv.Value.Kind() != constant.Int {
+		return 0, false
+	}
+	ns, exact := constant.Int64Val(tv.Value)
+	if !exact || ns <= 0 {
+		return 0, false
+	}
+	ms := ns / 1_000_000
+	if ms <= 0 {
+		return 0, false
+	}
+	return ms, true
+}
+
+func evalUint32Expr(expr ast.Expr, info *types.Info) (uint32, bool) {
+	if info == nil {
+		return 0, false
+	}
+	tv, ok := info.Types[expr]
+	if !ok || tv.Value == nil || tv.Value.Kind() != constant.Int {
+		return 0, false
+	}
+	v, exact := constant.Int64Val(tv.Value)
+	if !exact || v < 0 || v > int64(^uint32(0)) {
+		return 0, false
+	}
+	return uint32(v), true
+}
+
+func resolveTargetProfileRef(expr ast.Expr, imports map[string]string, targetMetaByImport map[string]CompiledTargetMeta) (CompiledTargetMeta, bool) {
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Target" {
+		return CompiledTargetMeta{}, false
+	}
+	pkgID, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return CompiledTargetMeta{}, false
+	}
+	impPath := imports[pkgID.Name]
+	tm, exists := targetMetaByImport[impPath]
+	return tm, exists
+}
+
+func checkFuncCallsAbsent(pkg *packages.Package, funcName string) (token.Pos, bool) {
+	for _, file := range pkg.Syntax {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || fn.Name.Name != funcName || fn.Body == nil {
+				continue
+			}
+			var foundPos token.Pos
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if foundPos.IsValid() {
+					return false
+				}
+				ce, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				if extractCallName(ce.Fun) == "Absent" {
+					foundPos = ce.Pos()
+					return false
+				}
+				return true
+			})
+			if foundPos.IsValid() {
+				return foundPos, true
+			}
+		}
+	}
+	return token.NoPos, false
 }
 
 func resolveToolRef(expr ast.Expr, imports map[string]string, toolMetaByImport map[string]CompiledToolMeta) string {

@@ -1,6 +1,9 @@
 package source
 
 import (
+	"archive/tar"
+	"archive/zip"
+	"compress/gzip"
 	"database/sql"
 	"encoding/json"
 	"os"
@@ -32,6 +35,9 @@ func TestDemoSource(t *testing.T) {
 		"manifest":       src.Manifest,
 		"events":         func() ([]byte, error) { return src.Events("") },
 		"run-projection": func() ([]byte, error) { return src.RunProjection("") },
+		"approvals":      func() ([]byte, error) { return src.Approvals("") },
+		"operations":     func() ([]byte, error) { return src.Operations("") },
+		"tool-outcomes":  func() ([]byte, error) { return src.ToolOutcomes("") },
 	} {
 		data, err := fn()
 		if err != nil {
@@ -69,6 +75,17 @@ func TestBundleSourceValidAndOptionalFailure(t *testing.T) {
 	}
 	if _, ok, err := src.Failure(); err != nil || ok {
 		t.Fatalf("expected absent failure, got ok=%v err=%v", ok, err)
+	}
+	// Optional governance files default to empty JSON array for backward compatibility.
+	for name, fn := range map[string]func(string) ([]byte, error){
+		"approvals":     src.Approvals,
+		"operations":    src.Operations,
+		"tool-outcomes": src.ToolOutcomes,
+	} {
+		data, err := fn("")
+		if err != nil || string(data) != "[]" {
+			t.Fatalf("expected [] when %s absent, got %q err=%v", name, string(data), err)
+		}
 	}
 
 	if err := os.WriteFile(filepath.Join(dir, "failure.json"), []byte(`{"kind":"dependency"}`), 0o644); err != nil {
@@ -138,6 +155,7 @@ CREATE TABLE store_meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 CREATE TABLE runs (run_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, owner_epoch INTEGER NOT NULL, last_sequence INTEGER NOT NULL, last_event_id TEXT NOT NULL, payload_json BLOB NOT NULL);
 CREATE TABLE events (run_id TEXT NOT NULL, sequence INTEGER NOT NULL, event_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, payload_json BLOB NOT NULL, PRIMARY KEY (run_id, sequence));
 CREATE TABLE approvals (approval_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, status TEXT NOT NULL, binding_digest TEXT NOT NULL, payload_json BLOB NOT NULL);
+CREATE TABLE operations (operation_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, status TEXT NOT NULL, payload_json BLOB NOT NULL);
 CREATE TABLE tool_outcomes (outcome_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, operation_id TEXT NOT NULL, payload_json BLOB NOT NULL);
 CREATE TABLE artifacts (artifact_id TEXT NOT NULL, version INTEGER NOT NULL, run_id TEXT NOT NULL, digest TEXT NOT NULL, size_bytes INTEGER NOT NULL, private_locator TEXT NOT NULL, meta_json BLOB NOT NULL, PRIMARY KEY (artifact_id, version));
 `
@@ -158,6 +176,18 @@ CREATE TABLE artifacts (artifact_id TEXT NOT NULL, version INTEGER NOT NULL, run
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO events VALUES(?, 2, 'ev-2', 'run.started', ?)`, runID, []byte(ev2)); err != nil {
+		t.Fatal(err)
+	}
+	apJSON := `{"approval_id":"ap-1","run_id":"` + runID + `","status":"pending","binding_digest":"sha256:bind1"}`
+	if _, err := db.Exec(`INSERT INTO approvals VALUES('ap-1', ?, 'pending', 'sha256:bind1', ?)`, runID, []byte(apJSON)); err != nil {
+		t.Fatal(err)
+	}
+	opJSON := `{"operation_id":"op-1","run_id":"` + runID + `","tool_id":"demo/tool/t/v1","status":"waiting_approval"}`
+	if _, err := db.Exec(`INSERT INTO operations VALUES('op-1', ?, 'waiting_approval', ?)`, runID, []byte(opJSON)); err != nil {
+		t.Fatal(err)
+	}
+	outJSON := `{"outcome_id":"out-1","operation_id":"op-1","run_id":"` + runID + `","status":"ok"}`
+	if _, err := db.Exec(`INSERT INTO tool_outcomes VALUES('out-1', ?, 'op-1', ?)`, runID, []byte(outJSON)); err != nil {
 		t.Fatal(err)
 	}
 	return dbPath
@@ -183,6 +213,20 @@ func TestOpenPathAndRuntimeSwitching(t *testing.T) {
 		projBytes, err := src.RunProjection("")
 		if err != nil || !json.Valid(projBytes) {
 			t.Fatalf("RunProjection(%q): err=%v", candidate, err)
+		}
+		for name, fn := range map[string]func(string) ([]byte, error){
+			"approvals":     src.Approvals,
+			"operations":    src.Operations,
+			"tool-outcomes": src.ToolOutcomes,
+		} {
+			b, err := fn("")
+			if err != nil || !json.Valid(b) {
+				t.Fatalf("%s(%q): err=%v", name, candidate, err)
+			}
+			var arr []map[string]any
+			if err := json.Unmarshal(b, &arr); err != nil || len(arr) != 1 {
+				t.Fatalf("%s(%q): expected 1 item, got %s err=%v", name, candidate, string(b), err)
+			}
 		}
 		if err := src.Close(); err != nil {
 			t.Fatalf("Close(%q): %v", candidate, err)
@@ -221,5 +265,76 @@ func TestOpenPathAndRuntimeSwitching(t *testing.T) {
 	demoInfo, err := mgr.SwitchToDemo()
 	if err != nil || demoInfo.Mode != "demo" {
 		t.Fatalf("switch back to demo failed: info=%+v err=%v", demoInfo, err)
+	}
+}
+
+func TestBundleSourceArchivesZipAndTarGz(t *testing.T) {
+	files := map[string]string{
+		"manifest.json":       `{"schema_version":"0.1.0-draft"}`,
+		"events.json":         `[]`,
+		"run-projection.json": `{"schema_version":"0.1.0-draft","run_id":"r-arch","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
+		"approvals.json":      `[{"approval_id":"ap-arch","status":"approved"}]`,
+		"operations.json":     `[{"operation_id":"op-arch","status":"succeeded"}]`,
+		"tool-outcomes.json":  `[{"outcome_id":"out-arch","status":"ok"}]`,
+	}
+
+	dir := t.TempDir()
+	zipPath := filepath.Join(dir, "export.zip")
+	zf, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(zf)
+	for name, body := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_ = zf.Close()
+
+	tarPath := filepath.Join(dir, "export.tar.gz")
+	tf, err := os.Create(tarPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(tf)
+	tw := tar.NewWriter(gz)
+	for name, body := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: "nested/" + name, Mode: 0o644, Size: int64(len(body))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = tw.Close()
+	_ = gz.Close()
+	_ = tf.Close()
+
+	for _, archivePath := range []string{zipPath, tarPath} {
+		src, err := OpenPath(archivePath, "")
+		if err != nil {
+			t.Fatalf("OpenPath(%q): %v", archivePath, err)
+		}
+		if src.Info().Mode != "bundle" || len(src.Info().Runs) != 1 || src.Info().Runs[0].RunID != "r-arch" {
+			t.Fatalf("unexpected info for %q: %+v", archivePath, src.Info())
+		}
+		if apps, err := src.Approvals(""); err != nil || string(apps) != files["approvals.json"] {
+			t.Fatalf("approvals(%q): got %q err=%v", archivePath, string(apps), err)
+		}
+		if ops, err := src.Operations(""); err != nil || string(ops) != files["operations.json"] {
+			t.Fatalf("operations(%q): got %q err=%v", archivePath, string(ops), err)
+		}
+		if outs, err := src.ToolOutcomes(""); err != nil || string(outs) != files["tool-outcomes.json"] {
+			t.Fatalf("tool-outcomes(%q): got %q err=%v", archivePath, string(outs), err)
+		}
+		_ = src.Close()
 	}
 }

@@ -126,7 +126,7 @@ Operation status is one of:
 - <a id="wf-effect-013"></a> **WF-EFFECT-013:** A late adapter response is accepted only for the current owner epoch and still-started attempt; conflicting evidence after reconciliation never overwrites history.
 - <a id="wf-effect-014"></a> **WF-EFFECT-014:** A reconcile function is read-only and receives `operation_id`, validated input, idempotency digest, and normalized scopes.
 - <a id="wf-effect-015"></a> **WF-EFFECT-015:** Reconciliation emits `effect.reconciliation_started` and `effect.reconciliation_completed` and consumes tool/retry/time budgets.
-- <a id="wf-effect-016"></a> **WF-EFFECT-016:** Reconciliation returns `completed` (known outcome), `absent` (retryable if permitted), or `unknown`.
+- <a id="wf-effect-016"></a> **WF-EFFECT-016:** Reconciliation returns `completed` (known outcome), `absent` (retryable only on strongly consistent targets if permitted), `pending` (bounded read-only re-probe within settle window and probe limit), or `unknown`.
 - <a id="wf-effect-017"></a> **WF-EFFECT-017:** Reconciliation evidence is content-addressed; a safe summary and digest appear in events.
 - <a id="wf-effect-018"></a> **WF-EFFECT-018:** Compensating an already completed effect is a separate declared, authorized operation and never rewrites the original outcome.
 

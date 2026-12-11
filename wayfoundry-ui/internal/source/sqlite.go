@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -238,6 +239,56 @@ func (s *SQLiteSource) RunProjection(runID string) ([]byte, error) {
 
 func (s *SQLiteSource) Failure() ([]byte, bool, error) {
 	return nil, false, nil
+}
+
+func (s *SQLiteSource) Approvals(runID string) ([]byte, error) {
+	id, err := s.resolveRunID(runID)
+	if err != nil {
+		return nil, err
+	}
+	return s.queryPayloadArray(`SELECT payload_json FROM approvals WHERE run_id = ? ORDER BY approval_id ASC`, id)
+}
+
+func (s *SQLiteSource) Operations(runID string) ([]byte, error) {
+	id, err := s.resolveRunID(runID)
+	if err != nil {
+		return nil, err
+	}
+	return s.queryPayloadArray(`SELECT payload_json FROM operations WHERE run_id = ? ORDER BY operation_id ASC`, id)
+}
+
+func (s *SQLiteSource) ToolOutcomes(runID string) ([]byte, error) {
+	id, err := s.resolveRunID(runID)
+	if err != nil {
+		return nil, err
+	}
+	return s.queryPayloadArray(`SELECT payload_json FROM tool_outcomes WHERE run_id = ? ORDER BY outcome_id ASC`, id)
+}
+
+func (s *SQLiteSource) queryPayloadArray(query, runID string) ([]byte, error) {
+	rows, err := s.db.Query(query, runID)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "no such table") {
+			return []byte("[]"), nil
+		}
+		return nil, err
+	}
+	defer rows.Close()
+
+	arr := make([]json.RawMessage, 0)
+	for rows.Next() {
+		var payload []byte
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		cp := make([]byte, len(payload))
+		copy(cp, payload)
+		arr = append(arr, json.RawMessage(cp))
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return json.MarshalIndent(arr, "", "  ")
 }
 
 func (s *SQLiteSource) Close() error {

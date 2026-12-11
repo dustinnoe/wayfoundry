@@ -50,6 +50,9 @@ A minimal graph package is just three files (`graph.go`, `contract.go`, `nodes.g
 │   │       ├── nodes.go
 │   │       ├── prompt_<node>.md.tmpl
 │   │       └── graph_test.go
+│   ├── targets/                        # optional reusable external-system target profiles
+│   │   └── <name>/
+│   │       └── target.go               # var Target = tool.DefineTarget(...)
 │   ├── tools/
 │   │   └── <namespace>/
 │   │       └── <name>/v1/
@@ -273,7 +276,7 @@ func Run(ctx tool.Context, input Input) tool.Outcome[Output] {
 - <a id="wf-file-021"></a> **WF-FILE-021:** The resource-scope template is required and supplied as a direct string literal or same-`tool.go` scalar constant. Placeholders MUST name scalar `Input` fields and MUST be percent-encoded and normalized by the runtime before policy evaluation.
 - <a id="wf-file-022"></a> **WF-FILE-022:** `Run` MUST be the only effect handler. Helpers MAY exist in the package but MUST NOT expose additional ungoverned effect entry points.
 - <a id="wf-file-023"></a> **WF-FILE-023:** `tool.Pure` MUST NOT accept secret capabilities or import effectful adapters. `tool.Read` MUST receive read-only adapter capabilities. The other constructors receive only capabilities authorized for the normalized scope.
-- <a id="wf-file-024"></a> **WF-FILE-024:** A `write`, `communicate`, or `destroy` tool MAY declare at most one of `tool.Idempotency`, `tool.Reconcile`, or `tool.NeverAutoRetry`; absence defaults to `tool.NeverAutoRetry`.
+- <a id="wf-file-024"></a> **WF-FILE-024:** A `write`, `communicate`, or `destroy` tool MAY declare `tool.Target(...)` (optionally referencing a shared `app/targets/<name>.Target` with field-level overrides) or at most one legacy shorthand (`tool.Idempotency`, `tool.Reconcile`, or `tool.NeverAutoRetry`); absence defaults to `tool.NeverAutoRetry`.
 - <a id="wf-file-025"></a> **WF-FILE-025:** A `destroy` or `communicate` tool MUST declare `tool.Preview`, which returns a bounded, redacted target/destination summary used by approval. A `write` MAY declare a richer preview; otherwise the runtime uses the fixed safe metadata preview in `WF-AUTHOR-037`.
 
 ### 6.2 `contract.go`

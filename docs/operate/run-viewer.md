@@ -49,19 +49,29 @@ To inspect a live Wayfoundry `L2` SQLite database directly (opened strictly read
 
 While the UI is running, you can also use the **Database or app directory** bar (or the **Browse…** directory picker) in the browser to dynamically switch between different Wayfoundry SQLite databases, JSON bundles, and recorded runs at runtime without restarting the server.
 
-To inspect a static directory of exported canonical JSON files (`manifest.json`, `events.json`, `run-projection.json`, plus optional `failure.json`), pass `--bundle`:
+To inspect a static directory or archive (`.zip` / `.tar.gz`) of exported canonical JSON files (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, plus optional `failure.json`), pass `--bundle`:
 
 ```powershell
-.\wayfoundry-ui.exe serve --bundle .\path\to\bundle --addr 127.0.0.1:8080
+.\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip --addr 127.0.0.1:8080
 ```
 
-You can generate those three JSON files from any compiled `L2` Wayfoundry application using the `wayfoundry` CLI:
+### Offline Independent Inspection (Proof Point C)
+
+Export a self-contained canonical execution bundle from any `L2` Wayfoundry application with a single command — no live database, runtime process, or Go toolchain is needed by the reviewer:
 
 ```powershell
-.\wayfoundry manifest --repo docs/examples/issue-triage > bundle\manifest.json
-.\wayfoundry events <RUN_ID> --repo docs/examples/issue-triage > bundle\events.json
-.\wayfoundry inspect <RUN_ID> --repo docs/examples/issue-triage > bundle\run-projection.json
+# Export as a directory, .zip, or .tar.gz archive
+.\wayfoundry export <RUN_ID> --repo docs/examples/issue-triage --out .\issue-triage-bundle.zip
+
+# Move the bundle anywhere and inspect completely offline
+.\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip
 ```
+
+Inside the browser UI you can:
+
+- Click any **timeline event** to expand its structured governance payload (`matched_rule_id`, principal, `policy_digest`, `binding_digest`, retry delays, reconciliation status, failure cause, and raw JSON).
+- Review the **Approvals & Effects** panel showing proposed previews, `arguments_digest`, `binding_digest`, requester vs. approver identity, external operations, idempotency keys, and reconciliation outcomes.
+- Inspect **tool node governance metadata** (`resource_scopes`, `retry_policy`, `approval_required`, `tool_definition_digest`) and **double-click any `subgraph` node** (or click its drill-down badge) to jump directly into the child graph with breadcrumb return navigation.
 
 ---
 
@@ -74,6 +84,9 @@ WayFoundry-UI embeds its web assets directly in the Go binary (`go:embed`), list
 | **`manifest.json`** | `GET /api/v1/manifest` | Supplies the blueprint of all graphs, every node kind, tool effects, router branches, edges, and exact repository-relative Go file/line locations. |
 | **`events.json`** | `GET /api/v1/events` | Supplies the immutable, gap-free sequence of everything that occurred during the run (`1, 2, 3, ...`). |
 | **`run-projection.json`** | `GET /api/v1/run-projection` | Supplies the materialized state summary (statuses, visited nodes, traversal counts, approvals, and artifacts) — cross-checked against `events.json`. |
+| **`approvals.json`** *(optional)* | `GET /api/v1/approvals` | Supplies full action-bound approval proposals, previews, `binding_digest`, matched policy rules, and requester vs. approver decisions. |
+| **`operations.json`** *(optional)* | `GET /api/v1/operations` | Supplies durable external tool operation records, scopes, retry policies, idempotency keys, and attempt counts. |
+| **`tool-outcomes.json`** *(optional)* | `GET /api/v1/tool-outcomes` | Supplies recorded tool outcome statuses, retry eligibility, and safe failure payloads linked to each operation. |
 | **`failure.json`** *(optional)* | `GET /api/v1/failure` | Supplies a redacted structured failure payload so operators can see how safe failures render without leaking credentials or raw HTML. |
 
 ---

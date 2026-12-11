@@ -7,10 +7,15 @@ const state = {
   manifest: null,
   events: [],
   run: null,
+  approvals: [],
+  operations: [],
+  toolOutcomes: [],
   failureExample: null,
   graphs: [],
   activeGraph: null,
+  graphTrail: [],
   selectedNodeId: null,
+  expandedEvents: new Set(),
   filter: "all",
   browseCurrent: "",
   browseParent: "",
@@ -142,7 +147,7 @@ function validateManifest(manifest) {
     "schema_version", "runtime_spec_version", "core_spec_version", "core_source_commit",
     "application_id", "definition_digest", "configuration_digest", "graphs", "tools", "contracts",
   ];
-  const allowedRootKeys = [...requiredRootKeys, "build_id", "requirement_refs"];
+  const allowedRootKeys = [...requiredRootKeys, "build_id", "targets", "requirement_refs"];
   requireKeys(manifest, requiredRootKeys, "manifest");
   allowOnlyKeys(manifest, allowedRootKeys, "manifest");
   requireVersion(manifest.schema_version, "manifest.schema_version");
@@ -155,6 +160,16 @@ function validateManifest(manifest) {
   if (manifest.build_id !== undefined) requireString(manifest.build_id, "manifest.build_id");
   const graphs = requireArray(manifest.graphs, "manifest.graphs", true);
   const tools = requireArray(manifest.tools, "manifest.tools");
+  if (manifest.targets !== undefined) {
+    const targets = requireArray(manifest.targets, "manifest.targets");
+    for (const [idx, tgt] of targets.entries()) {
+      const path = `manifest.targets[${idx}]`;
+      requireObject(tgt, path);
+      requireKeys(tgt, ["target_id", "source"], path);
+      requireString(tgt.target_id, `${path}.target_id`);
+      validateSource(tgt.source, `${path}.source`);
+    }
+  }
   requireArray(manifest.contracts, "manifest.contracts", true);
   if (manifest.requirement_refs !== undefined) requireStringArray(manifest.requirement_refs, "manifest.requirement_refs", true);
 
@@ -166,7 +181,7 @@ function validateManifest(manifest) {
       "tool_id", "major_version", "public_contract", "source",
       "input_schema", "output_schema", "effects", "resource_scopes", "approval_required", "retry_policy",
     ];
-    const allowed = [...required, "description", "tool_definition_digest"];
+    const allowed = [...required, "description", "tool_definition_digest", "target"];
     requireKeys(tool, required, path);
     allowOnlyKeys(tool, allowed, path);
     requireString(tool.tool_id, `${path}.tool_id`);
@@ -1317,19 +1332,20 @@ function renderGraph() {
   }
   const maxRows = Math.max(...[...columns.values()].map((column) => column.length));
   const maxLevel = Math.max(0, ...levels.values());
-  const nodeWidth = 168;
-  const nodeHeight = 64;
-  const width = 60 + maxLevel * 230 + nodeWidth + 60;
+  const nodeWidth = 188;
+  const nodeHeight = 76;
+  const colStep = 304;
+  const width = 60 + maxLevel * colStep + nodeWidth + 60;
   const needsLane = edge => levels.get(edge.to) <= levels.get(edge.from) || levels.get(edge.to) > levels.get(edge.from) + 1;
   const feedbackCount = edges.filter(needsLane).length;
-  const feedbackSpace = feedbackCount * 28;
-  const height = Math.max(280, maxRows * 125 + 90) + feedbackSpace;
+  const feedbackSpace = feedbackCount * 32;
+  const height = Math.max(320, maxRows * 168 + 100) + feedbackSpace;
   const positions = new Map();
   for (const [level, column] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
     const available = height - 80 - feedbackSpace;
     const gap = available / (column.length + 1);
     column.forEach((node, row) => positions.set(nodeId(node), {
-      x: 60 + level * 230,
+      x: 60 + level * colStep,
       y: 40 + feedbackSpace + gap * (row + 1) - nodeHeight / 2,
     }));
   }
@@ -1356,55 +1372,140 @@ function renderGraph() {
 
   const projections = nodeProjectionMap(state.run);
   const traversalStats = edgeTraversalStats();
+
+  // Pre-compute port slots for forward edges sharing a source or target node so
+  // multi-edges (e.g. succeeded + failed) and fan-in joins never overlap.
+  const forwardEdges = edges.filter((e) => !needsLane(e) && positions.has(edgeFrom(e)) && positions.has(edgeTo(e)));
+  const incomingByTarget = new Map();
+  const outgoingBySource = new Map();
+  for (const e of forwardEdges) {
+    const t = edgeTo(e);
+    if (!incomingByTarget.has(t)) incomingByTarget.set(t, []);
+    incomingByTarget.get(t).push(e);
+    const s = edgeFrom(e);
+    if (!outgoingBySource.has(s)) outgoingBySource.set(s, []);
+    outgoingBySource.get(s).push(e);
+  }
+  const sortByOtherY = (list, otherFn) => {
+    list.sort((a, b) => {
+      const ya = positions.get(otherFn(a)).y;
+      const yb = positions.get(otherFn(b)).y;
+      if (ya !== yb) return ya - yb;
+      // Keep succeeded/primary edges above fallback (failed/empty/default) edges.
+      const rank = (on) => (on === "succeeded" ? 0 : on === "approved" ? 1 : on === "route" ? 2 : on === "default" ? 3 : 4);
+      return rank(a.on) - rank(b.on);
+    });
+  };
+  for (const list of incomingByTarget.values()) sortByOtherY(list, edgeFrom);
+  for (const list of outgoingBySource.values()) sortByOtherY(list, edgeTo);
+
+  const portOffset = (index, total, maxSpan) => {
+    if (total <= 1) return 0;
+    const step = Math.min(14, (maxSpan * 2) / (total - 1));
+    return -((total - 1) * step) / 2 + index * step;
+  };
+
+  // Paint untraversed edges underneath traversed edges so visited paths are never occluded.
+  const edgeOrder = [...edges].sort((a, b) => {
+    const ta = traversalStats.has(a.edge_id) ? 1 : 0;
+    const tb = traversalStats.has(b.edge_id) ? 1 : 0;
+    return ta - tb;
+  });
+
+  const edgePathsLayer = document.createElementNS(svgNS, "g");
+  edgePathsLayer.setAttribute("class", "edge-paths-layer");
+  const edgeLabelsLayer = document.createElementNS(svgNS, "g");
+  edgeLabelsLayer.setAttribute("class", "edge-labels-layer");
+  viewport.append(edgePathsLayer, edgeLabelsLayer);
+
   let feedbackLane = 0;
-  for (const edge of edges) {
+  for (const edge of edgeOrder) {
     const start = positions.get(edgeFrom(edge));
     const end = positions.get(edgeTo(edge));
     if (!start || !end) continue;
-    const path = document.createElementNS(svgNS, "path");
-    const x1 = start.x + nodeWidth;
-    const y1 = start.y + nodeHeight / 2;
-    const x2 = end.x;
-    const y2 = end.y + nodeHeight / 2;
-    const curve = Math.max(35, (x2 - x1) / 2);
-    const feedback = needsLane(edge);
-    const laneY = feedback ? 24 + feedbackLane++ * 28 : null;
-    path.setAttribute("d", feedback
-      ? `M ${x1} ${y1} C ${x1+26} ${y1}, ${x1+26} ${laneY}, ${x1} ${laneY} L ${x2} ${laneY} C ${x2-26} ${laneY}, ${x2-26} ${y2}, ${x2} ${y2}`
-      : `M ${x1} ${y1} C ${x1 + curve} ${y1}, ${x2 - curve} ${y2}, ${x2} ${y2}`);
     const edgeId = edge.edge_id;
     const traversed = traversalStats.get(edgeId);
-    path.setAttribute("class", `graph-edge ${traversed ? "visited" : ""}`);
+    const isFallback = ["failed", "empty"].includes(edge.on);
+    const feedback = needsLane(edge);
+
+    let x1 = start.x + nodeWidth;
+    let y1 = start.y + nodeHeight / 2;
+    let x2 = end.x;
+    let y2 = end.y + nodeHeight / 2;
+    let labelX;
+    let labelY;
+    let d;
+
+    if (feedback) {
+      const laneY = 26 + feedbackLane++ * 32;
+      d = `M ${x1} ${y1} C ${x1 + 26} ${y1}, ${x1 + 26} ${laneY}, ${x1} ${laneY} L ${x2} ${laneY} C ${x2 - 26} ${laneY}, ${x2 - 26} ${y2}, ${x2} ${y2}`;
+      labelX = (x1 + x2) / 2;
+      labelY = laneY - 8;
+    } else {
+      const outList = outgoingBySource.get(edgeFrom(edge)) || [edge];
+      const inList = incomingByTarget.get(edgeTo(edge)) || [edge];
+      const siblings = forwardEdges.filter((item) => item.from === edge.from && item.to === edge.to);
+      const sibIndex = siblings.indexOf(edge);
+      const outDy = portOffset(outList.indexOf(edge), outList.length, 20);
+      const inDy = portOffset(inList.indexOf(edge), inList.length, 22);
+      y1 += outDy;
+      y2 += inDy;
+
+      const curve = Math.max(38, (x2 - x1) / 2);
+      const sibBow = siblings.length > 1 ? (sibIndex - (siblings.length - 1) / 2) * 26 : 0;
+      const c1x = x1 + curve;
+      const c1y = y1 + sibBow;
+      const c2x = x2 - curve;
+      const c2y = y2 + sibBow;
+      d = `M ${x1} ${y1} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${x2} ${y2}`;
+      // Cubic Bezier midpoint B(0.5) so every label sits directly on its own curve.
+      labelX = 0.125 * x1 + 0.375 * c1x + 0.375 * c2x + 0.125 * x2;
+      labelY = 0.125 * y1 + 0.375 * c1y + 0.375 * c2y + 0.125 * y2;
+    }
+
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", d);
+    const edgeClasses = ["graph-edge"];
+    if (traversed) edgeClasses.push("visited");
+    else if (isFallback) edgeClasses.push("fallback-unvisited");
+    path.setAttribute("class", edgeClasses.join(" "));
     path.setAttribute("marker-end", traversed ? "url(#edge-arrow-visited)" : "url(#edge-arrow)");
-    viewport.append(path);
+    const edgeTip = document.createElementNS(svgNS, "title");
+    edgeTip.textContent = `${shortId(edge.from)} → ${shortId(edge.to)} (on ${edge.on}${edge.route_key ? `:${edge.route_key}` : ""}, ${traversed ? `traversed ×${traversed.count}` : "not traversed"})`;
+    path.append(edgeTip);
+    edgePathsLayer.append(path);
+
     const condition = edge.on;
     const branchLabel = condition === "route"
       ? edge.route_key
       : ["default", "approved", "empty", "failed"].includes(condition)
-        ? condition
+        ? (!traversed && isFallback ? `if ${condition}` : condition)
         : edge.label;
     const traversalLabel = traversed
       ? `×${traversed.count} · #${traversed.first}${traversed.last === traversed.first ? "" : `–#${traversed.last}`}`
       : null;
-    const labelLines = [branchLabel, traversalLabel].filter(Boolean);
-    const edgeLabel = labelLines.join(" · ");
-    if (edgeLabel) {
+    const labelText = [branchLabel, traversalLabel].filter(Boolean).join(" · ");
+    if (labelText) {
+      const labelGroup = document.createElementNS(svgNS, "g");
+      labelGroup.setAttribute("class", `edge-label-group ${traversed ? "visited" : "unvisited"}`);
+      labelGroup.setAttribute("transform", `translate(${labelX.toFixed(1)} ${labelY.toFixed(1)})`);
+      const pillW = Math.max(36, labelText.length * 6.2 + 12);
+      const pillH = 16;
+      const bg = document.createElementNS(svgNS, "rect");
+      bg.setAttribute("class", "edge-label-bg");
+      bg.setAttribute("x", String(-pillW / 2));
+      bg.setAttribute("y", String(-pillH / 2));
+      bg.setAttribute("width", String(pillW));
+      bg.setAttribute("height", String(pillH));
+      bg.setAttribute("rx", "4");
       const label = document.createElementNS(svgNS, "text");
-      const labelX = feedback ? (x1 + x2) / 2 : end.x + nodeWidth / 2;
-      label.setAttribute("x", String(labelX));
-      const siblings = edges.filter(item => item.from === edge.from && item.to === edge.to);
-      const offset = siblings.length > 1 ? siblings.indexOf(edge) * 36 : 0;
-      label.setAttribute("y", String(feedback ? laneY - 5 : end.y - 8 - (labelLines.length - 1) * 12 - offset));
-      label.setAttribute("class", "edge-label");
-      if (feedback) label.textContent = edgeLabel;
-      else for (const [index, line] of labelLines.entries()) {
-        const span = document.createElementNS(svgNS, "tspan");
-        span.setAttribute("x", String(labelX));
-        span.setAttribute("dy", index ? "12" : "0");
-        span.textContent = line;
-        label.append(span);
-      }
-      viewport.append(label);
+      label.setAttribute("x", "0");
+      label.setAttribute("y", "3.5");
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("class", `edge-label ${traversed ? "visited" : "unvisited"}`);
+      label.textContent = labelText;
+      labelGroup.append(bg, label);
+      edgeLabelsLayer.append(labelGroup);
     }
   }
 
@@ -1427,16 +1528,63 @@ function renderGraph() {
     box.setAttribute("height", nodeHeight);
     const nodeTitle = document.createElementNS(svgNS, "text");
     nodeTitle.setAttribute("x", "12");
-    nodeTitle.setAttribute("y", "27");
+    nodeTitle.setAttribute("y", "24");
     nodeTitle.setAttribute("class", "node-title");
-    nodeTitle.textContent = labelize(id.split("#").at(-1)).slice(0, 22);
+    nodeTitle.textContent = labelize(id.split("#").at(-1)).slice(0, 23);
     const meta = document.createElementNS(svgNS, "text");
     meta.setAttribute("x", "12");
-    meta.setAttribute("y", "47");
+    meta.setAttribute("y", "42");
     meta.setAttribute("class", "node-meta");
-    const effectLabel = nodeEffects(node).map(labelize).join("+");
+    const tool = nodeTool(node);
+    const effects = nodeEffects(node);
+    const effectLabel = effects.map(labelize).join("+");
     meta.textContent = `${labelize(node.kind)}${effectLabel ? `/${effectLabel}` : ""} · ${labelize(status)}`;
     group.append(nodeTooltip, box, nodeTitle, meta);
+
+    // Render compact governance / subgraph badges along the bottom strip of the node box.
+    const badges = [];
+    if (tool) {
+      const hasDestroy = effects.includes("destroy");
+      const hasWrite = effects.includes("write") || effects.includes("communicate");
+      const effClass = hasDestroy ? "destroy" : hasWrite ? "write" : "read";
+      badges.push({ label: effects.join("+").toUpperCase(), cls: `node-badge-${effClass}` });
+      if (tool.approval_required) {
+        badges.push({ label: "APPROVAL", cls: "node-badge-approval" });
+      }
+    } else if (node.kind === "approval") {
+      badges.push({ label: "APPROVAL GATE", cls: "node-badge-approval" });
+    } else if (node.kind === "subgraph" && node.uses_graph) {
+      badges.push({ label: "OPEN SUBGRAPH ↗", cls: "node-badge-subgraph", drillGraphId: node.uses_graph });
+    }
+    let badgeX = 12;
+    for (const b of badges) {
+      const pillW = Math.min(nodeWidth - badgeX - 8, Math.max(44, b.label.length * 6.2 + 12));
+      if (pillW < 28) break;
+      const bg = document.createElementNS(svgNS, "g");
+      bg.setAttribute("class", b.cls);
+      bg.setAttribute("transform", `translate(${badgeX} 51)`);
+      const rect = document.createElementNS(svgNS, "rect");
+      rect.setAttribute("class", "node-badge-pill");
+      rect.setAttribute("width", String(pillW));
+      rect.setAttribute("height", "16");
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("class", "node-badge-text");
+      txt.setAttribute("x", String(pillW / 2));
+      txt.setAttribute("y", "11");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = b.label;
+      bg.append(rect, txt);
+      if (b.drillGraphId) {
+        bg.addEventListener("click", (ev) => {
+          if (suppressNextNodeClick) return;
+          ev.stopPropagation();
+          navigateToGraph(b.drillGraphId, true);
+        });
+      }
+      group.append(bg);
+      badgeX += pillW + 6;
+    }
+
     const select = (fromUser = false) => {
       renderNodeDetail(node, status, projections.get(id));
       if (fromUser && state.graphExpanded) {
@@ -1447,6 +1595,12 @@ function renderGraph() {
       if (suppressNextNodeClick) return;
       select(true);
     });
+    if (node.kind === "subgraph" && node.uses_graph) {
+      group.addEventListener("dblclick", (ev) => {
+        ev.stopPropagation();
+        navigateToGraph(node.uses_graph, true);
+      });
+    }
     group.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -1484,8 +1638,12 @@ function renderNodeDetail(node, status, projection) {
   const titleText = node.description ?? shortId(id);
   const sourceText = `${node.source.path}:${node.source.start_line}`;
   const dependency = node.uses_graph ?? node.uses_tool ?? node.uses_model;
+  const tool = nodeTool(node);
   const effects = nodeEffects(node);
   const loop = (state.activeGraph.raw.loops ?? []).find((item) => item.header === id);
+  const nodeOps = state.operations.filter((op) => op.node_id === id);
+  const nodeApps = state.approvals.filter((ap) => ap.requested_by?.node_id === id);
+
   const detailsMarkup = `
     <div><dt>Status</dt><dd>${escapeHtml(labelize(status))}</dd></div>
     <div><dt>Kind</dt><dd>${escapeHtml(labelize(node.kind))}</dd></div>
@@ -1493,6 +1651,14 @@ function renderNodeDetail(node, status, projection) {
     ${dependency ? `<div><dt>Uses</dt><dd>${escapeHtml(dependency)}</dd></div>` : ""}
     ${node.reducer ? `<div><dt>Reducer</dt><dd>${escapeHtml(node.reducer)}</dd></div>` : ""}
     ${effects.length ? `<div><dt>Effects</dt><dd>${escapeHtml(effects.map(labelize).join(", "))}</dd></div>` : ""}
+    ${tool?.resource_scopes?.length ? `<div><dt>Resource scopes</dt><dd>${escapeHtml(tool.resource_scopes.join(", "))}</dd></div>` : ""}
+    ${tool?.retry_policy ? `<div><dt>Retry policy</dt><dd>${escapeHtml(labelize(tool.retry_policy))}</dd></div>` : ""}
+    ${tool?.target ? `<div><dt>External target</dt><dd>${escapeHtml(formatToolTargetSummary(tool.target))}</dd></div>` : ""}
+    ${tool?.target?.overrides?.length ? `<div><dt>Target overrides</dt><dd>${escapeHtml(tool.target.overrides.map(labelize).join(", "))}</dd></div>` : ""}
+    ${tool ? `<div><dt>Approval required</dt><dd>${tool.approval_required ? "Yes" : "No"}</dd></div>` : ""}
+    ${tool?.tool_definition_digest ? `<div><dt>Tool digest</dt><dd>${escapeHtml(tool.tool_definition_digest)}</dd></div>` : ""}
+    ${nodeOps.length ? `<div><dt>Recorded operations</dt><dd>${escapeHtml(nodeOps.map((op) => `${shortId(op.operation_id)} (${labelize(op.status)})`).join("; "))}</dd></div>` : ""}
+    ${nodeApps.length ? `<div><dt>Recorded approvals</dt><dd>${escapeHtml(nodeApps.map((ap) => `${shortId(ap.approval_id)} (${labelize(ap.status)})`).join("; "))}</dd></div>` : ""}
     <div><dt>Source</dt><dd>${escapeHtml(sourceText)}</dd></div>
     ${loop ? `<div><dt>Loop visits</dt><dd>${escapeHtml((state.run?.node_visits ?? []).filter(visit => visit.node_id === id).length)} / ${loop.max_visits}</dd></div>` : ""}
   `;
@@ -1511,6 +1677,222 @@ function renderNodeDetail(node, status, projection) {
   if (modalDetails) modalDetails.innerHTML = detailsMarkup;
   const modalNote = byId("modal-node-note");
   if (modalNote) modalNote.textContent = noteText;
+
+  for (const actionsId of ["node-actions", "modal-node-actions"]) {
+    const host = byId(actionsId);
+    if (!host) continue;
+    host.replaceChildren();
+    if (node.kind === "subgraph" && node.uses_graph) {
+      const targetGraph = state.graphs.find((g) => g.id === node.uses_graph);
+      if (targetGraph) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-primary";
+        btn.textContent = `Open subgraph: ${shortId(targetGraph.id)} →`;
+        btn.addEventListener("click", () => navigateToGraph(targetGraph.id, true));
+        host.append(btn);
+      }
+    }
+  }
+}
+
+function navigateToGraph(graphId, pushTrail = false) {
+  const target = state.graphs.find((g) => g.id === graphId);
+  if (!target) return;
+  if (pushTrail && state.activeGraph && state.activeGraph.id !== target.id) {
+    state.graphTrail.push(state.activeGraph.id);
+  }
+  state.activeGraph = target;
+  populateGraphSelect();
+  renderGraphBreadcrumbs();
+  renderSummary();
+  renderGraph();
+}
+
+function renderGraphBreadcrumbs() {
+  const nav = byId("graph-breadcrumbs");
+  if (!nav) return;
+  nav.replaceChildren();
+  if (!state.graphTrail.length || !state.activeGraph) {
+    nav.hidden = true;
+    return;
+  }
+  nav.hidden = false;
+  state.graphTrail.forEach((gid, idx) => {
+    const g = state.graphs.find((item) => item.id === gid);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "breadcrumb-btn";
+    btn.textContent = g ? shortId(g.id) : shortId(gid);
+    btn.addEventListener("click", () => {
+      state.graphTrail = state.graphTrail.slice(0, idx);
+      navigateToGraph(gid, false);
+    });
+    const sep = document.createElement("span");
+    sep.className = "breadcrumb-sep";
+    sep.textContent = "›";
+    nav.append(btn, sep);
+  });
+  const current = document.createElement("span");
+  current.className = "breadcrumb-current";
+  current.textContent = shortId(state.activeGraph.id);
+  nav.append(current);
+}
+
+function formatToolTargetSummary(target) {
+  if (!isObject(target)) return "—";
+  const parts = [];
+  if (target.base_target_id) parts.push(target.base_target_id);
+  if (target.consistency) {
+    let c = `${labelize(target.consistency)} consistency`;
+    if (target.consistency === "eventual") {
+      const sub = [];
+      if (target.settle_window_ms) sub.push(`${Math.round(target.settle_window_ms / 1000)}s window`);
+      if (target.max_reconcile_attempts) sub.push(`max ${target.max_reconcile_attempts} probes`);
+      if (sub.length) c += ` (${sub.join(", ")})`;
+    }
+    parts.push(c);
+  }
+  if (isObject(target.idempotency_keys)) {
+    if (target.idempotency_keys.supported) {
+      let idStr = "Idempotency keys";
+      if (target.idempotency_keys.retention_ms) {
+        const hrs = target.idempotency_keys.retention_ms / 3600000;
+        idStr += hrs >= 1 ? ` (${hrs}h retention)` : ` (${Math.round(target.idempotency_keys.retention_ms / 1000)}s retention)`;
+      }
+      parts.push(idStr);
+    } else {
+      parts.push("No idempotency keys");
+    }
+  }
+  if (target.reconcilable) parts.push("Reconcilable");
+  if (target.unverifiable) parts.push("Unverifiable");
+  return parts.join(" · ") || "—";
+}
+
+function formatPrincipal(principal) {
+  if (!isObject(principal)) return "—";
+  const parts = [principal.principal_id, principal.principal_class].filter(Boolean);
+  const auth = [principal.authentication_method, principal.assurance].filter(Boolean).join("/");
+  return auth ? `${parts.join(" · ")} (${auth})` : parts.join(" · ");
+}
+
+function formatCompactJSON(value) {
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function renderGovernancePanel() {
+  const approvalsEl = byId("governance-approvals");
+  const opsEl = byId("governance-operations");
+  const appCountEl = byId("gov-approval-count");
+  const opCountEl = byId("gov-operation-count");
+  if (!approvalsEl || !opsEl) return;
+
+  const approvals = Array.isArray(state.approvals) ? state.approvals : [];
+  const operations = Array.isArray(state.operations) ? state.operations : [];
+  const outcomes = Array.isArray(state.toolOutcomes) ? state.toolOutcomes : [];
+  if (appCountEl) appCountEl.textContent = `${approvals.length} approval${approvals.length === 1 ? "" : "s"}`;
+  if (opCountEl) opCountEl.textContent = `${operations.length} operation${operations.length === 1 ? "" : "s"}`;
+
+  approvalsEl.replaceChildren();
+  if (!approvals.length) {
+    approvalsEl.innerHTML = '<p class="loading-copy">No approvals recorded for this run.</p>';
+  } else {
+    for (const ap of approvals) {
+      const card = document.createElement("article");
+      card.className = "gov-card";
+      const status = text(ap.status, "pending");
+      const proposal = isObject(ap.proposal) ? ap.proposal : {};
+      const decision = isObject(ap.decision) ? ap.decision : null;
+      const previewMarkup = proposal.preview !== undefined && proposal.preview !== null
+        ? `<pre class="gov-json-block">${escapeHtml(formatCompactJSON(proposal.preview))}</pre>`
+        : "—";
+      card.innerHTML = `
+        <div class="gov-card-header">
+          <div>
+            <h4 class="gov-card-title">${escapeHtml(proposal.summary || proposal.tool_id || shortId(ap.approval_id))}</h4>
+            <p class="gov-card-sub">${escapeHtml(ap.approval_id)}</p>
+          </div>
+          <span class="status-badge status-${escapeHtml(status === "approved" ? "succeeded" : status === "pending" ? "waiting_approval" : "failed")}">${escapeHtml(labelize(status))}</span>
+        </div>
+        <dl class="detail-list">
+          ${proposal.tool_id ? `<div><dt>Tool</dt><dd>${escapeHtml(proposal.tool_id)}</dd></div>` : ""}
+          ${ap.requested_by?.node_id ? `<div><dt>Requested by node</dt><dd>${escapeHtml(ap.requested_by.node_id)}</dd></div>` : ""}
+          ${Array.isArray(proposal.effects) && proposal.effects.length ? `<div><dt>Effects</dt><dd>${escapeHtml(proposal.effects.map(labelize).join(", "))}</dd></div>` : ""}
+          ${Array.isArray(proposal.resource_scopes) && proposal.resource_scopes.length ? `<div><dt>Resource scopes</dt><dd>${escapeHtml(proposal.resource_scopes.join(", "))}</dd></div>` : ""}
+          <div><dt>Proposed preview</dt><dd>${previewMarkup}</dd></div>
+          ${proposal.arguments_digest ? `<div><dt>Arguments digest</dt><dd>${escapeHtml(proposal.arguments_digest)}</dd></div>` : ""}
+          ${ap.binding_digest ? `<div><dt>Binding digest</dt><dd>${escapeHtml(ap.binding_digest)}</dd></div>` : ""}
+          ${proposal.tool_definition_digest ? `<div><dt>Tool definition digest</dt><dd>${escapeHtml(proposal.tool_definition_digest)}</dd></div>` : ""}
+          ${ap.matched_rule_id ? `<div><dt>Matched policy rule</dt><dd>${escapeHtml(ap.matched_rule_id)}${ap.policy_digest ? ` (${escapeHtml(ap.policy_digest.slice(0, 18))}…)` : ""}</dd></div>` : ""}
+          <div><dt>Requester</dt><dd>${escapeHtml(formatPrincipal(ap.requesting_principal))}</dd></div>
+          ${decision ? `<div><dt>Approver / Decider</dt><dd>${escapeHtml(decision.principal ? formatPrincipal(decision.principal) : labelize(decision.source))}${decision.reason ? ` — ${escapeHtml(decision.reason)}` : ""}</dd></div>` : `<div><dt>Approver / Decider</dt><dd>Awaiting independent review</dd></div>`}
+          ${ap.expires_at ? `<div><dt>Expires at</dt><dd>${escapeHtml(ap.expires_at)}</dd></div>` : ""}
+        </dl>
+      `;
+      approvalsEl.append(card);
+    }
+  }
+
+  opsEl.replaceChildren();
+  const outcomeByOp = new Map();
+  for (const out of outcomes) {
+    if (out.operation_id) outcomeByOp.set(out.operation_id, out);
+  }
+  const reconcileByOp = new Map();
+  for (const ev of state.events) {
+    if (ev.type === "effect.reconciliation_completed" && ev.execution?.operation_id) {
+      reconcileByOp.set(ev.execution.operation_id, ev.data || {});
+    }
+  }
+
+  if (!operations.length) {
+    opsEl.innerHTML = '<p class="loading-copy">No external tool operations recorded for this run.</p>';
+  } else {
+    for (const op of operations) {
+      const card = document.createElement("article");
+      card.className = "gov-card";
+      const status = text(op.status, "pending");
+      const out = outcomeByOp.get(op.operation_id);
+      const rec = reconcileByOp.get(op.operation_id);
+      const failure = op.failure || out?.failure || null;
+      const manifestTool = (state.manifest?.tools || []).find((t) => t.tool_id === op.tool_id);
+      const badgeClass = status === "succeeded" || status === "ok"
+        ? "succeeded"
+        : status === "waiting_approval"
+          ? "waiting_approval"
+          : status === "running" || status === "started" || status === "reconciling"
+            ? "running"
+            : "failed";
+      card.innerHTML = `
+        <div class="gov-card-header">
+          <div>
+            <h4 class="gov-card-title">${escapeHtml(op.tool_id || shortId(op.operation_id))}</h4>
+            <p class="gov-card-sub">${escapeHtml(op.operation_id)}</p>
+          </div>
+          <span class="status-badge status-${escapeHtml(badgeClass)}">${escapeHtml(labelize(status))}</span>
+        </div>
+        <dl class="detail-list">
+          ${op.node_id ? `<div><dt>Node</dt><dd>${escapeHtml(op.node_id)}</dd></div>` : ""}
+          ${Array.isArray(op.effects) && op.effects.length ? `<div><dt>Effects</dt><dd>${escapeHtml(op.effects.map(labelize).join(", "))}</dd></div>` : ""}
+          ${Array.isArray(op.scopes) && op.scopes.length ? `<div><dt>Resource scopes</dt><dd>${escapeHtml(op.scopes.join(", "))}</dd></div>` : ""}
+          ${op.retry_policy ? `<div><dt>Retry policy</dt><dd>${escapeHtml(labelize(op.retry_policy))} (attempts: ${escapeHtml(text(op.attempt, "0"))})</dd></div>` : ""}
+          ${manifestTool?.target ? `<div><dt>External target</dt><dd>${escapeHtml(formatToolTargetSummary(manifestTool.target))}</dd></div>` : ""}
+          ${manifestTool?.target?.overrides?.length ? `<div><dt>Target overrides</dt><dd>${escapeHtml(manifestTool.target.overrides.map(labelize).join(", "))}</dd></div>` : ""}
+          ${op.idempotency_key ? `<div><dt>Idempotency key</dt><dd>${escapeHtml(op.idempotency_key)}</dd></div>` : ""}
+          ${op.approval_id ? `<div><dt>Approval ID</dt><dd>${escapeHtml(op.approval_id)}</dd></div>` : ""}
+          ${rec ? `<div><dt>Reconciliation</dt><dd>${escapeHtml(labelize(rec.result || rec.status || "completed"))}${rec.outcome_status ? ` → ${escapeHtml(labelize(rec.outcome_status))}` : ""}</dd></div>` : ""}
+          ${out ? `<div><dt>Tool outcome</dt><dd>${escapeHtml(labelize(out.status))}${out.retry ? ` · auto-retry: ${out.retry.may_retry_automatically ? "yes" : "no"}` : ""}</dd></div>` : ""}
+          ${failure ? `<div><dt>Failure</dt><dd>${escapeHtml(`${failure.code} (${labelize(failure.kind)}): ${failure.message}`)}</dd></div>` : ""}
+        </dl>
+      `;
+      opsEl.append(card);
+    }
+  }
 }
 
 function escapeHtml(value) {
@@ -1521,22 +1903,140 @@ function eventLabel(event) {
   return labelize(event.type.replaceAll(".", " "));
 }
 
+function eventSummaryTag(event) {
+  const data = isObject(event.data) ? event.data : {};
+  if (event.type === "tool.authorization_decided") {
+    return [data.decision, data.matched_rule_id].filter(Boolean).join(" · ");
+  }
+  if (event.type === "approval.requested" || event.type === "approval.decided") {
+    return [data.status || data.decision, data.matched_rule_id || data.reason].filter(Boolean).join(" · ");
+  }
+  if (event.type === "effect.completed") {
+    return data.status || data.outcome_status || "";
+  }
+  if (event.type === "effect.reconciliation_completed") {
+    return [data.result || data.status, data.outcome_status].filter(Boolean).join(" → ");
+  }
+  if (event.type === "node.retry_scheduled") {
+    return data.delay_ms !== undefined ? `retry #${data.attempt ?? "?"} · ${data.delay_ms}ms` : "";
+  }
+  if (event.type === "edge.traversed" && data.route_key) {
+    return `route:${data.route_key}`;
+  }
+  if (isObject(data.failure) && data.failure.code) {
+    return data.failure.code;
+  }
+  if (data.status) return String(data.status);
+  if (data.to) return `${data.from || "?"} → ${data.to}`;
+  return "";
+}
+
+function buildEventDetailFacts(event) {
+  const facts = [];
+  const data = isObject(event.data) ? event.data : {};
+  const exec = isObject(event.execution) ? event.execution : {};
+  const add = (label, val) => {
+    if (val === undefined || val === null || val === "") return;
+    facts.push([label, String(val)]);
+  };
+
+  add("Event type", event.type);
+  add("Event ID", event.event_id);
+  add("Causation event", event.causation_event_id);
+  add("Graph", exec.graph_id);
+  add("Node", exec.node_id);
+  add("Tool", exec.tool_id);
+  add("Operation ID", exec.operation_id);
+  add("Node attempt", exec.node_attempt_id);
+
+  // Governance-specific highlights from event.data
+  add("Decision", data.decision);
+  add("Matched rule", data.matched_rule_id);
+  add("Reason", data.reason);
+  if (isObject(data.principal)) add("Principal", formatPrincipal(data.principal));
+  if (isObject(data.requesting_principal)) add("Requesting principal", formatPrincipal(data.requesting_principal));
+  if (Array.isArray(data.effects) && data.effects.length) add("Effects", data.effects.join(", "));
+  if (Array.isArray(data.resource_scopes) && data.resource_scopes.length) add("Resource scopes", data.resource_scopes.join(", "));
+  add("Policy digest", data.policy_digest);
+  add("Binding digest", data.binding_digest);
+  add("Arguments digest", data.arguments_digest);
+  add("Preview digest", data.preview_digest);
+  add("Approval ID", data.approval_id);
+  add("Status", data.status);
+  add("Outcome status", data.outcome_status);
+  add("Reconciliation result", data.result);
+  add("Retry delay (ms)", data.delay_ms);
+  add("Expires at", data.expires_at);
+  if (isObject(data.failure)) {
+    add("Failure", `${data.failure.code} (${data.failure.kind}, retryable=${data.failure.retryable}): ${data.failure.message}`);
+  }
+  return facts;
+}
+
 function renderTimeline() {
   const timeline = byId("timeline");
   timeline.replaceChildren();
   const visible = state.events.filter((event) => state.filter === "all" || eventFamily(event) === state.filter);
   for (const event of visible) {
     const item = document.createElement("li");
-    item.className = "event";
+    item.className = "event event-expandable";
     const sequence = event.sequence;
     const subject = event.subject.id;
     const timestamp = event.occurred_at;
-    item.innerHTML = `
+    const isExpanded = state.expandedEvents.has(sequence);
+    const summaryTag = eventSummaryTag(event);
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "event-toggle";
+    toggle.setAttribute("aria-expanded", String(isExpanded));
+    toggle.setAttribute("data-sequence", String(sequence));
+    toggle.innerHTML = `
       <span class="event-sequence">#${escapeHtml(text(sequence, "?"))}</span>
       <span class="event-rail"><i class="event-dot"></i></span>
-      <span class="event-body"><strong>${escapeHtml(eventLabel(event))}</strong><span>${escapeHtml(shortId(subject))}</span></span>
+      <span class="event-body">
+        <strong>${escapeHtml(eventLabel(event))}${summaryTag ? `<span class="event-summary-pill">${escapeHtml(summaryTag)}</span>` : ""}</strong>
+        <span>${escapeHtml(shortId(subject))}</span>
+      </span>
       <time class="event-time" datetime="${escapeHtml(text(timestamp, ""))}">${escapeHtml(formatTime(timestamp))}</time>
+      <span class="event-chevron" aria-hidden="true">${isExpanded ? "▾" : "▸"}</span>
     `;
+
+    const detail = document.createElement("div");
+    detail.className = "event-detail";
+    detail.hidden = !isExpanded;
+
+    const populateDetail = () => {
+      const facts = buildEventDetailFacts(event);
+      const listHtml = facts.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("");
+      const previewHtml = isObject(event.data?.preview)
+        ? `<div><dt>Preview</dt><dd><pre class="gov-json-block">${escapeHtml(formatCompactJSON(event.data.preview))}</pre></dd></div>`
+        : "";
+      detail.innerHTML = `
+        <dl class="detail-list">${listHtml}${previewHtml}</dl>
+        <details class="event-raw-json">
+          <summary>Raw event data (JSON)</summary>
+          <pre class="gov-json-block">${escapeHtml(formatCompactJSON(event.data ?? {}))}</pre>
+        </details>
+      `;
+    };
+    if (isExpanded) populateDetail();
+
+    toggle.addEventListener("click", () => {
+      const nowOpen = detail.hidden;
+      if (nowOpen) {
+        state.expandedEvents.add(sequence);
+        if (!detail.hasChildNodes()) populateDetail();
+      } else {
+        state.expandedEvents.delete(sequence);
+      }
+      detail.hidden = !nowOpen;
+      toggle.setAttribute("aria-expanded", String(nowOpen));
+      const chev = toggle.querySelector(".event-chevron");
+      if (chev) chev.textContent = nowOpen ? "▾" : "▸";
+    });
+
+    item.append(toggle, detail);
     timeline.append(item);
   }
   if (!visible.length) timeline.innerHTML = '<li class="loading-copy">No events match this filter.</li>';
@@ -2016,7 +2516,9 @@ function bindControlsOnce() {
   bindGraphInteractions();
 
   byId("graph-select")?.addEventListener("change", (event) => {
+    state.graphTrail = [];
     state.activeGraph = state.graphs[Number(event.target.value)];
+    renderGraphBreadcrumbs();
     renderSummary();
     renderGraph();
   });
@@ -2099,31 +2601,48 @@ async function load() {
       state.manifest = manifest;
       state.events = [];
       state.run = null;
+      state.approvals = [];
+      state.operations = [];
+      state.toolOutcomes = [];
       state.failureExample = null;
+      state.graphTrail = [];
+      state.expandedEvents = new Set();
       state.graphs = manifestGraphs(manifest);
       state.activeGraph = chooseInitialGraph();
       populateGraphSelect();
+      renderGraphBreadcrumbs();
       renderSummary();
       renderGraph();
+      renderGovernancePanel();
       renderTimeline();
       return;
     }
 
-    const [events, run, failureExample] = await Promise.all([
+    const [events, run, approvals, operations, toolOutcomes, failureExample] = await Promise.all([
       fetchEndpoint("events"),
       fetchEndpoint("run-projection"),
+      fetchEndpoint("approvals", true),
+      fetchEndpoint("operations", true),
+      fetchEndpoint("tool-outcomes", true),
       fetchEndpoint("failure", true),
     ]);
     validateFixtures(manifest, events, run, failureExample);
     state.manifest = manifest;
     state.events = events;
     state.run = run;
+    state.approvals = Array.isArray(approvals) ? approvals : [];
+    state.operations = Array.isArray(operations) ? operations : [];
+    state.toolOutcomes = Array.isArray(toolOutcomes) ? toolOutcomes : [];
     state.failureExample = failureExample;
+    state.graphTrail = [];
+    state.expandedEvents = new Set();
     state.graphs = manifestGraphs(manifest);
     state.activeGraph = chooseInitialGraph();
     populateGraphSelect();
+    renderGraphBreadcrumbs();
     renderSummary();
     renderGraph();
+    renderGovernancePanel();
     renderTimeline();
   } catch (error) {
     byId("error-panel").hidden = false;

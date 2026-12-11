@@ -1,0 +1,42 @@
+[
+  {
+    "schema_version": "0.1.0-draft",
+    "outcome_id": "01a23ee8-ac10-7002-99c8-745b403c3055",
+    "operation_id": "01a23ee8-ac0f-7000-956c-1f3817c3382e",
+    "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+    "tool_id": "acme/tool/search/docs/v1",
+    "status": "ok",
+    "effects": [
+      "read"
+    ],
+    "resource_scopes": [
+      "repository:acme/wayfoundry"
+    ],
+    "observed_at": "2026-12-04T02:36:05.5203227Z",
+    "retry": {
+      "policy": "safe_retry",
+      "attempt": 1,
+      "may_retry_automatically": true
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "outcome_id": "01a23ee8-ac11-7001-9667-73dd5f457247",
+    "operation_id": "01a23ee8-ac0f-7004-8566-06d78957f0de",
+    "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+    "tool_id": "acme/tool/search/code/v1",
+    "status": "ok",
+    "effects": [
+      "read"
+    ],
+    "resource_scopes": [
+      "repository:acme/wayfoundry"
+    ],
+    "observed_at": "2026-12-04T02:36:05.5226109Z",
+    "retry": {
+      "policy": "safe_retry",
+      "attempt": 1,
+      "may_retry_automatically": true
+    }
+  }
+]

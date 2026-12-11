@@ -109,12 +109,14 @@ Watch what happens automatically:
 3. `decide_resolution` routes to `resolve_issue` (`acme/task/resolve-issue/v1`).
 4. Before `issues/create` (`write` effect) can mutate anything, `config/policies.yaml` pauses the run durably in `var/wayfoundry/runtime.db` and returns `"status": "waiting_approval"` along with the `pending_approvals` record (`approval_id` and `run_id`).
 
-List or inspect pending approvals at any time:
+List or inspect pending approvals at any time — note the cryptographic `binding_digest`, `tool_definition_digest`, proposed preview, and scoped target (`issues:acme/wayfoundry`) that bind the human decision to this exact proposed write:
 
 ```powershell
 .\wayfoundry approvals list --repo docs/examples/issue-triage
 .\wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
 ```
+
+Any attempt to alter the tool arguments or graph definition after approval fails closed (`APPROVAL_BINDING_MISMATCH` / `INCOMPATIBLE_DEFINITION`) before the write tool can execute.
 
 ---
 
@@ -152,11 +154,13 @@ Example completed output:
 }
 ```
 
-Inspect the persisted run projection and full 111-event journal afterward:
+Inspect the persisted run projection and full 111-event journal afterward, or export a self-contained offline execution bundle for independent review in `wayfoundry-ui` (Scenario C):
 
 ```powershell
 .\wayfoundry inspect <RUN_ID> --repo docs/examples/issue-triage --format table
 .\wayfoundry events <RUN_ID> --repo docs/examples/issue-triage
+.\wayfoundry export <RUN_ID> --repo docs/examples/issue-triage --out .\issue-triage-bundle.zip
+.\wayfoundry-ui\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip
 ```
 
 ---

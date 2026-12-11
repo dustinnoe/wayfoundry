@@ -1,0 +1,71 @@
+schema_version: "0.1.0-draft"
+authorization:
+  default: deny
+  grants:
+    - rule_id: invoke_payout_tools
+      principal_class: operator
+      graphs:
+        - payco/task/dispatch-payout/v1
+      tools:
+        - payco/tool/ledger/transfer/v1
+        - payco/tool/ledger/notify/v1
+      effects:
+        - write
+      scopes:
+        - account:acme/treasury
+      environments:
+        - development
+        - test
+      actions:
+        - invoke
+approval:
+  default: required
+  rules:
+    - rule_id: waive_payout_demo
+      requester_principal_class: operator
+      graph: payco/task/dispatch-payout/v1
+      tool: payco/tool/ledger/transfer/v1
+      effects:
+        - write
+      scope: account:acme/treasury
+      environment: development
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 24h
+    - rule_id: waive_payout_test
+      requester_principal_class: operator
+      graph: payco/task/dispatch-payout/v1
+      tool: payco/tool/ledger/transfer/v1
+      effects:
+        - write
+      scope: account:acme/treasury
+      environment: test
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 24h
+    - rule_id: waive_notify_demo
+      requester_principal_class: operator
+      graph: payco/task/dispatch-payout/v1
+      tool: payco/tool/ledger/notify/v1
+      effects:
+        - write
+      scope: account:acme/treasury
+      environment: development
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 24h
+    - rule_id: waive_notify_test
+      requester_principal_class: operator
+      graph: payco/task/dispatch-payout/v1
+      tool: payco/tool/ledger/notify/v1
+      effects:
+        - write
+      scope: account:acme/treasury
+      environment: test
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 24h

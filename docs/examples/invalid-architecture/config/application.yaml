@@ -1,0 +1,11 @@
+schema_version: "0.1.0-draft"
+application_id: guarddemo
+runtime_spec_version: "0.1.0-draft"
+durability: L1
+limits:
+  wall_clock: 1m
+  transitions: 32
+  model_calls: 0
+  tool_calls: 8
+  concurrency: 2
+  retries: 2

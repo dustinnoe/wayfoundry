@@ -90,6 +90,8 @@ nav:
       - Deterministic Hello World: examples/hello-world/README.md
       - Minimal LLM Call (Ollama): examples/llm-call/README.md
       - End-to-End Issue Triage: examples/issue-triage/README.md
+      - Failure During External Side Effects: examples/side-effect-recovery/README.md
+      - Rejecting Invalid Architecture: examples/invalid-architecture/README.md
   - Reference:
       - Runtime specification: reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md
       - Explicit graph execution: reference/specification/GRAPH_EXECUTION.md

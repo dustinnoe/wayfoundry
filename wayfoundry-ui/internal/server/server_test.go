@@ -35,6 +35,9 @@ func TestServerEndpointsDemoMode(t *testing.T) {
 		{"/api/v1/manifest", "application/json"},
 		{"/api/v1/events", "application/json"},
 		{"/api/v1/run-projection", "application/json"},
+		{"/api/v1/approvals", "application/json"},
+		{"/api/v1/operations", "application/json"},
+		{"/api/v1/tool-outcomes", "application/json"},
 		{"/api/v1/failure", "application/json"},
 		{"/api/v1/fs/browse", "application/json"},
 	} {
@@ -71,11 +74,13 @@ func TestServerEndpointsDemoMode(t *testing.T) {
 func TestServerRejectsWriteMethods(t *testing.T) {
 	h := New(source.NewDemoSource(), "0.1.0-test")
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
-		req := httptest.NewRequest(method, "/api/v1/manifest", nil)
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		if rec.Code != http.StatusMethodNotAllowed {
-			t.Fatalf("%s /api/v1/manifest: expected 405, got %d", method, rec.Code)
+		for _, ep := range []string{"/api/v1/manifest", "/api/v1/approvals", "/api/v1/operations", "/api/v1/tool-outcomes"} {
+			req := httptest.NewRequest(method, ep, nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusMethodNotAllowed {
+				t.Fatalf("%s %s: expected 405, got %d", method, ep, rec.Code)
+			}
 		}
 	}
 }

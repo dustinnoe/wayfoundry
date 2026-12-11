@@ -69,6 +69,7 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | `wayfoundry manifest [--repo PATH] [--format json]` | Validates and prints the compiled `internal/wayfoundrygen/manifest.gen.json` on `stdout`. |
 | `wayfoundry graph GRAPH_ID [--repo PATH] [--format mermaid\|dot\|json] [--run RUN_ID]` | Renders a graph diagram from the manifest (and optionally overlays execution status from a persisted `L2` run). |
 | `wayfoundry inspect RUN_ID [--repo PATH] [--format json\|table]` | Reconstructs and prints a run's current projection directly from the `L2` event journal. |
+| `wayfoundry export RUN_ID --out PATH [--repo PATH] [--format dir\|zip\|tar.gz]` | Exports a self-contained offline inspection bundle (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, and optional `failure.json`) for `wayfoundry-ui --bundle`. |
 | `wayfoundry events RUN_ID [--repo PATH] [--after SEQUENCE]` | Lists immutable canonical events for an `L2` run, optionally resuming after a specific sequence number. |
 
 ### 2.4 Executing, Approving, and Resuming Runs

@@ -68,6 +68,8 @@ func run(args []string) int {
 		return cmdGraph(rest)
 	case "inspect":
 		return cmdInspect(rest)
+	case "export":
+		return cmdExport(rest)
 	case "events":
 		return cmdEvents(rest)
 	case "approvals":
@@ -104,6 +106,7 @@ Commands:
   graph GRAPH_ID [--repo PATH] [--format json|dot|mermaid] [--run RUN_ID]
   run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--acknowledge-l1-data-loss]
   inspect RUN_ID [--repo PATH] [--format table|json]
+  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz]
   events RUN_ID [--repo PATH] [--after SEQUENCE]
   approvals list|show|approve|reject [--repo PATH]
   resume RUN_ID [--repo PATH]
@@ -134,7 +137,7 @@ func cmdNew(args []string) int {
 
 func cmdGenerate(args []string) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry generate <graph|tool> ...")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry generate <graph|tool|target> ...")
 		return ExitSuccess
 	}
 	sub := args[0]
@@ -175,6 +178,27 @@ func cmdGenerate(args []string) int {
 			return ExitValidation
 		}
 		plan, err := compiler.ScaffoldTool(*repo, fs.Arg(0), fs.Arg(1), *effect, *major, *pretend, *force)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return ExitValidation
+		}
+		return writeJSON(plan)
+
+	case "target":
+		fs := flag.NewFlagSet("generate target", flag.ContinueOnError)
+		repo := fs.String("repo", ".", "Repository root")
+		consistency := fs.String("consistency", "strong", "Consistency model: strong|eventual")
+		idempotency := fs.Bool("idempotency", false, "Whether the external system supports idempotency keys")
+		pretend := fs.Bool("pretend", false, "Emit plan without writing")
+		force := fs.Bool("force", false, "Overwrite existing files with backup")
+		if err := fs.Parse(rest); err != nil {
+			return ExitValidation
+		}
+		if fs.NArg() < 1 {
+			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate target NAME [--consistency strong|eventual] [--idempotency] [--pretend]")
+			return ExitValidation
+		}
+		plan, err := compiler.ScaffoldTarget(*repo, fs.Arg(0), *consistency, *idempotency, *pretend, *force)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation

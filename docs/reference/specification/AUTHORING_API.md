@@ -319,6 +319,17 @@ func Also(effects ...Effect) Option
 func Idempotency[I any](key func(I) string) Option
 func Reconcile[I, O any](handler ReconcileHandler[I, O]) Option
 func NeverAutoRetry() Option
+func Target(options ...TargetOption) Option
+func DefineTarget(options ...TargetProfileOption) TargetProfile
+func StrongConsistency() TargetProfileOption
+func EventualConsistency(settleWindow time.Duration, options ...EventualOption) TargetProfileOption
+func MaxProbes(n uint32) EventualOption
+func SupportsIdempotencyKeys(options ...IdempotencyOption) TargetProfileOption
+func NoIdempotencyKeys() TargetProfileOption
+func Retention(d time.Duration) IdempotencyOption
+func Unverifiable() TargetProfileOption
+func IdempotencyKey[I any](key func(I) string, options ...IdempotencyOption) TargetOption
+func VerifyWith[I, O any](handler ReconcileHandler[I, O]) TargetOption
 func Preview[I, P any](handler PreviewHandler[I, P]) Option
 ```
 
@@ -375,11 +386,12 @@ type ReconcileRequest[I any] struct {
 type ReconcileHandler[I, O any] func(Context, ReconcileRequest[I]) ReconcileResult[O]
 func Reconciled[O any](outcome Outcome[O]) ReconcileResult[O]
 func Absent[O any]() ReconcileResult[O]
+func ReconcilePending[O any](safeReason string) ReconcileResult[O]
 func ReconcileUnknown[O any](failure Failure) ReconcileResult[O]
 ```
 
-- <a id="wf-author-043"></a> **WF-AUTHOR-043:** A reconcile handler is direct and read-only. It returns `Reconciled`, `Absent`, or `ReconcileUnknown` from authoritative external evidence and MUST NOT perform or retry the mutation itself.
-- <a id="wf-author-044"></a> **WF-AUTHOR-044:** `Reconciled` accepts a known non-`unknown` outcome; `Absent` permits a retry when policy and budgets allow; `ReconcileUnknown` leaves the operation `unknown`.
+- <a id="wf-author-043"></a> **WF-AUTHOR-043:** A reconcile handler is direct and read-only. It returns `Reconciled`, `Absent`, `ReconcilePending`, or `ReconcileUnknown` from external evidence and MUST NOT perform or retry the mutation itself. `Absent` is forbidden for eventually consistent targets.
+- <a id="wf-author-044"></a> **WF-AUTHOR-044:** `Reconciled` accepts a known non-`unknown` outcome; `Absent` permits a retry on strongly consistent targets when policy and budgets allow; `ReconcilePending` schedules bounded read-only re-probing within the settle window and probe ceiling without re-running the write; `ReconcileUnknown` leaves the operation `unknown`.
 
 ## 6. Static grammar and invalid forms
 

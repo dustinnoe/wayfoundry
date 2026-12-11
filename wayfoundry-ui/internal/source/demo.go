@@ -46,6 +46,18 @@ func (d *DemoSource) RunProjection(_ string) ([]byte, error) {
 	return fs.ReadFile(testdata.IssueTriage, "issue-triage/run-projection.json")
 }
 
+func (d *DemoSource) Approvals(_ string) ([]byte, error) {
+	return fs.ReadFile(testdata.IssueTriage, "issue-triage/approvals.json")
+}
+
+func (d *DemoSource) Operations(_ string) ([]byte, error) {
+	return fs.ReadFile(testdata.IssueTriage, "issue-triage/operations.json")
+}
+
+func (d *DemoSource) ToolOutcomes(_ string) ([]byte, error) {
+	return fs.ReadFile(testdata.IssueTriage, "issue-triage/tool-outcomes.json")
+}
+
 func (d *DemoSource) Failure() ([]byte, bool, error) {
 	data, err := fs.ReadFile(testdata.IssueTriage, "issue-triage/failure.json")
 	if err != nil {

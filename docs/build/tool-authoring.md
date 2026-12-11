@@ -126,6 +126,46 @@ func ReconcileDelivery(
 }
 ```
 
+### 4.4 Reusable External System Targets (`app/targets/<name>/target.go` & `tool.Target`)
+
+When multiple tools talk to the same external system (such as Stripe, GitHub, or an internal ledger), declare the system's baseline consistency and idempotency capabilities **once** under `app/targets/<name>/target.go` (or scaffold it with `wayfoundry generate target <name>`):
+
+```go
+// app/targets/stripe/target.go
+package stripe
+
+import (
+	"time"
+
+	"github.com/dustinnoe/wayfoundry/wayfoundry/tool"
+)
+
+var Target = tool.DefineTarget(
+	tool.StrongConsistency(),
+	tool.SupportsIdempotencyKeys(tool.Retention(24*time.Hour)),
+)
+```
+
+Then reuse `stripe.Target` on each tool and override only the capabilities that differ for a specific endpoint:
+
+```go
+// Inherits 24h idempotency retention; overrides consistency for an eventually consistent endpoint
+var Tool = tool.Write[Input, Output](
+	Run,
+	tool.Scope("stripe:account/{account}/reports"),
+	tool.Target(
+		stripe.Target,
+		tool.EventualConsistency(15*time.Second, tool.MaxProbes(4)),
+		tool.IdempotencyKey(func(in Input) string {
+			return "report:" + in.Account + ":" + in.ReportID
+		}),
+		tool.VerifyWith(Reconcile), // optional fallback if key retention expires
+	),
+)
+```
+
+For eventually consistent targets, return `tool.ReconcilePending("still indexing")` from `Reconcile` while remote state is settling so Wayfoundry re-probes read-only reconciliation with deterministic backoff up to `MaxProbes` / `settleWindow`. Returning `tool.Absent()` is rejected for eventually consistent targets so lag can never trigger a duplicate write.
+
 !!! warning "Reconcile Functions Are Strictly Read-Only"
     A `Reconcile` handler only queries authoritative external state — it never performs or retries the mutation itself (`WF-AUTHOR-043`).
 

@@ -133,6 +133,147 @@ async function main() {
     const demoState = await waitForState(send, (s) => s.nodes > 0 && s.badge.includes("(demo)"), "demo");
     console.log(`1. Demo rendered: ${demoState.badge}, ${demoState.nodes} nodes, ${demoState.events} events`);
 
+    // 1a. Verify Phase 2 governance inspector: Approvals & Effects panel, expandable timeline events,
+    // subgraph drill-down + breadcrumb return, and tool node governance details (scopes/retry/approval).
+    const govCheck = JSON.parse(
+      (
+        await send("Runtime.evaluate", {
+          expression: `(() => {
+            const approvalCards = document.querySelectorAll("#governance-approvals .gov-card").length;
+            const opCards = document.querySelectorAll("#governance-operations .gov-card").length;
+            const approvalsText = document.getElementById("governance-approvals")?.textContent || "";
+            return JSON.stringify({
+              approvalCards,
+              opCards,
+              hasBindingDigest: approvalsText.includes("sha256:decc33b4c4bd15d287d1d83fcf6ea34f7f88834304e6469d3aa065b6e2f2c812"),
+            });
+          })()`,
+          returnByValue: true,
+        })
+      ).result.value,
+    );
+    assert.equal(govCheck.approvalCards, 1, `Expected 1 approval card, got ${JSON.stringify(govCheck)}`);
+    assert.equal(govCheck.opCards, 3, `Expected 3 operation cards, got ${JSON.stringify(govCheck)}`);
+    assert.equal(govCheck.hasBindingDigest, true, "Expected binding_digest in Approvals panel");
+
+    // Click an approval event row in the timeline and confirm its structured detail drawer expands.
+    const timelineCheck = JSON.parse(
+      (
+        await send("Runtime.evaluate", {
+          expression: `(() => {
+            const toggles = [...document.querySelectorAll("#timeline .event-toggle")];
+            const target = toggles.find((btn) => btn.textContent.includes("Approval Requested")) || toggles[0];
+            target.click();
+            const detail = target.nextElementSibling;
+            return JSON.stringify({
+              expanded: target.getAttribute("aria-expanded"),
+              detailVisible: detail ? !detail.hidden : false,
+              detailText: detail?.textContent || "",
+            });
+          })()`,
+          returnByValue: true,
+        })
+      ).result.value,
+    );
+    assert.equal(timelineCheck.expanded, "true", "Expected clicked timeline row aria-expanded=true");
+    assert.equal(timelineCheck.detailVisible, true, "Expected clicked timeline detail drawer visible");
+    assert.ok(timelineCheck.detailText.includes("issue_create_human_review"), "Expected matched rule in expanded timeline event");
+
+    // Switch to Orchestrator graph, double-click the resolve_issue subgraph node to drill into the Task graph,
+    // verify tool node governance details (scopes, retry policy, approval required), then return via breadcrumb.
+    const drillCheck = JSON.parse(
+      (
+        await send("Runtime.evaluate", {
+          expression: `(() => {
+            const sel = document.getElementById("graph-select");
+            const orchIdx = [...sel.options].findIndex((o) => o.textContent.includes("Orchestrator"));
+            sel.value = String(orchIdx);
+            sel.dispatchEvent(new Event("change"));
+            const subNode = [...document.querySelectorAll("#graph-canvas .node-group")].find((g) => g.getAttribute("data-node-id")?.includes("resolve_issue"));
+            subNode.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+            const afterDrillGraph = document.getElementById("summary-graph")?.textContent || "";
+            const breadcrumbVisible = !document.getElementById("graph-breadcrumbs")?.hidden;
+            const createNode = [...document.querySelectorAll("#graph-canvas .node-group")].find((g) => g.getAttribute("data-node-id")?.includes("create_issue"));
+            createNode?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+            const nodeDetailsText = document.getElementById("node-details")?.textContent || "";
+            document.querySelector("#graph-breadcrumbs .breadcrumb-btn")?.click();
+            const afterReturnGraph = document.getElementById("summary-graph")?.textContent || "";
+            return JSON.stringify({
+              afterDrillGraph,
+              breadcrumbVisible,
+              afterReturnGraph,
+              hasScopes: nodeDetailsText.includes("issues:{repository}"),
+              hasRetryPolicy: nodeDetailsText.includes("Idempotency Key"),
+              hasApprovalReq: nodeDetailsText.includes("Approval required"),
+            });
+          })()`,
+          returnByValue: true,
+        })
+      ).result.value,
+    );
+    assert.equal(drillCheck.breadcrumbVisible, true, "Expected breadcrumb trail after subgraph drill-down");
+    assert.ok(drillCheck.afterDrillGraph !== drillCheck.afterReturnGraph, `Expected drill-down + breadcrumb return to change graph: ${JSON.stringify(drillCheck)}`);
+    assert.equal(drillCheck.hasScopes, true, `Expected resource_scopes in tool Node Detail panel: ${JSON.stringify(drillCheck)}`);
+    assert.equal(drillCheck.hasRetryPolicy, true, `Expected retry_policy in tool Node Detail panel: ${JSON.stringify(drillCheck)}`);
+    assert.equal(drillCheck.hasApprovalReq, true, `Expected approval_required in tool Node Detail panel: ${JSON.stringify(drillCheck)}`);
+    console.log("1a. Governance panel, expandable timeline, node governance fields, and subgraph drill-down verified");
+
+    // 1a2. Verify evidence-search multi-edge separation (no overlapping paths or colliding labels).
+    const multiEdgeCheck = JSON.parse(
+      (
+        await send("Runtime.evaluate", {
+          expression: `(() => {
+            const sel = document.getElementById("graph-select");
+            const ctxIdx = [...sel.options].findIndex((o) => o.textContent.includes("Context"));
+            sel.value = String(ctxIdx);
+            sel.dispatchEvent(new Event("change"));
+            const paths = [...document.querySelectorAll("#graph-canvas .graph-edge")];
+            const uniquePaths = new Set(paths.map((p) => p.getAttribute("d"))).size;
+            const visitedCount = paths.filter((p) => p.classList.contains("visited")).length;
+            const fallbackCount = paths.filter((p) => p.classList.contains("fallback-unvisited")).length;
+            const labels = [...document.querySelectorAll("#graph-canvas .edge-label-group")];
+            const boxes = labels.map((g) => g.getBoundingClientRect());
+            let overlaps = 0;
+            for (let i = 0; i < boxes.length; i++) {
+              for (let j = i + 1; j < boxes.length; j++) {
+                const a = boxes[i], b = boxes[j];
+                if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) overlaps++;
+              }
+            }
+            const labelTexts = labels.map((g) => g.textContent);
+            return JSON.stringify({ totalPaths: paths.length, uniquePaths, visitedCount, fallbackCount, overlaps, labelTexts });
+          })()`,
+          returnByValue: true,
+        })
+      ).result.value,
+    );
+    assert.equal(multiEdgeCheck.uniquePaths, multiEdgeCheck.totalPaths, `Expected all multi-edge SVG paths to be distinct: ${JSON.stringify(multiEdgeCheck)}`);
+    assert.equal(multiEdgeCheck.fallbackCount, 2, `Expected 2 unvisited fallback edges on evidence-search: ${JSON.stringify(multiEdgeCheck)}`);
+    assert.equal(multiEdgeCheck.overlaps, 0, `Expected 0 overlapping edge labels on evidence-search: ${JSON.stringify(multiEdgeCheck)}`);
+    assert.ok(multiEdgeCheck.labelTexts.includes("if failed"), `Expected clear 'if failed' label on untraversed fallback edge: ${JSON.stringify(multiEdgeCheck)}`);
+    console.log(`1a2. Multi-edge separation verified (${multiEdgeCheck.uniquePaths}/${multiEdgeCheck.totalPaths} unique paths, 0 label overlaps)`);
+
+    // Capture screenshot of evidence-search in expanded modal for visual verification when requested.
+    if (process.env.WF_CAPTURE_EVIDENCE_PNG) {
+      await send("Runtime.evaluate", { expression: 'document.getElementById("graph-expand-btn").click()' });
+      await delay(150);
+      const evShot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+      fs.writeFileSync(process.env.WF_CAPTURE_EVIDENCE_PNG, Buffer.from(evShot.data, "base64"));
+      await send("Runtime.evaluate", { expression: 'document.getElementById("graph-expand-btn").click()' });
+      await delay(100);
+    }
+
+    // Return to Orchestrator graph before pan/zoom/modal checks.
+    await send("Runtime.evaluate", {
+      expression: `(() => {
+        const sel = document.getElementById("graph-select");
+        const orchIdx = [...sel.options].findIndex((o) => o.textContent.includes("Orchestrator"));
+        sel.value = String(orchIdx);
+        sel.dispatchEvent(new Event("change"));
+      })()`,
+    });
+    await delay(50);
+
     // 1b. Verify pan, zoom, and expanded viewport modal on the graph component.
     const readGraphTransform = async () => {
       const raw = (

@@ -185,6 +185,33 @@ func (m *Manager) RunProjection(runID string) ([]byte, error) {
 	return m.active.RunProjection(runID)
 }
 
+func (m *Manager) Approvals(runID string) ([]byte, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if runID == "" {
+		runID = m.activeRunID
+	}
+	return m.active.Approvals(runID)
+}
+
+func (m *Manager) Operations(runID string) ([]byte, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if runID == "" {
+		runID = m.activeRunID
+	}
+	return m.active.Operations(runID)
+}
+
+func (m *Manager) ToolOutcomes(runID string) ([]byte, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if runID == "" {
+		runID = m.activeRunID
+	}
+	return m.active.ToolOutcomes(runID)
+}
+
 func (m *Manager) Failure() ([]byte, bool, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

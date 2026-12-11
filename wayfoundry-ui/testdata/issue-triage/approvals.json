@@ -1,0 +1,54 @@
+[
+  {
+    "schema_version": "0.1.0-draft",
+    "approval_id": "01a23ee8-d237-7000-8ad9-e4bbd634e1d6",
+    "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
+    "request_event_id": "01a23ee8-d237-7001-899e-b57db0d45fd1",
+    "requested_at": "2026-12-04T02:36:15.2870353Z",
+    "expires_at": "2026-12-05T02:36:15.2870353Z",
+    "environment": "development",
+    "requesting_principal": {
+      "principal_id": "user:local",
+      "principal_class": "operator",
+      "authentication_method": "local",
+      "assurance": "substantial"
+    },
+    "requested_by": {
+      "graph_id": "acme/task/resolve-issue/v1",
+      "node_id": "acme/task/resolve-issue/v1#create_issue"
+    },
+    "definition_digest": "sha256:06540be172a22effa7c202b2f4066c704fb0b6c4459df3d34c8dc20fbd1519f6",
+    "configuration_digest": "sha256:d5c72d5b4c47b987a5cdf5b8302d76e69ab3bed920264d2f49b332ed2301ae9c",
+    "policy_digest": "sha256:a2c2cf848a34c93d7fea9468d388ad2f7f16417077d2dbe2214f0103e3c952c6",
+    "matched_rule_id": "issue_create_human_review",
+    "proposal": {
+      "operation_id": "01a23ee8-d236-7000-84f4-56e48e98168c",
+      "tool_id": "acme/tool/issues/create/v1",
+      "tool_definition_digest": "sha256:ba4881e80950455b4c1cbf52f8bbe200b174891405eb41e233a5a11cd3691e7a",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "issues:acme/wayfoundry"
+      ],
+      "arguments": {
+        "repository": "acme/wayfoundry",
+        "title": "Fix WAL checkpoint lock recovery after hard crash",
+        "labels": [
+          "bug",
+          "persistence"
+        ]
+      },
+      "arguments_digest": "sha256:8cbff8e6c05382f02180a4a6e8ec27d1128c8b0fb5aacf3a88b38d5aba2e661d",
+      "preview": {
+        "action": "create_issue",
+        "repository": "acme/wayfoundry",
+        "title": "Fix WAL checkpoint lock recovery after hard crash"
+      },
+      "preview_digest": "sha256:c6c4211170388e062c7f634048c7872ad96b5260bbcd8e6a0acce1bd44e68e44",
+      "summary": "Create issue in issues:acme/wayfoundry via acme/tool/issues/create/v1"
+    },
+    "binding_digest": "sha256:decc33b4c4bd15d287d1d83fcf6ea34f7f88834304e6469d3aa065b6e2f2c812",
+    "status": "pending"
+  }
+]

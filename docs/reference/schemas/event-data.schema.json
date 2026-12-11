@@ -1007,11 +1007,17 @@
           "enum": [
             "completed",
             "absent",
+            "pending",
             "unknown"
           ]
         },
         "outcome_id": {
           "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         },
         "failure": {
           "$ref": "failure.schema.json"

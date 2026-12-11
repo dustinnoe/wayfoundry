@@ -112,6 +112,45 @@ func NewWithManager(mgr *source.Manager, uiVersion string) http.Handler {
 		writeRawJSON(w, http.StatusOK, data)
 	})
 
+	mux.HandleFunc("/api/v1/approvals", func(w http.ResponseWriter, r *http.Request) {
+		if !requireGET(w, r) {
+			return
+		}
+		runID := strings.TrimSpace(r.URL.Query().Get("run_id"))
+		data, err := mgr.Approvals(runID)
+		if err != nil {
+			writeArtifactError(w, "approvals", err)
+			return
+		}
+		writeRawJSON(w, http.StatusOK, data)
+	})
+
+	mux.HandleFunc("/api/v1/operations", func(w http.ResponseWriter, r *http.Request) {
+		if !requireGET(w, r) {
+			return
+		}
+		runID := strings.TrimSpace(r.URL.Query().Get("run_id"))
+		data, err := mgr.Operations(runID)
+		if err != nil {
+			writeArtifactError(w, "operations", err)
+			return
+		}
+		writeRawJSON(w, http.StatusOK, data)
+	})
+
+	mux.HandleFunc("/api/v1/tool-outcomes", func(w http.ResponseWriter, r *http.Request) {
+		if !requireGET(w, r) {
+			return
+		}
+		runID := strings.TrimSpace(r.URL.Query().Get("run_id"))
+		data, err := mgr.ToolOutcomes(runID)
+		if err != nil {
+			writeArtifactError(w, "tool-outcomes", err)
+			return
+		}
+		writeRawJSON(w, http.StatusOK, data)
+	})
+
 	mux.HandleFunc("/api/v1/failure", func(w http.ResponseWriter, r *http.Request) {
 		if !requireGET(w, r) {
 			return

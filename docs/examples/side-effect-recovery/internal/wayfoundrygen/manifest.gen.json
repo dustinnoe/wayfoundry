@@ -1,0 +1,322 @@
+{
+  "schema_version": "0.1.0-draft",
+  "runtime_spec_version": "0.1.0-draft",
+  "core_spec_version": "1.0.0",
+  "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
+  "application_id": "payco",
+  "definition_digest": "sha256:7794d7eee5fb62ec4fa5a7ea8ed24179f9c0b0ae68e63fa3dea84678292dc0b1",
+  "configuration_digest": "sha256:ec6c122585567cb9e4dda877a716d0978a71c45a061dc70ca61eec925450fb72",
+  "graphs": [
+    {
+      "graph_id": "payco/task/dispatch-payout/v1",
+      "category": "task",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "partially_completed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed.",
+          "partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "description": "Transfers funds with read-only reconciliation and emits an idempotent receipt.",
+      "source": {
+        "path": "app/tasks/dispatch_payout/v1/graph.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 14,
+        "end_column": 2,
+        "digest": "sha256:b422b00a8df2c2c784dadabe85e7778d43ea92395ad7d5e091018a62e3f83a27"
+      },
+      "input_schema": "payco/contract/task/dispatch-payout/input/v1",
+      "state_schema": "payco/contract/task/dispatch-payout/state/v1",
+      "output_schema": "payco/contract/task/dispatch-payout/output/v1",
+      "entry_node": "payco/task/dispatch-payout/v1#submit_transfer",
+      "terminal_nodes": [
+        "payco/task/dispatch-payout/v1#confirm_payout"
+      ],
+      "initialization": {
+        "mode": "generated",
+        "mappings": [
+          {
+            "input_field": "account",
+            "state_field": "account"
+          },
+          {
+            "input_field": "amount_cents",
+            "state_field": "amount_cents"
+          },
+          {
+            "input_field": "payout_id",
+            "state_field": "payout_id"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "node_id": "payco/task/dispatch-payout/v1#submit_transfer",
+          "kind": "tool",
+          "description": "SubmitTransfer posts the payout to the external ledger using reconciliation-backed recovery.",
+          "source": {
+            "path": "app/tasks/dispatch_payout/v1/nodes.go",
+            "start_line": 11,
+            "start_column": 1,
+            "end_line": 25,
+            "end_column": 2,
+            "digest": "sha256:73d621ad9b16b9a519fc0b1892a4bd5d9998910ad421d066303cbc199b275659"
+          },
+          "uses_tool": "payco/tool/ledger/transfer/v1"
+        },
+        {
+          "node_id": "payco/task/dispatch-payout/v1#send_receipt",
+          "kind": "tool",
+          "description": "SendReceipt dispatches a payout receipt using a deterministic idempotency key.",
+          "source": {
+            "path": "app/tasks/dispatch_payout/v1/nodes.go",
+            "start_line": 28,
+            "start_column": 1,
+            "end_line": 44,
+            "end_column": 2,
+            "digest": "sha256:73d621ad9b16b9a519fc0b1892a4bd5d9998910ad421d066303cbc199b275659"
+          },
+          "uses_tool": "payco/tool/ledger/notify/v1"
+        },
+        {
+          "node_id": "payco/task/dispatch-payout/v1#confirm_payout",
+          "kind": "finish",
+          "description": "ConfirmPayout projects the confirmed transfer and receipt across the public boundary.",
+          "source": {
+            "path": "app/tasks/dispatch_payout/v1/nodes.go",
+            "start_line": 47,
+            "start_column": 1,
+            "end_line": 56,
+            "end_column": 2,
+            "digest": "sha256:73d621ad9b16b9a519fc0b1892a4bd5d9998910ad421d066303cbc199b275659"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "payco/task/dispatch-payout/v1#edge/submit_transfer_to_send_receipt",
+          "from": "payco/task/dispatch-payout/v1#submit_transfer",
+          "to": "payco/task/dispatch-payout/v1#send_receipt",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "payco/task/dispatch-payout/v1#edge/send_receipt_to_confirm_payout",
+          "from": "payco/task/dispatch-payout/v1#send_receipt",
+          "to": "payco/task/dispatch-payout/v1#confirm_payout",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "collections": [],
+      "loops": [],
+      "declared_graphs": [],
+      "declared_tools": [
+        "payco/tool/ledger/notify/v1",
+        "payco/tool/ledger/transfer/v1"
+      ],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 120000,
+        "transitions": 64,
+        "model_calls": 0,
+        "tool_calls": 16,
+        "retries": 6,
+        "concurrency": 4
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "tool_id": "payco/tool/ledger/notify/v1",
+      "tool_definition_digest": "sha256:41985dc27887aa089ace125be7011123056a68633a84f8eedfdf52a4619158ec",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "description": "Sends a payout receipt using a deterministic idempotency key.\nInherits 24h idempotency key retention from ledger.Target and explicitly\noverrides consistency because receipt indexing is eventually consistent.",
+      "source": {
+        "path": "app/tools/ledger/notify/v1/tool.go",
+        "start_line": 16,
+        "start_column": 1,
+        "end_line": 26,
+        "end_column": 2,
+        "digest": "sha256:4926e06bb2f0d5f2d6dccff4d6e27c8901e6e9be78a12a7560ead942f793f235"
+      },
+      "input_schema": "payco/contract/tool/ledger/notify/input/v1",
+      "output_schema": "payco/contract/tool/ledger/notify/output/v1",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "account:{account}"
+      ],
+      "approval_required": true,
+      "retry_policy": "idempotency_key",
+      "target": {
+        "base_target_id": "payco/target/ledger",
+        "overrides": [
+          "consistency"
+        ],
+        "consistency": "eventual",
+        "settle_window_ms": 15000,
+        "max_reconcile_attempts": 3,
+        "idempotency_keys": {
+          "supported": true,
+          "retention_ms": 86400000
+        }
+      }
+    },
+    {
+      "tool_id": "payco/tool/ledger/transfer/v1",
+      "tool_definition_digest": "sha256:c0f72d6c703ceb50637bfb86590a91b37222bdd1bf1186a68075a1b306dba75e",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "description": "Transfers funds and reconciles remote settlement state if execution crashes\nbetween the remote write and WayFoundry's local checkpoint commit.\nInherits StrongConsistency() from ledger.Target and overrides idempotency\nbecause the legacy transfer endpoint does not accept idempotency keys.",
+      "source": {
+        "path": "app/tools/ledger/transfer/v1/tool.go",
+        "start_line": 15,
+        "start_column": 1,
+        "end_line": 23,
+        "end_column": 2,
+        "digest": "sha256:6ba08c1dd19dbb682bdc19a5451e607a8f1ca50acbd65ff2e157add03b2c20db"
+      },
+      "input_schema": "payco/contract/tool/ledger/transfer/input/v1",
+      "output_schema": "payco/contract/tool/ledger/transfer/output/v1",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "account:{account}"
+      ],
+      "approval_required": true,
+      "retry_policy": "reconcile",
+      "target": {
+        "base_target_id": "payco/target/ledger",
+        "overrides": [
+          "idempotency_keys"
+        ],
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": false
+        },
+        "reconcilable": true
+      }
+    }
+  ],
+  "targets": [
+    {
+      "target_id": "payco/target/ledger",
+      "description": "Target declares PayCo Ledger's default external-system capabilities:\nstrongly consistent primary lookups and 24-hour idempotency keys.\nIndividual tools inherit these capabilities and may override specific\nfields when an endpoint behaves differently.",
+      "source": {
+        "path": "app/targets/ledger/target.go",
+        "start_line": 15,
+        "start_column": 1,
+        "end_line": 18,
+        "end_column": 2,
+        "digest": "sha256:4fa15f6f19a293b548ea6ae8f2f702df4469f61634623dc8738798d3fc4649d9"
+      },
+      "consistency": "strong",
+      "idempotency_keys": {
+        "supported": true,
+        "retention_ms": 86400000
+      }
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "payco/contract/task/dispatch-payout/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:payco:task:dispatch-payout:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:b43fe06f202dc54acd9eebc406b3a68a5eb6418436fd75f9572a26e8ec84f23b"
+    },
+    {
+      "contract_id": "payco/contract/task/dispatch-payout/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:payco:task:dispatch-payout:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:33076745342bfb6fd87d0e0e84320d3704bebe97cbc062224a0c4cd06e3918da"
+    },
+    {
+      "contract_id": "payco/contract/task/dispatch-payout/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:payco:task:dispatch-payout:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:b72cd930acb6b744aadfb82a9bed31c20f356d290edc834bbb33320660c0e594"
+    },
+    {
+      "contract_id": "payco/contract/tool/ledger/notify/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:payco:tool:ledger:notify:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:84232560da01308e305d7a12b48ef976348f0542518abeaa1868c41000856b96"
+    },
+    {
+      "contract_id": "payco/contract/tool/ledger/notify/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:payco:tool:ledger:notify:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:b867d1e843da6df5e85b0ea6ea09d8abc74165d826ada29e3197ddea65638e93"
+    },
+    {
+      "contract_id": "payco/contract/tool/ledger/transfer/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:payco:tool:ledger:transfer:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:424f6d70d3d385b180560e6e0d357b78511b726836d4c88a6244a16d34525495"
+    },
+    {
+      "contract_id": "payco/contract/tool/ledger/transfer/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:payco:tool:ledger:transfer:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:90da2e6beac73b395a9e6be56d31684144a39113c26a3bdcd8053d115872fb27"
+    }
+  ]
+}

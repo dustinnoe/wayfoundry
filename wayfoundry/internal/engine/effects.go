@@ -545,7 +545,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		for i := range existingOps {
 			op := existingOps[i]
 			if op.GraphID == n.graphRec.GraphID && op.NodeID == n.nodeRec.NodeID && op.ToolID == toolID && op.ArgumentsDigest == argsDigest &&
-				(op.Status == "completed" || op.Status == "unknown" || op.Status == "waiting_approval" || op.Status == "ready") {
+				(op.Status == "completed" || op.Status == "unknown" || op.Status == "waiting_approval" || op.Status == "ready" || op.Status == "reconciling") {
 				existingOp = &op
 				break
 			}
@@ -959,7 +959,64 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		}
 	}
 
-	// 6. Execute tool attempts with deterministic retry policy & inline reconciliation (WF-LIMIT-004..005, WF-EFFECT-005..017)
+	// 6. Resume pending reconciliation without re-invoking write handler, and enforce idempotency retention.
+	if op.Status == "reconciling" && bound.Spec.ReconcileFn != nil {
+		recStatus, recOutcome, recFail := n.reconcileInline(&op, bound.Spec.ReconcileFn, bound.Spec, bound.Adapter, toolRec, scopes)
+		switch recStatus {
+		case "completed":
+			out := cap.ToolOutcomeData{Status: "ok"}
+			if recOutcome != nil {
+				out = *recOutcome
+			}
+			if out.Status == "ok" || out.Status == "partial" {
+				if err := n.eng.validateContract(toolRec.OutputSchema, out.OutputJSON); err != nil {
+					out = cap.ToolOutcomeData{
+						Status:  "failed",
+						Failure: &cap.FailureData{Kind: "validation", Code: "TOOL_OUTPUT_SCHEMA_FAILED", Message: err.Error()},
+					}
+				}
+			}
+			return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, out)
+		case "absent":
+			// Safe to fall through into the execution loop to retry the write.
+			op.Status = "ready"
+		default:
+			if recFail == nil {
+				recFail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome", Retryable: false}
+			}
+			return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, cap.ToolOutcomeData{Status: "unknown", Failure: recFail})
+		}
+	}
+
+	// If resuming an already-started idempotency_key operation, verify key retention before replaying.
+	if toolRec.RetryPolicy == "idempotency_key" && op.FirstStartedAt != "" && isIdempotencyRetentionExpired(toolRec, bound.Spec, op, n.eng.clock.Now().UTC()) {
+		if bound.Spec.ReconcileFn != nil {
+			recStatus, recOutcome, recFail := n.reconcileInline(&op, bound.Spec.ReconcileFn, bound.Spec, bound.Adapter, toolRec, scopes)
+			if recStatus == "completed" {
+				out := cap.ToolOutcomeData{Status: "ok"}
+				if recOutcome != nil {
+					out = *recOutcome
+				}
+				return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, out)
+			}
+			if recStatus != "absent" {
+				if recFail == nil {
+					recFail = &cap.FailureData{Kind: "dependency", Code: "IDEMPOTENCY_KEY_EXPIRED", Message: "idempotency key retention window expired and reconciliation did not confirm outcome", Retryable: false}
+				}
+				return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, cap.ToolOutcomeData{Status: "unknown", Failure: recFail})
+			}
+		} else {
+			fail := &cap.FailureData{
+				Kind:      "dependency",
+				Code:      "IDEMPOTENCY_KEY_EXPIRED",
+				Message:   "idempotency key retention window expired; blind replay forbidden",
+				Retryable: false,
+			}
+			return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, cap.ToolOutcomeData{Status: "unknown", Failure: fail})
+		}
+	}
+
+	// Execute tool attempts with deterministic retry policy & inline reconciliation (WF-LIMIT-004..005, WF-EFFECT-005..017)
 	maxRetries := 0
 	if !isPure && (toolRec.RetryPolicy == "safe_retry" || toolRec.RetryPolicy == "idempotency_key" || toolRec.RetryPolicy == "reconcile") {
 		maxRetries = n.eng.maxToolRetries
@@ -994,6 +1051,9 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		op.Status = "started"
 
 		startNow := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+		if op.FirstStartedAt == "" {
+			op.FirstStartedAt = startNow
+		}
 		var startEvents []store.EventEnvelope
 		if !isPure {
 			seq, cause := n.rs.nextSeqLocked()
@@ -1073,7 +1133,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		if outcome.Status == "unknown" {
 			switch toolRec.RetryPolicy {
 			case "reconcile":
-				recStatus, recOutcome, recFail := n.reconcileInline(&op, bound.Spec.ReconcileFn, bound.Adapter, toolRec, scopes)
+				recStatus, recOutcome, recFail := n.reconcileInline(&op, bound.Spec.ReconcileFn, bound.Spec, bound.Adapter, toolRec, scopes)
 				switch recStatus {
 				case "completed":
 					if recOutcome != nil {
@@ -1101,8 +1161,26 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 					}
 				}
 			case "idempotency_key", "safe_retry":
-				// Safe to retry boundedly with the same idempotency_key when retries & deadline permit.
-				if retryIdx < maxRetries && n.hasRetryBudget() {
+				if toolRec.RetryPolicy == "idempotency_key" && isIdempotencyRetentionExpired(toolRec, bound.Spec, op, n.eng.clock.Now().UTC()) {
+					if bound.Spec.ReconcileFn != nil {
+						recStatus, recOutcome, recFail := n.reconcileInline(&op, bound.Spec.ReconcileFn, bound.Spec, bound.Adapter, toolRec, scopes)
+						if recStatus == "completed" {
+							if recOutcome != nil {
+								outcome = *recOutcome
+							} else {
+								outcome = cap.ToolOutcomeData{Status: "ok"}
+							}
+						} else if recFail != nil {
+							outcome = cap.ToolOutcomeData{Status: "unknown", Failure: recFail}
+						}
+					} else {
+						outcome = cap.ToolOutcomeData{
+							Status:  "unknown",
+							Failure: &cap.FailureData{Kind: "dependency", Code: "IDEMPOTENCY_KEY_EXPIRED", Message: "idempotency key retention window expired; blind replay forbidden", Retryable: false},
+						}
+					}
+				} else if retryIdx < maxRetries && n.hasRetryBudget() {
+					// Safe to retry boundedly with the same idempotency_key when retries & deadline permit.
 					retryFail := outcome.Failure
 					if retryFail == nil {
 						retryFail = &cap.FailureData{Kind: "dependency", Code: "EFFECT_STATUS_UNKNOWN_RETRY", Message: "external outcome unknown; retrying with idempotency_key", Retryable: true}
@@ -1147,88 +1225,99 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		}
 
 		// Persist terminal operation outcome & ToolOutcomeRecord
-		outcomeID := n.eng.uuids.NewUUIDv7()
-		doneNow := canon.FormatTimestamp(n.eng.clock.Now().UTC())
-		op.OutcomeID = outcomeID
-		op.OutcomeStatus = outcome.Status
-		op.OutcomeOutputJSON = outcome.OutputJSON
-		op.Failure = outcome.Failure
-		if outcome.Status == "unknown" {
-			op.Status = "unknown"
-		} else {
-			op.Status = "completed"
-		}
-
-		var outVal any
-		if len(outcome.OutputJSON) > 0 {
-			_ = json.Unmarshal(outcome.OutputJSON, &outVal)
-		}
-		mayAuto := toolRec.RetryPolicy != "never_auto_retry" && outcome.Status != "unknown" && (outcome.Failure != nil && outcome.Failure.Retryable)
-		toRec := store.ToolOutcomeRecord{
-			SchemaVersion:  wayfoundry.SpecVersion,
-			OutcomeID:      outcomeID,
-			OperationID:    op.OperationID,
-			RunID:          n.rs.run.RunID,
-			ToolID:         toolID,
-			Status:         outcome.Status,
-			Effects:        toolRec.Effects,
-			ResourceScopes: scopes,
-			ObservedAt:     doneNow,
-			Output:         outVal,
-			Failure:        outcome.Failure,
-			Retry: store.ToolOutcomeRetry{
-				Policy:                toolRec.RetryPolicy,
-				Attempt:               op.Attempt,
-				MayRetryAutomatically: mayAuto,
-			},
-			ArtifactRefs: outcome.Artifacts,
-		}
-		_ = n.eng.store.SaveToolOutcome(toRec)
-
-		var doneEvents []store.EventEnvelope
-		n.rs.mu.Lock()
-		if !isPure {
-			seq, cause := n.rs.nextSeqLocked()
-			evID := n.eng.uuids.NewUUIDv7()
-			doneEvents = append(doneEvents, store.EventEnvelope{
-				SchemaVersion: wayfoundry.SpecVersion,
-				EventID:       evID,
-				RunID:         n.rs.run.RunID,
-				Sequence:      seq,
-				OccurredAt:    doneNow,
-				Type:          "effect.completed",
-				Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
-				Execution: store.EventExecution{
-					GraphID:         n.graphRec.GraphID,
-					NodeID:          n.nodeRec.NodeID,
-					ToolID:          toolID,
-					GraphInstanceID: n.graphInstanceID,
-					NodeAttemptID:   n.nodeAttemptID,
-					OperationID:     op.OperationID,
-					Attempt:         n.rs.run.AttemptNumber,
-				},
-				Data: map[string]any{
-					"operation_attempt": int64(op.Attempt),
-					"outcome_id":        outcomeID,
-					"status":            outcome.Status,
-				},
-				CausationEventID: cause,
-				CorrelationID:    n.rs.run.CorrelationID,
-				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
-			})
-			n.rs.run.LastEventID = evID
-		}
-		runSnap = n.rs.run
-		_ = n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), doneEvents, &runSnap, nil)
-		n.rs.mu.Unlock()
-		// WF-PERSIST-031: L2 checkpoints after accepting every external effect's terminal result.
-		if !isPure {
-			_ = n.eng.commitCheckpoint(n.rs)
-		}
-		return outcome
+		return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, outcome)
 	}
 
 	return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "TOOL_RETRIES_EXHAUSTED", Message: "tool retries exhausted"}}
+}
+
+func (n *nodeCtx) persistTerminalToolOutcome(
+	op *store.OperationRecord,
+	toolID string,
+	toolRec manifest.ToolRecord,
+	scopes []string,
+	isPure bool,
+	outcome cap.ToolOutcomeData,
+) cap.ToolOutcomeData {
+	outcomeID := n.eng.uuids.NewUUIDv7()
+	doneNow := canon.FormatTimestamp(n.eng.clock.Now().UTC())
+	op.OutcomeID = outcomeID
+	op.OutcomeStatus = outcome.Status
+	op.OutcomeOutputJSON = outcome.OutputJSON
+	op.Failure = outcome.Failure
+	if outcome.Status == "unknown" {
+		op.Status = "unknown"
+	} else {
+		op.Status = "completed"
+	}
+
+	var outVal any
+	if len(outcome.OutputJSON) > 0 {
+		_ = json.Unmarshal(outcome.OutputJSON, &outVal)
+	}
+	mayAuto := toolRec.RetryPolicy != "never_auto_retry" && outcome.Status != "unknown" && (outcome.Failure != nil && outcome.Failure.Retryable)
+	toRec := store.ToolOutcomeRecord{
+		SchemaVersion:  wayfoundry.SpecVersion,
+		OutcomeID:      outcomeID,
+		OperationID:    op.OperationID,
+		RunID:          n.rs.run.RunID,
+		ToolID:         toolID,
+		Status:         outcome.Status,
+		Effects:        toolRec.Effects,
+		ResourceScopes: scopes,
+		ObservedAt:     doneNow,
+		Output:         outVal,
+		Failure:        outcome.Failure,
+		Retry: store.ToolOutcomeRetry{
+			Policy:                toolRec.RetryPolicy,
+			Attempt:               op.Attempt,
+			MayRetryAutomatically: mayAuto,
+		},
+		ArtifactRefs: outcome.Artifacts,
+	}
+	_ = n.eng.store.SaveToolOutcome(toRec)
+
+	var doneEvents []store.EventEnvelope
+	n.rs.mu.Lock()
+	if !isPure {
+		seq, cause := n.rs.nextSeqLocked()
+		evID := n.eng.uuids.NewUUIDv7()
+		doneEvents = append(doneEvents, store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       evID,
+			RunID:         n.rs.run.RunID,
+			Sequence:      seq,
+			OccurredAt:    doneNow,
+			Type:          "effect.completed",
+			Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
+			Execution: store.EventExecution{
+				GraphID:         n.graphRec.GraphID,
+				NodeID:          n.nodeRec.NodeID,
+				ToolID:          toolID,
+				GraphInstanceID: n.graphInstanceID,
+				NodeAttemptID:   n.nodeAttemptID,
+				OperationID:     op.OperationID,
+				Attempt:         n.rs.run.AttemptNumber,
+			},
+			Data: map[string]any{
+				"operation_attempt": int64(op.Attempt),
+				"outcome_id":        outcomeID,
+				"status":            outcome.Status,
+			},
+			CausationEventID: cause,
+			CorrelationID:    n.rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		})
+		n.rs.run.LastEventID = evID
+	}
+	runSnap := n.rs.run
+	_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), doneEvents, &runSnap, nil)
+	n.rs.mu.Unlock()
+	// WF-PERSIST-031: L2 checkpoints after accepting every external effect's terminal result.
+	if !isPure {
+		_ = n.eng.commitCheckpoint(n.rs)
+	}
+	return outcome
 }
 
 // InvokeModel executes a structured model call through the wired model.Provider (WF-MODEL-001..010, WF-AUTHOR-052..057).
@@ -1704,9 +1793,72 @@ func (n *nodeCtx) scheduleAndWaitRetry(opOrCallID, toolID string, retryAttempt u
 	return n.eng.sleepRetryDelay(n.ctx, n.rs.deadline, time.Duration(delayMS)*time.Millisecond)
 }
 
+type effectiveTargetPolicy struct {
+	consistency            string
+	settleWindowMS         int64
+	maxReconcileAttempts   uint32
+	idempotencyRetentionMS int64
+}
+
+func resolveEffectiveTarget(toolRec manifest.ToolRecord, spec cap.ToolExecSpec) effectiveTargetPolicy {
+	var p effectiveTargetPolicy
+	if spec.Target != nil {
+		p.consistency = spec.Target.Consistency
+		p.settleWindowMS = spec.Target.SettleWindowMS
+		p.maxReconcileAttempts = spec.Target.MaxReconcileAttempts
+		p.idempotencyRetentionMS = spec.Target.IdempotencyRetentionMS
+	}
+	if toolRec.Target != nil {
+		if toolRec.Target.Consistency != "" {
+			p.consistency = toolRec.Target.Consistency
+		}
+		if toolRec.Target.SettleWindowMS > 0 {
+			p.settleWindowMS = toolRec.Target.SettleWindowMS
+		}
+		if toolRec.Target.MaxReconcileAttempts > 0 {
+			p.maxReconcileAttempts = toolRec.Target.MaxReconcileAttempts
+		}
+		if toolRec.Target.IdempotencyKeys != nil && toolRec.Target.IdempotencyKeys.RetentionMS > 0 {
+			p.idempotencyRetentionMS = toolRec.Target.IdempotencyKeys.RetentionMS
+		}
+	}
+	if p.maxReconcileAttempts == 0 {
+		if p.consistency == "eventual" || toolRec.Target != nil || spec.Target != nil {
+			p.maxReconcileAttempts = tool.DefaultEventualMaxProbes
+		} else {
+			p.maxReconcileAttempts = 1
+		}
+	}
+	return p
+}
+
+func isIdempotencyRetentionExpired(toolRec manifest.ToolRecord, spec cap.ToolExecSpec, op store.OperationRecord, now time.Time) bool {
+	eff := resolveEffectiveTarget(toolRec, spec)
+	if eff.idempotencyRetentionMS <= 0 || op.FirstStartedAt == "" {
+		return false
+	}
+	firstStart, err := time.Parse(time.RFC3339Nano, op.FirstStartedAt)
+	if err != nil {
+		return false
+	}
+	return now.Sub(firstStart) > time.Duration(eff.idempotencyRetentionMS)*time.Millisecond
+}
+
+func isSettleWindowExpired(eff effectiveTargetPolicy, op store.OperationRecord, now time.Time) bool {
+	if eff.settleWindowMS <= 0 || op.FirstStartedAt == "" {
+		return false
+	}
+	firstStart, err := time.Parse(time.RFC3339Nano, op.FirstStartedAt)
+	if err != nil {
+		return false
+	}
+	return now.Sub(firstStart) > time.Duration(eff.settleWindowMS)*time.Millisecond
+}
+
 func (n *nodeCtx) reconcileInline(
 	op *store.OperationRecord,
-	reconcileFn func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, *cap.FailureData),
+	reconcileFn func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, string, *cap.FailureData),
+	spec cap.ToolExecSpec,
 	adapter any,
 	toolRec manifest.ToolRecord,
 	scopes []string,
@@ -1714,105 +1866,176 @@ func (n *nodeCtx) reconcileInline(
 	if reconcileFn == nil {
 		return "unknown", nil, &cap.FailureData{Kind: "incompatible_definition", Code: "RECONCILE_HANDLER_MISSING", Message: "reconcile handler unavailable"}
 	}
-	n.rs.mu.Lock()
-	if n.eng.clock.Now().UTC().After(n.rs.deadline) {
-		n.rs.mu.Unlock()
-		return "unknown", nil, &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted before inline reconciliation"}
-	}
-	if n.rs.run.BudgetUsed.ToolCallsUsed >= n.rs.run.Limits.ToolCalls {
-		n.rs.mu.Unlock()
-		return "unknown", nil, &cap.FailureData{Kind: "budget_exhausted", Code: "TOOL_CALLS_EXHAUSTED", Message: "tool call budget exhausted before inline reconciliation"}
-	}
-	n.rs.run.BudgetUsed.ToolCallsUsed++
-	op.Status = "reconciling"
-	seq1, cause1 := n.rs.nextSeqLocked()
-	ev1ID := n.eng.uuids.NewUUIDv7()
-	ev1 := store.EventEnvelope{
-		SchemaVersion: wayfoundry.SpecVersion,
-		EventID:       ev1ID,
-		RunID:         n.rs.run.RunID,
-		Sequence:      seq1,
-		OccurredAt:    canon.FormatTimestamp(n.eng.clock.Now().UTC()),
-		Type:          "effect.reconciliation_started",
-		Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
-		Execution: store.EventExecution{
-			GraphID:         n.graphRec.GraphID,
-			NodeID:          n.nodeRec.NodeID,
-			ToolID:          op.ToolID,
-			GraphInstanceID: n.graphInstanceID,
-			NodeAttemptID:   n.nodeAttemptID,
-			OperationID:     op.OperationID,
-			Attempt:         n.rs.run.AttemptNumber,
-		},
-		Data:             map[string]any{"reconciliation_attempt": int64(op.Attempt)},
-		CausationEventID: cause1,
-		CorrelationID:    n.rs.run.CorrelationID,
-		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
-	}
-	n.rs.run.LastEventID = ev1ID
-	runSnap := n.rs.run
-	_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev1}, &runSnap, nil)
-	n.rs.mu.Unlock()
+	eff := resolveEffectiveTarget(toolRec, spec)
+	isEventual := eff.consistency == "eventual"
 
-	tctx := &toolCtx{
-		ctx:      n.ctx,
-		opID:     op.OperationID,
-		attempt:  op.Attempt,
-		effects:  toToolEffects(toolRec.Effects),
-		scopes:   scopes,
-		idemKey:  op.IdempotencyKey,
-		hasIdem:  op.IdempotencyKey != "",
-		adapter:  adapter,
-		deadline: n.rs.deadline,
-	}
-	status, outcome, fail := reconcileFn(tctx, op.OperationID, op.ArgumentsJSON, op.IdempotencyDigest, op.Attempt)
-
-	compData := map[string]any{"status": status}
-	switch status {
-	case "completed":
-		// Caller persists ToolOutcomeRecord & effect.completed after schema validation.
-	case "absent":
-		op.Status = "ready"
-	default:
-		status = "unknown"
-		op.Status = "unknown"
-		if fail == nil {
-			fail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome"}
+	for {
+		if op.ReconcileAttempts >= eff.maxReconcileAttempts {
+			return "unknown", nil, &cap.FailureData{
+				Kind:      "dependency",
+				Code:      "RECONCILIATION_WINDOW_EXHAUSTED",
+				Message:   fmt.Sprintf("reconciliation exhausted max probes (%d) without confirming outcome", eff.maxReconcileAttempts),
+				Retryable: false,
+			}
 		}
-		fail.Message, _ = canon.RedactString(fail.Message)
-		compData["failure"] = fail
-	}
 
-	n.rs.mu.Lock()
-	seq2, cause2 := n.rs.nextSeqLocked()
-	ev2ID := n.eng.uuids.NewUUIDv7()
-	ev2 := store.EventEnvelope{
-		SchemaVersion: wayfoundry.SpecVersion,
-		EventID:       ev2ID,
-		RunID:         n.rs.run.RunID,
-		Sequence:      seq2,
-		OccurredAt:    canon.FormatTimestamp(n.eng.clock.Now().UTC()),
-		Type:          "effect.reconciliation_completed",
-		Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
-		Execution: store.EventExecution{
-			GraphID:         n.graphRec.GraphID,
-			NodeID:          n.nodeRec.NodeID,
-			ToolID:          op.ToolID,
-			GraphInstanceID: n.graphInstanceID,
-			NodeAttemptID:   n.nodeAttemptID,
-			OperationID:     op.OperationID,
-			Attempt:         n.rs.run.AttemptNumber,
-		},
-		Data:             compData,
-		CausationEventID: cause2,
-		CorrelationID:    n.rs.run.CorrelationID,
-		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		if op.ReconcileAttempts > 0 {
+			if isSettleWindowExpired(eff, *op, n.eng.clock.Now().UTC()) {
+				return "unknown", nil, &cap.FailureData{
+					Kind:      "dependency",
+					Code:      "RECONCILIATION_WINDOW_EXHAUSTED",
+					Message:   "reconciliation settle window expired without confirming outcome",
+					Retryable: false,
+				}
+			}
+			if !n.hasRetryBudget() {
+				return "unknown", nil, &cap.FailureData{
+					Kind:      "budget_exhausted",
+					Code:      "RETRIES_EXHAUSTED",
+					Message:   "retry budget exhausted during reconciliation",
+					Retryable: false,
+				}
+			}
+			pendingFail := &cap.FailureData{
+				Kind:      "dependency",
+				Code:      "RECONCILIATION_PENDING",
+				Message:   "external state still settling; scheduling next reconciliation probe",
+				Retryable: true,
+			}
+			n.rs.mu.Lock()
+			n.rs.run.BudgetUsed.RetriesUsed++
+			n.rs.mu.Unlock()
+			if sleepErr := n.scheduleAndWaitRetry(op.OperationID, op.ToolID, op.ReconcileAttempts, pendingFail); sleepErr != nil {
+				return "unknown", nil, &cap.FailureData{
+					Kind:      "budget_exhausted",
+					Code:      "WALL_CLOCK_EXHAUSTED",
+					Message:   "deadline or cancellation reached during reconciliation backoff",
+					Retryable: false,
+				}
+			}
+		}
+
+		n.rs.mu.Lock()
+		if n.eng.clock.Now().UTC().After(n.rs.deadline) {
+			n.rs.mu.Unlock()
+			return "unknown", nil, &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted before inline reconciliation"}
+		}
+		if n.rs.run.BudgetUsed.ToolCallsUsed >= n.rs.run.Limits.ToolCalls {
+			n.rs.mu.Unlock()
+			return "unknown", nil, &cap.FailureData{Kind: "budget_exhausted", Code: "TOOL_CALLS_EXHAUSTED", Message: "tool call budget exhausted before inline reconciliation"}
+		}
+		n.rs.run.BudgetUsed.ToolCallsUsed++
+		op.ReconcileAttempts++
+		op.Status = "reconciling"
+		seq1, cause1 := n.rs.nextSeqLocked()
+		ev1ID := n.eng.uuids.NewUUIDv7()
+		ev1 := store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       ev1ID,
+			RunID:         n.rs.run.RunID,
+			Sequence:      seq1,
+			OccurredAt:    canon.FormatTimestamp(n.eng.clock.Now().UTC()),
+			Type:          "effect.reconciliation_started",
+			Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
+			Execution: store.EventExecution{
+				GraphID:         n.graphRec.GraphID,
+				NodeID:          n.nodeRec.NodeID,
+				ToolID:          op.ToolID,
+				GraphInstanceID: n.graphInstanceID,
+				NodeAttemptID:   n.nodeAttemptID,
+				OperationID:     op.OperationID,
+				Attempt:         n.rs.run.AttemptNumber,
+			},
+			Data:             map[string]any{"reconciliation_attempt": int64(op.ReconcileAttempts)},
+			CausationEventID: cause1,
+			CorrelationID:    n.rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		}
+		n.rs.run.LastEventID = ev1ID
+		runSnap := n.rs.run
+		_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev1}, &runSnap, nil)
+		n.rs.mu.Unlock()
+
+		tctx := &toolCtx{
+			ctx:      n.ctx,
+			opID:     op.OperationID,
+			attempt:  op.ReconcileAttempts,
+			effects:  toToolEffects(toolRec.Effects),
+			scopes:   scopes,
+			idemKey:  op.IdempotencyKey,
+			hasIdem:  op.IdempotencyKey != "",
+			adapter:  adapter,
+			deadline: n.rs.deadline,
+		}
+		status, outcome, pendingReason, fail := reconcileFn(tctx, op.OperationID, op.ArgumentsJSON, op.IdempotencyDigest, op.ReconcileAttempts)
+
+		if status == "absent" && isEventual {
+			status = "unknown"
+			fail = &cap.FailureData{
+				Kind:      "bug",
+				Code:      "EVENTUAL_ABSENT_FORBIDDEN",
+				Message:   "reconcile returned absent for an eventually consistent target; auto-retry forbidden",
+				Retryable: false,
+			}
+		}
+
+		compData := map[string]any{"status": status}
+		switch status {
+		case "completed":
+			// Caller persists ToolOutcomeRecord & effect.completed after schema validation.
+		case "absent":
+			op.Status = "ready"
+		case "pending":
+			op.Status = "reconciling"
+			if pendingReason != "" {
+				pendingReason, _ = canon.RedactString(pendingReason)
+				compData["reason"] = pendingReason
+			}
+		default:
+			status = "unknown"
+			op.Status = "unknown"
+			if fail == nil {
+				fail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome"}
+			}
+			fail.Message, _ = canon.RedactString(fail.Message)
+			compData["failure"] = fail
+		}
+
+		n.rs.mu.Lock()
+		seq2, cause2 := n.rs.nextSeqLocked()
+		ev2ID := n.eng.uuids.NewUUIDv7()
+		ev2 := store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       ev2ID,
+			RunID:         n.rs.run.RunID,
+			Sequence:      seq2,
+			OccurredAt:    canon.FormatTimestamp(n.eng.clock.Now().UTC()),
+			Type:          "effect.reconciliation_completed",
+			Subject:       store.EventSubject{Kind: "effect", ID: op.OperationID},
+			Execution: store.EventExecution{
+				GraphID:         n.graphRec.GraphID,
+				NodeID:          n.nodeRec.NodeID,
+				ToolID:          op.ToolID,
+				GraphInstanceID: n.graphInstanceID,
+				NodeAttemptID:   n.nodeAttemptID,
+				OperationID:     op.OperationID,
+				Attempt:         n.rs.run.AttemptNumber,
+			},
+			Data:             compData,
+			CausationEventID: cause2,
+			CorrelationID:    n.rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		}
+		n.rs.run.LastEventID = ev2ID
+		runSnap = n.rs.run
+		_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev2}, &runSnap, nil)
+		n.rs.mu.Unlock()
+
+		if status == "pending" {
+			continue
+		}
+		return status, outcome, fail
 	}
-	n.rs.run.LastEventID = ev2ID
-	runSnap = n.rs.run
-	_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev2}, &runSnap, nil)
-	n.rs.mu.Unlock()
-	return status, outcome, fail
 }
 
 func jsonInt64(v any) (int64, bool) {

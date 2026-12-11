@@ -107,6 +107,7 @@
                   </div>
                 </div>
               </div>
+              <nav id="graph-breadcrumbs" class="graph-breadcrumbs" aria-label="Graph navigation path" hidden></nav>
               <div class="graph-subbar">
                 <div class="legend" aria-label="Node status legend">
                   <span><i class="legend-dot status-succeeded"></i>Visited</span>
@@ -128,7 +129,7 @@
                   <div id="graph-canvas" class="graph-canvas" role="group" aria-label="Interactive workflow graph" tabindex="0">
                     <p class="loading-copy">Building graph view…</p>
                   </div>
-                  <p class="graph-hint" aria-hidden="true">Drag to pan · Scroll to zoom</p>
+                  <p class="graph-hint" aria-hidden="true">Drag to pan · Scroll to zoom · Double-click subgraph to drill in</p>
                 </div>
                 <aside id="graph-modal-inspector" class="graph-modal-inspector" aria-labelledby="modal-detail-title" hidden>
                   <div class="graph-modal-inspector-header">
@@ -143,6 +144,7 @@
                     <div><dt>Kind</dt><dd>—</dd></div>
                     <div><dt>Source</dt><dd>—</dd></div>
                   </dl>
+                  <div id="modal-node-actions" class="detail-actions"></div>
                   <p id="modal-node-note" class="detail-note">Select a node to see how static source identity connects to the recorded run.</p>
                 </aside>
               </div>
@@ -158,8 +160,36 @@
             <div><dt>Kind</dt><dd>—</dd></div>
             <div><dt>Source</dt><dd>—</dd></div>
           </dl>
+          <div id="node-actions" class="detail-actions"></div>
           <p id="node-note" class="detail-note">Select a node to see how static source identity connects to the recorded run.</p>
         </aside>
+      </section>
+
+      <section id="governance-panel" class="governance-panel panel" aria-labelledby="governance-title">
+        <div class="panel-heading governance-heading">
+          <div>
+            <p class="eyebrow">Execution governance</p>
+            <h2 id="governance-title">Approvals &amp; effects</h2>
+          </div>
+          <div class="governance-counts">
+            <span id="gov-approval-count" class="gov-pill">0 approvals</span>
+            <span id="gov-operation-count" class="gov-pill">0 operations</span>
+          </div>
+        </div>
+        <div class="governance-grid">
+          <div class="governance-column">
+            <h3>Action-bound approvals</h3>
+            <div id="governance-approvals" class="governance-list">
+              <p class="loading-copy">No approvals recorded for this run.</p>
+            </div>
+          </div>
+          <div class="governance-column">
+            <h3>External operations &amp; reconciliation</h3>
+            <div id="governance-operations" class="governance-list">
+              <p class="loading-copy">No external tool operations recorded for this run.</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="timeline-panel panel" aria-labelledby="timeline-title">

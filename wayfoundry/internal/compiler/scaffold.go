@@ -258,6 +258,57 @@ func TestRun(t *testing.T) {
 	return applyScaffoldFiles(repoRoot, "generate tool", files, pretend, force)
 }
 
+// ScaffoldTarget plans or generates a reusable external-system target profile under app/targets/<name>/target.go.
+func ScaffoldTarget(repoRoot, name, consistency string, idempotency bool, pretend, force bool) (*ScaffoldPlan, error) {
+	if err := validateSegmentName(name); err != nil {
+		return nil, fmt.Errorf("WF-NAME-002: %w", err)
+	}
+	if consistency == "" {
+		consistency = "strong"
+	}
+	var opts []string
+	needsTime := false
+	switch consistency {
+	case "strong":
+		opts = append(opts, "\ttool.StrongConsistency(),")
+	case "eventual":
+		needsTime = true
+		opts = append(opts, "\ttool.EventualConsistency(15*time.Second, tool.MaxProbes(3)),")
+	default:
+		return nil, fmt.Errorf("WF-TOOL-012: invalid --consistency %q (expected strong|eventual)", consistency)
+	}
+	if idempotency {
+		needsTime = true
+		opts = append(opts, "\ttool.SupportsIdempotencyKeys(tool.Retention(24*time.Hour)),")
+	} else {
+		opts = append(opts, "\ttool.NoIdempotencyKeys(),")
+	}
+
+	pkgName := strings.ReplaceAll(name, "_", "")
+	relDir := fmt.Sprintf("app/targets/%s", name)
+	imports := fmt.Sprintf("\"%s/tool\"", wayfoundryModPath)
+	if needsTime {
+		imports = fmt.Sprintf("\"time\"\n\n\t\"%s/tool\"", wayfoundryModPath)
+	}
+
+	files := map[string]string{
+		relDir + "/target.go": fmt.Sprintf(`// Package %s describes the consistency and reliability capabilities
+// of the %s external system.
+package %s
+
+import (
+	%s
+)
+
+// Target declares shared external-system capabilities reused by %s tools.
+var Target = tool.DefineTarget(
+%s
+)
+`, pkgName, name, pkgName, imports, name, strings.Join(opts, "\n")),
+	}
+	return applyScaffoldFiles(repoRoot, "generate target", files, pretend, force)
+}
+
 // DestroyDefinition plans or quarantines a definition directory reversibly (WF-GENERATOR-016..018).
 func DestroyDefinition(repoRoot, defRelDir string, pretend, yes bool) (*ScaffoldPlan, error) {
 	absTarget := filepath.Join(repoRoot, filepath.FromSlash(defRelDir))

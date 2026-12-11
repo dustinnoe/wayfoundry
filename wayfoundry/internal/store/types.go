@@ -248,6 +248,8 @@ type OperationRecord struct {
 	IdempotencyDigest string           `json:"idempotency_digest,omitempty"`
 	Status            string           `json:"status"`
 	Attempt           uint32           `json:"attempt"`
+	FirstStartedAt    string           `json:"first_started_at,omitempty"`
+	ReconcileAttempts uint32           `json:"reconcile_attempts,omitempty"`
 	ApprovalID        *string          `json:"approval_id"`
 	OutcomeID         string           `json:"outcome_id,omitempty"`
 	OutcomeStatus     string           `json:"outcome_status,omitempty"`

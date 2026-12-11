@@ -47,8 +47,11 @@ func OpenPath(inputPath, explicitManifest string) (DataSource, error) {
 		return nil, fmt.Errorf("stat %q: %w", inputPath, err)
 	}
 
-	// Case 1: Direct SQLite file path.
+	// Case 1: Direct archive bundle (.zip, .tar.gz, .tgz) or SQLite file path.
 	if !st.IsDir() {
+		if isBundleArchivePath(abs) {
+			return NewBundleSource(abs)
+		}
 		manifestPath := explicitManifest
 		if manifestPath == "" {
 			manifestPath = findManifestNear(filepath.Dir(abs))

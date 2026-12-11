@@ -478,10 +478,14 @@ type ReconcileRequest[I any] struct {
 
 // ReconcileResult is the closed result returned by a ReconcileHandler.
 type ReconcileResult[O any] struct {
-	status  string // "completed", "absent", "unknown"
-	outcome Outcome[O]
-	failure Failure
+	status        string // "completed", "absent", "pending", "unknown"
+	outcome       Outcome[O]
+	pendingReason string
+	failure       Failure
 }
+
+// Status returns the reconcile conclusion ("completed", "absent", "pending", or "unknown").
+func (r ReconcileResult[O]) Status() string { return r.status }
 
 // Reconciled reports authoritative evidence of a known non-unknown outcome (WF-AUTHOR-044).
 func Reconciled[O any](outcome Outcome[O]) ReconcileResult[O] {
@@ -496,8 +500,23 @@ func Reconciled[O any](outcome Outcome[O]) ReconcileResult[O] {
 }
 
 // Absent reports authoritative evidence that the external effect did not occur (WF-AUTHOR-044).
+// Only permitted for strongly consistent targets; forbidden from triggering write retries on
+// eventually consistent targets.
 func Absent[O any]() ReconcileResult[O] {
 	return ReconcileResult[O]{status: "absent"}
+}
+
+// ReconcilePending reports that the external system is still settling or temporarily unable
+// to confirm completion, instructing Wayfoundry to re-probe read-only reconciliation after
+// deterministic backoff without re-running the mutating write.
+func ReconcilePending[O any](safeReason string) ReconcileResult[O] {
+	if safeReason == "" {
+		safeReason = "external state still settling"
+	}
+	if len(safeReason) > 512 {
+		safeReason = safeReason[:512]
+	}
+	return ReconcileResult[O]{status: "pending", pendingReason: safeReason}
 }
 
 // ReconcileUnknown reports that external evidence could not prove occurrence or absence.
@@ -509,6 +528,310 @@ func ReconcileUnknown[O any](failure Failure) ReconcileResult[O] {
 // ReconcileHandler queries authoritative external state for an in-doubt operation.
 type ReconcileHandler[I, O any] func(Context, ReconcileRequest[I]) ReconcileResult[O]
 
+// Consistency classifies the read-after-write visibility guarantee of an external system.
+type Consistency string
+
+const (
+	ConsistencyStrong   Consistency = "strong"
+	ConsistencyEventual Consistency = "eventual"
+)
+
+// DefaultEventualMaxProbes is the default bounded reconcile probe limit for eventually consistent targets.
+const DefaultEventualMaxProbes uint32 = 3
+
+// EventualOption configures an EventualConsistency declaration.
+type EventualOption interface {
+	applyEventualOption(*eventualConfig)
+}
+
+type eventualConfig struct {
+	maxProbes uint32
+}
+
+type eventualOptionFunc func(*eventualConfig)
+
+func (f eventualOptionFunc) applyEventualOption(c *eventualConfig) { f(c) }
+
+// MaxProbes bounds the number of read-only reconcile probes for an eventually consistent target.
+func MaxProbes(n uint32) EventualOption {
+	return eventualOptionFunc(func(c *eventualConfig) {
+		c.maxProbes = n
+	})
+}
+
+// IdempotencyOption configures idempotency key capabilities on a target or tool.
+type IdempotencyOption interface {
+	applyIdempotencyOption(*idempotencyConfig)
+}
+
+type idempotencyConfig struct {
+	hasRetention bool
+	retention    time.Duration
+}
+
+type idempotencyOptionFunc func(*idempotencyConfig)
+
+func (f idempotencyOptionFunc) applyIdempotencyOption(c *idempotencyConfig) { f(c) }
+
+// Retention declares how long the external system retains idempotency keys for deduplication.
+func Retention(d time.Duration) IdempotencyOption {
+	return idempotencyOptionFunc(func(c *idempotencyConfig) {
+		c.hasRetention = true
+		c.retention = d
+	})
+}
+
+// TargetOption configures a tool's external target capabilities via tool.Target(...).
+type TargetOption interface {
+	applyTargetOption(*targetBuildConfig)
+}
+
+// TargetProfileOption configures a reusable external system profile via tool.DefineTarget(...).
+// Every TargetProfileOption is also valid inside tool.Target(...) as an inline declaration or override.
+type TargetProfileOption interface {
+	TargetOption
+	applyTargetProfileOption(*TargetProfile)
+}
+
+// TargetProfile is an immutable, reusable external-system capability profile
+// conventionally declared in app/targets/<name>/target.go.
+type TargetProfile struct {
+	hasConsistency   bool
+	consistency      Consistency
+	settleWindow     time.Duration
+	maxProbes        uint32
+	hasIdemSupport   bool
+	idemSupported    bool
+	hasIdemRetention bool
+	idemRetention    time.Duration
+	unverifiable     bool
+}
+
+func (p TargetProfile) applyTargetOption(c *targetBuildConfig) {
+	c.base = &p
+}
+
+// DefineTarget declares a reusable external-system capability profile.
+func DefineTarget(options ...TargetProfileOption) TargetProfile {
+	var p TargetProfile
+	for _, opt := range options {
+		if opt != nil {
+			opt.applyTargetProfileOption(&p)
+		}
+	}
+	return p
+}
+
+type targetBuildConfig struct {
+	base             *TargetProfile
+	hasConsistency   bool
+	consistency      Consistency
+	settleWindow     time.Duration
+	maxProbes        uint32
+	hasIdemSupport   bool
+	idemSupported    bool
+	hasIdemRetention bool
+	idemRetention    time.Duration
+	unverifiable     bool
+	idempotencyFn    func(inputJSON []byte) (string, error)
+	reconcileFn      func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, string, *cap.FailureData)
+}
+
+type targetProfileOpt struct {
+	profileFn func(*TargetProfile)
+	targetFn  func(*targetBuildConfig)
+}
+
+func (o targetProfileOpt) applyTargetProfileOption(p *TargetProfile) { o.profileFn(p) }
+func (o targetProfileOpt) applyTargetOption(c *targetBuildConfig)    { o.targetFn(c) }
+
+type targetOptFunc func(*targetBuildConfig)
+
+func (f targetOptFunc) applyTargetOption(c *targetBuildConfig) { f(c) }
+
+// StrongConsistency declares that read-after-write lookups on the target are authoritative
+// and tool.Absent() reliably proves a write did not occur.
+func StrongConsistency() TargetProfileOption {
+	return targetProfileOpt{
+		profileFn: func(p *TargetProfile) {
+			p.hasConsistency = true
+			p.consistency = ConsistencyStrong
+			p.settleWindow = 0
+			p.maxProbes = 0
+		},
+		targetFn: func(c *targetBuildConfig) {
+			c.hasConsistency = true
+			c.consistency = ConsistencyStrong
+			c.settleWindow = 0
+			c.maxProbes = 0
+		},
+	}
+}
+
+// EventualConsistency declares that read-after-write lookups may lag up to settleWindow.
+// On eventually consistent targets, Wayfoundry re-probes read-only reconciliation on
+// ReconcilePending and forbids Absent() from triggering automatic write retries.
+func EventualConsistency(settleWindow time.Duration, options ...EventualOption) TargetProfileOption {
+	var ec eventualConfig
+	for _, opt := range options {
+		if opt != nil {
+			opt.applyEventualOption(&ec)
+		}
+	}
+	probes := ec.maxProbes
+	if probes == 0 {
+		probes = DefaultEventualMaxProbes
+	}
+	return targetProfileOpt{
+		profileFn: func(p *TargetProfile) {
+			p.hasConsistency = true
+			p.consistency = ConsistencyEventual
+			p.settleWindow = settleWindow
+			p.maxProbes = probes
+		},
+		targetFn: func(c *targetBuildConfig) {
+			c.hasConsistency = true
+			c.consistency = ConsistencyEventual
+			c.settleWindow = settleWindow
+			c.maxProbes = probes
+		},
+	}
+}
+
+// SupportsIdempotencyKeys declares that the target deduplicates mutating writes using an idempotency key.
+func SupportsIdempotencyKeys(options ...IdempotencyOption) TargetProfileOption {
+	var ic idempotencyConfig
+	for _, opt := range options {
+		if opt != nil {
+			opt.applyIdempotencyOption(&ic)
+		}
+	}
+	return targetProfileOpt{
+		profileFn: func(p *TargetProfile) {
+			p.hasIdemSupport = true
+			p.idemSupported = true
+			if ic.hasRetention {
+				p.hasIdemRetention = true
+				p.idemRetention = ic.retention
+			}
+		},
+		targetFn: func(c *targetBuildConfig) {
+			c.hasIdemSupport = true
+			c.idemSupported = true
+			if ic.hasRetention {
+				c.hasIdemRetention = true
+				c.idemRetention = ic.retention
+			}
+		},
+	}
+}
+
+// NoIdempotencyKeys explicitly declares that the target (or overridden tool endpoint)
+// does not support idempotency-key deduplication.
+func NoIdempotencyKeys() TargetProfileOption {
+	return targetProfileOpt{
+		profileFn: func(p *TargetProfile) {
+			p.hasIdemSupport = true
+			p.idemSupported = false
+			p.hasIdemRetention = false
+			p.idemRetention = 0
+		},
+		targetFn: func(c *targetBuildConfig) {
+			c.hasIdemSupport = true
+			c.idemSupported = false
+			c.hasIdemRetention = false
+			c.idemRetention = 0
+		},
+	}
+}
+
+// Unverifiable declares that the target supports neither idempotency keys nor reliable
+// read-only verification, forcing never_auto_retry.
+func Unverifiable() TargetProfileOption {
+	return targetProfileOpt{
+		profileFn: func(p *TargetProfile) {
+			p.unverifiable = true
+		},
+		targetFn: func(c *targetBuildConfig) {
+			c.unverifiable = true
+		},
+	}
+}
+
+// IdempotencyKey binds a deterministic per-input idempotency key formula to a tool.Target(...) block.
+func IdempotencyKey[I any](key func(I) string, options ...IdempotencyOption) TargetOption {
+	var ic idempotencyConfig
+	for _, opt := range options {
+		if opt != nil {
+			opt.applyIdempotencyOption(&ic)
+		}
+	}
+	return targetOptFunc(func(c *targetBuildConfig) {
+		c.idempotencyFn = func(inputJSON []byte) (string, error) {
+			var in I
+			if err := json.Unmarshal(inputJSON, &in); err != nil {
+				return "", err
+			}
+			return key(in), nil
+		}
+		if ic.hasRetention {
+			c.hasIdemRetention = true
+			c.idemRetention = ic.retention
+		}
+	})
+}
+
+// VerifyWith binds a read-only reconciliation handler to a tool.Target(...) block.
+func VerifyWith[I, O any](handler ReconcileHandler[I, O]) TargetOption {
+	return targetOptFunc(func(c *targetBuildConfig) {
+		c.reconcileFn = wrapReconcileHandler(handler)
+	})
+}
+
+func wrapReconcileHandler[I, O any](handler ReconcileHandler[I, O]) func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, string, *cap.FailureData) {
+	return func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, string, *cap.FailureData) {
+		var in I
+		if err := json.Unmarshal(inputJSON, &in); err != nil {
+			fd := NewFailure("RECONCILE_INPUT_DECODE", FailureBug, "failed to decode reconcile input").ToData()
+			return "unknown", nil, "", &fd
+		}
+		tctx, _ := ctx.(Context)
+		res := handler(tctx, ReconcileRequest[I]{
+			OperationID:          opID,
+			Input:                in,
+			IdempotencyKeyDigest: idemDigest,
+			Attempt:              attempt,
+		})
+		switch res.status {
+		case "completed":
+			od := encodeOutcome(res.outcome)
+			return "completed", &od, "", nil
+		case "absent":
+			return "absent", nil, "", nil
+		case "pending":
+			return "pending", nil, res.pendingReason, nil
+		default:
+			fd := res.failure.ToData()
+			return "unknown", nil, "", &fd
+		}
+	}
+}
+
+// Target declares the external system profile, per-tool overrides, and verification/idempotency
+// bindings for a tool. Pass an optional base TargetProfile (e.g., stripe.Target) followed by
+// tool-local overrides and bindings.
+func Target(options ...TargetOption) Option {
+	return optionFunc(func(c *toolBuildConfig) {
+		tc := &targetBuildConfig{}
+		for _, opt := range options {
+			if opt != nil {
+				opt.applyTargetOption(tc)
+			}
+		}
+		c.target = tc
+	})
+}
+
 // Option is a closed tool constructor option.
 type Option interface {
 	applyToolOption(*toolBuildConfig)
@@ -518,8 +841,9 @@ type toolBuildConfig struct {
 	scopes        []string
 	extraEffects  []Effect
 	retryPolicy   RetryPolicy
+	target        *targetBuildConfig
 	idempotencyFn func(inputJSON []byte) (string, error)
-	reconcileFn   func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, *cap.FailureData)
+	reconcileFn   func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, string, *cap.FailureData)
 	previewFn     func(ctx any, inputJSON []byte) ([]byte, error)
 	hasPreview    bool
 }
@@ -560,30 +884,7 @@ func Idempotency[I any](key func(I) string) Option {
 func Reconcile[I, O any](handler ReconcileHandler[I, O]) Option {
 	return optionFunc(func(c *toolBuildConfig) {
 		c.retryPolicy = RetryReconcile
-		c.reconcileFn = func(ctx any, opID string, inputJSON []byte, idemDigest string, attempt uint32) (string, *cap.ToolOutcomeData, *cap.FailureData) {
-			var in I
-			if err := json.Unmarshal(inputJSON, &in); err != nil {
-				fd := NewFailure("RECONCILE_INPUT_DECODE", FailureBug, "failed to decode reconcile input").ToData()
-				return "unknown", nil, &fd
-			}
-			tctx, _ := ctx.(Context)
-			res := handler(tctx, ReconcileRequest[I]{
-				OperationID:          opID,
-				Input:                in,
-				IdempotencyKeyDigest: idemDigest,
-				Attempt:              attempt,
-			})
-			switch res.status {
-			case "completed":
-				od := encodeOutcome(res.outcome)
-				return "completed", &od, nil
-			case "absent":
-				return "absent", nil, nil
-			default:
-				fd := res.failure.ToData()
-				return "unknown", nil, &fd
-			}
-		}
+		c.reconcileFn = wrapReconcileHandler(handler)
 	})
 }
 
@@ -647,7 +948,88 @@ func buildTool[I, O any](base Effect, run Handler[I, O], options []Option) Defin
 			canonicalEffects = append(canonicalEffects, string(e))
 		}
 	}
+	var targetSpec *cap.TargetExecSpec
+	idemFn := cfg.idempotencyFn
+	recFn := cfg.reconcileFn
 	retryPolicy := cfg.retryPolicy
+
+	if cfg.target != nil {
+		tc := cfg.target
+		resolved := &cap.TargetExecSpec{}
+		if tc.base != nil {
+			if tc.base.hasConsistency {
+				resolved.Consistency = string(tc.base.consistency)
+				resolved.SettleWindowMS = tc.base.settleWindow.Milliseconds()
+				resolved.MaxReconcileAttempts = tc.base.maxProbes
+			}
+			if tc.base.hasIdemSupport {
+				resolved.IdempotencySupported = tc.base.idemSupported
+			}
+			if tc.base.hasIdemRetention {
+				resolved.IdempotencyRetentionMS = tc.base.idemRetention.Milliseconds()
+			}
+			resolved.Unverifiable = tc.base.unverifiable
+		}
+		if tc.hasConsistency {
+			if tc.base != nil && tc.base.hasConsistency {
+				resolved.Overrides = append(resolved.Overrides, "consistency")
+			}
+			resolved.Consistency = string(tc.consistency)
+			resolved.SettleWindowMS = tc.settleWindow.Milliseconds()
+			resolved.MaxReconcileAttempts = tc.maxProbes
+		}
+		if tc.hasIdemSupport {
+			if tc.base != nil && tc.base.hasIdemSupport {
+				resolved.Overrides = append(resolved.Overrides, "idempotency_keys")
+			}
+			resolved.IdempotencySupported = tc.idemSupported
+			if !tc.idemSupported {
+				resolved.IdempotencyRetentionMS = 0
+			}
+		}
+		if tc.hasIdemRetention {
+			if tc.base != nil && tc.base.hasIdemRetention {
+				found := false
+				for _, o := range resolved.Overrides {
+					if o == "idempotency_keys" {
+						found = true
+						break
+					}
+				}
+				if !found {
+					resolved.Overrides = append(resolved.Overrides, "idempotency_keys")
+				}
+			}
+			resolved.IdempotencyRetentionMS = tc.idemRetention.Milliseconds()
+		}
+		if tc.unverifiable {
+			resolved.Unverifiable = true
+			resolved.IdempotencySupported = false
+			resolved.IdempotencyRetentionMS = 0
+		}
+		if tc.idempotencyFn != nil {
+			idemFn = tc.idempotencyFn
+			resolved.IdempotencySupported = true
+		}
+		if tc.reconcileFn != nil {
+			recFn = tc.reconcileFn
+			resolved.Reconcilable = true
+		}
+		targetSpec = resolved
+
+		if base == EffectPure || base == EffectRead {
+			retryPolicy = RetrySafe
+		} else if resolved.Unverifiable {
+			retryPolicy = RetryNeverAuto
+		} else if idemFn != nil {
+			retryPolicy = RetryIdempotencyKey
+		} else if recFn != nil {
+			retryPolicy = RetryReconcile
+		} else {
+			retryPolicy = RetryNeverAuto
+		}
+	}
+
 	if retryPolicy == "" {
 		switch base {
 		case EffectPure, EffectRead:
@@ -661,9 +1043,10 @@ func buildTool[I, O any](base Effect, run Handler[I, O], options []Option) Defin
 		ScopeTemplates: cfg.scopes,
 		RetryPolicy:    string(retryPolicy),
 		HasPreview:     cfg.hasPreview,
-		IdempotencyFn:  cfg.idempotencyFn,
+		Target:         targetSpec,
+		IdempotencyFn:  idemFn,
 		PreviewFn:      cfg.previewFn,
-		ReconcileFn:    cfg.reconcileFn,
+		ReconcileFn:    recFn,
 		RunFn: func(ctx any, inputJSON []byte) (out cap.ToolOutcomeData) {
 			defer func() {
 				if r := recover(); r != nil {
