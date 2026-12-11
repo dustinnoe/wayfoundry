@@ -79,6 +79,7 @@ Definition IDs are stable interfaces, not display names.
 | Graph | `<application_id>/<category>/<graph-name>/v<major>` | `acme/task/triage-issue/v1` |
 | Node | `<graph_id>#<node_name>` | `acme/task/triage-issue/v1#classify` |
 | Tool | `<application_id>/tool/<namespace>/<name>/v<major>` | `acme/tool/github/create-issue/v1` |
+| Target | `<application_id>/target/<name>` | `acme/target/stripe` |
 
 Runtime entity IDs (`workflow_id`, `run_id`, `attempt_id`, `graph_instance_id`, `node_attempt_id`, `operation_id`, `approval_id`, `event_id`, and `artifact_id`) are UUIDv7 values.
 
@@ -330,6 +331,7 @@ The executable is `wayfoundry`.
 | `wayfoundry new APP_ID PATH [--pretend]` | Plan or create an application skeleton |
 | `wayfoundry generate graph CATEGORY NAME --major N [--pretend]` | Plan or generate a conventional graph directory |
 | `wayfoundry generate tool NAMESPACE NAME --effect EFFECT --major N [--pretend]` | Plan or generate a typed tool directory |
+| `wayfoundry generate target NAME [--consistency strong\|eventual] [--idempotency] [--pretend]` | Plan or generate a reusable external-system target directory under `app/targets/<name>/` |
 | `wayfoundry destroy DEFINITION_ID --pretend` | Show the reversible removal plan; execution requires confirmation |
 | `wayfoundry compile` | Parse and type-check source without executing it, then atomically emit the deterministic registry, schemas, manifest, and source map |
 | `wayfoundry check [--release]` | Compile in memory, validate config/policy, and reject stale committed generated output |

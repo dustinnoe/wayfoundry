@@ -19,6 +19,9 @@ This self-contained, zero-LLM tutorial (**Scenario B**) demonstrates how Wayfoun
 
 </div>
 
+!!! info "Explanatory, non-normative"
+    This tutorial demonstrates crash-resilient side effects and reusable targets in plain English. Official normative rules live in [Persistence and Recovery](../../reference/specification/PERSISTENCE_AND_RECOVERY.md) (`WF-EFFECT-*`, `WF-RECOVERY-*`), [Authoring API](../../reference/specification/AUTHORING_API.md), and [Application Conventions](../../reference/specification/APPLICATION_CONVENTIONS.md).
+
 ---
 
 ## 1. Clean Separation of Concerns

@@ -20,6 +20,7 @@ New to Wayfoundry? Start with these ten everyday words:
 | **Node** | One step inside a graph (plain Go code, an AI model call, a tool call, a router, or a child graph). |
 | **Edge** | An arrow connecting one step to the next. |
 | **Tool** | A safe, permission-checked wrapper around an outside service (like GitHub or email). |
+| **Target** | A reusable profile describing an outside system's consistency (`strong` vs. `eventual`) and idempotency-key support so tools don't repeat those facts. |
 | **Effect** | A label (`pure`, `read`, `write`, `communicate`, or `destroy`) showing how risky a tool is. |
 | **Manifest** | The compiled map of every graph, step, arrow, and tool in your app. |
 | **Event** | One permanent log entry recording something that happened during a run. |
@@ -457,7 +458,7 @@ Durable scheduler work whose predecessors and checkpoint commit are complete and
 
 ### Reconciliation
 
-A read-only, declared procedure that asks an external system for evidence about an in-doubt operation and returns completed, absent, or unknown. It does not invent success and consumes budgets.
+A read-only, declared procedure that asks an external system for evidence about an in-doubt operation and returns `completed`, `absent` (strongly consistent targets only), `pending` (bounded re-probe while settling), or `unknown`. It does not invent success and consumes budgets.
 
 ### Recovery
 
@@ -538,6 +539,14 @@ A monotonically increasing L2 ownership generation. Worker commits include it so
 A nonterminal run status indicating that durable work exists but the runtime cannot currently schedule it, for example during restart recovery or because pinned code is unavailable.
 
 ## T
+
+### Target / Target profile
+
+A reusable, statically compiled declaration under `app/targets/<name>/target.go` (`tool.DefineTarget(...)`) describing an external system's consistency model (`strong` or `eventual` with settle window and max probes) and idempotency-key capability (including retention window). Tools reference a shared target via `tool.Target(...)` and may override individual capabilities per endpoint.
+
+### Target ID
+
+The stable path-derived definition ID `<application_id>/target/<name>`, where `<name>` becomes lower kebab; for example `app/targets/acme_ledger/target.go` becomes `acme/target/acme-ledger`.
 
 ### Task
 

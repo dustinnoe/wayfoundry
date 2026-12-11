@@ -50,6 +50,7 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | `wayfoundry new APP_ID PATH [--module PATH] [--pretend]` | Scaffolds a new Wayfoundry app (`go.mod`, `config/application.yaml`, `cmd/<app>/main.go`). |
 | `wayfoundry generate graph CATEGORY NAME --major N [--repo PATH] [--pretend] [--force]` | Creates `app/<category>/<name>/v<N>/` with `contract.go`, `graph.go`, `nodes.go`, and `graph_test.go`. |
 | `wayfoundry generate tool NAMESPACE NAME --effect EFFECT --major N [--repo PATH] [--pretend] [--force]` | Creates `app/tools/<namespace>/<name>/v<N>/` with `contract.go`, `tool.go`, and `tool_test.go`. |
+| `wayfoundry generate target NAME [--consistency strong\|eventual] [--idempotency] [--repo PATH] [--pretend] [--force]` | Creates a reusable external-system capability profile at `app/targets/<name>/target.go`. |
 | `wayfoundry destroy REL_DEF_DIR [--repo PATH] [--pretend] [--yes]` | Safely quarantines a definition directory into `var/wayfoundry/quarantine/` (reversible; requires `--yes`). |
 
 ### 2.2 Compiling, Checking, and Diagnostics

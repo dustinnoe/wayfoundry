@@ -135,6 +135,9 @@ Look closely at `tool.Scope("github:repository/{repository}/issues/{number}")`:
 - At compile time, Wayfoundry records the scope template in `manifest.gen.json` and checks that `{repository}` and `{number}` exist in `Input`.
 - At run time, before `Run` is called, Wayfoundry substitutes the validated values (for example, `github:repository/acme/wayfoundry/issues/42`), normalizes the scope, and evaluates it against `config/policies.yaml`.
 
+!!! tip "Sharing External-System Capabilities Across Multiple Tools (`app/targets/`)"
+    When you build several tools against the same external service (especially mutating `tool.Write`, `tool.Communicate`, or `tool.Destroy` tools), declare the service's consistency model and idempotency support once in `app/targets/<name>/target.go` (`wayfoundry generate target github --consistency strong`) and attach `tool.Target(github.Target, ...)` to each tool — overriding individual fields only when a specific endpoint behaves differently. See Section 4.4 of the [Tool Authoring Guide](tool-authoring.md).
+
 ---
 
 ## 5. Step 4: Compile to Generate the Typed Binding

@@ -82,13 +82,14 @@ call remote API -> remote API succeeds -> our server crashes -> we never saved t
 
 If an engine blindly retries, you get duplicate tickets or double-charged credit cards. If it blindly marks the step failed, it hides a real external change that actually happened.
 
-Wayfoundry avoids both traps by writing the tool **intent** (with a stable logical `operation_id`) to SQLite **before** calling the adapter. When the server restarts and sees a started, unacknowledged external operation, it obeys the tool's declared recovery rule:
+Wayfoundry avoids both traps by writing the tool **intent** (with a stable logical `operation_id`, `first_started_at`, and resolved target capabilities) to SQLite **before** calling the adapter. When the server restarts and sees a started, unacknowledged external operation, it obeys the tool's declared **`tool.Target(...)`** profile (shared from `app/targets/<name>/target.go` with optional per-tool overrides, or the legacy shorthand options):
 
-| Tool Declaration | What Recovery Does | Result |
+| Target / Tool Declaration | What Recovery Does | Result |
 | --- | --- | --- |
-| **`tool.Idempotency(...)`** | Retries using the **exact same deterministic idempotency key** derived from `operation_id`. | Remote API deduplicates the request and returns the original outcome cleanly. |
-| **`tool.Reconcile(fn)`** | Runs the tool's **read-only** reconcile handler against the remote API (`Reconciled`, `Absent`, or `ReconcileUnknown`). | Adopts proved outcome, safely runs if proved absent, or reports `outcome_unknown` if still uncertain. |
-| **`tool.NeverAutoRetry()`** (default) | Does **not** re-call the mutating API. | Ends honestly as **`outcome_unknown`** with safe diagnostic evidence for an operator. |
+| **`tool.IdempotencyKey(...)`** (within `tool.Retention`) | Retries using the **exact same persisted idempotency key**. If downtime exceeds `Retention`, refuses blind replay and falls back to `VerifyWith` (or `outcome_unknown`). | Remote API deduplicates the request and returns the original outcome cleanly without risking stale-key duplicates. |
+| **`tool.StrongConsistency()` + `tool.VerifyWith(fn)`** | Runs the tool's **read-only** reconcile handler (`Reconciled`, `Absent`, `ReconcilePending`, or `ReconcileUnknown`). | Adopts proved outcome, safely runs if proved `Absent`, re-probes on `Pending`, or reports `outcome_unknown`. |
+| **`tool.EventualConsistency(window, MaxProbes)` + `tool.VerifyWith(fn)`** | Runs immediate probe #1 during startup recovery; if `ReconcilePending`, leaves the run `suspended` so `ResumeRun` finishes bounded backoff probes without blocking boot. **Forbids `Absent` from auto-retrying the write.** | Converges cleanly to `Reconciled` once remote replicas settle, or lands honestly in `outcome_unknown` if the settle window/probe budget runs out — zero duplicate writes. |
+| **`tool.Unverifiable()` / `tool.NeverAutoRetry()`** (default) | Does **not** re-call the mutating API. | Ends honestly as **`outcome_unknown`** with safe diagnostic evidence for an operator. |
 
 Read-only (`pure`, `read`) tools and AI model calls are automatically eligible for up to 2 retries on transient errors within the run-wide `32` retry ceiling.
 

@@ -115,9 +115,11 @@ Each graph record contains:
 - <a id="wf-manifest-036"></a> **WF-MANIFEST-036:** Every graph record includes `public_contract` containing `major_version`, `possible_outcomes`, and `outcome_behavior`. Graph outcomes use canonical order `succeeded`, `empty`, `failed`, `partially_completed`, `outcome_unknown`.
 - <a id="wf-manifest-037"></a> **WF-MANIFEST-037:** `outcome_behavior` contains the canonical string from the `WF-AUTHOR-006` or `WF-AUTHOR-033` table for each value in `possible_outcomes` and no other property.
 
-### 3.4 Tool records
+### 3.4 Tool and target records
 
-Each tool record contains `tool_id`, `major_version`, optional `description`, `public_contract`, `source`, `input_schema`, `output_schema`, `effects`, `resource_scopes`, `approval_required`, and `retry_policy`.
+Each tool record contains `tool_id`, `major_version`, optional `description`, `public_contract`, `source`, `input_schema`, `output_schema`, `effects`, `resource_scopes`, `approval_required`, `retry_policy`, and optional resolved `target` (recording `base_target_id`, sorted `overrides`, `consistency`, `settle_window_ms`, `max_reconcile_attempts`, `idempotency_keys`, `reconcilable`, and `unverifiable`).
+
+When an application declares shared targets under `app/targets/<name>/target.go`, the manifest root also includes a sorted `targets` array containing each target's `target_id`, optional `description`, `source`, and declared baseline capabilities.
 
 - <a id="wf-manifest-021"></a> **WF-MANIFEST-021:** `effects` uses only `pure`, `read`, `write`, `communicate`, and `destroy`. A `destroy` tool lists both `write` and `destroy` in that order.
 - <a id="wf-manifest-022"></a> **WF-MANIFEST-022:** `approval_required` is the conservative compile-time default. Runtime policy may require approval in more cases and may waive it only under `WF-TOOL-009`.
@@ -138,7 +140,7 @@ Each contract record contains `contract_id`, `kind`, `schema_ref`, `version`, an
 
 Wayfoundry 0.1 keeps digests minimal and meaningful:
 
-- <a id="wf-manifest-028"></a> **WF-MANIFEST-028:** `definition_digest` is SHA-256 over the RFC 8785 canonical semantic projection of the manifest: runtime/core/application identities, compiled graph nodes/edges/regions/contracts/prompts/limits/recovery, and tool contracts/effects/scopes/retry policies.
+- <a id="wf-manifest-028"></a> **WF-MANIFEST-028:** `definition_digest` is SHA-256 over the RFC 8785 canonical semantic projection of the manifest: runtime/core/application identities, compiled graph nodes/edges/regions/contracts/prompts/limits/recovery, shared targets, and tool contracts/effects/scopes/retry policies/resolved targets.
 - <a id="wf-manifest-029"></a> **WF-MANIFEST-029:** `definition_digest` MUST exclude doc-comment `description` strings, edge `label` values, `build_id`, Go source line/column ranges, and timestamps. Editing a comment or formatting a file never invalidates persisted runs.
 - <a id="wf-manifest-031"></a> **WF-MANIFEST-031:** A manifest's own `definition_digest` field is omitted from its hash projection; recursive hashing is forbidden.
 - <a id="wf-manifest-035"></a> **WF-MANIFEST-035:** `configuration_digest` is SHA-256 over the resolved, schema-validated, secret-redacted configuration (`application`, optional `models`, optional `policies`, optional `environment`). Secret values never enter the projection; opaque `secret://...` references remain reference strings.
@@ -231,7 +233,7 @@ observation.gap
 | `effect.started` | `operation_attempt`, `effects`, `authorization` |
 | `effect.completed` | `operation_attempt`, `outcome_id`, `status` |
 | `effect.reconciliation_started` | `reconciliation_attempt` |
-| `effect.reconciliation_completed` | `status` |
+| `effect.reconciliation_completed` | `status` (`completed`, `absent`, `pending`, or `unknown`; optional `outcome_id`, `reason`, `failure`) |
 | `checkpoint.committed` | `checkpoint_id`, `run_status` |
 | `artifact.committed` | `artifact_id`, `version`, `digest` |
 | `recovery.started` | `recovery_id`, `owner_epoch` |

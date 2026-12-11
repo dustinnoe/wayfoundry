@@ -70,8 +70,8 @@ Export a self-contained canonical execution bundle from any `L2` Wayfoundry appl
 Inside the browser UI you can:
 
 - Click any **timeline event** to expand its structured governance payload (`matched_rule_id`, principal, `policy_digest`, `binding_digest`, retry delays, reconciliation status, failure cause, and raw JSON).
-- Review the **Approvals & Effects** panel showing proposed previews, `arguments_digest`, `binding_digest`, requester vs. approver identity, external operations, idempotency keys, and reconciliation outcomes.
-- Inspect **tool node governance metadata** (`resource_scopes`, `retry_policy`, `approval_required`, `tool_definition_digest`) and **double-click any `subgraph` node** (or click its drill-down badge) to jump directly into the child graph with breadcrumb return navigation.
+- Review the **Approvals & Effects** panel showing proposed previews, `arguments_digest`, `binding_digest`, requester vs. approver identity, external operations, **external target profiles and per-tool overrides** (consistency model, settle windows, idempotency retention), idempotency keys, and reconciliation outcomes.
+- Inspect **tool node governance metadata** (`resource_scopes`, `retry_policy`, external `target` consistency/overrides, `approval_required`, `tool_definition_digest`) and **double-click any `subgraph` node** (or click its drill-down badge) to jump directly into the child graph with breadcrumb return navigation.
 
 ---
 

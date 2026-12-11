@@ -47,6 +47,8 @@ my-app/
 │   │   └── ...                               # Same layout, using flow.ContextGraph
 │   ├── tasks/<name>/v1/
 │   │   └── ...                               # Same layout, using flow.Task
+│   ├── targets/<name>/                       # Optional: reusable external-system target profiles
+│   │   └── target.go                         # var Target = tool.DefineTarget(...)
 │   ├── tools/<namespace>/<name>/v1/
 │   │   ├── contract.go                       # Tool Input and Output structs
 │   │   ├── tool.go                           # Adapter interface, var Tool, and Run function
@@ -155,7 +157,17 @@ This creates `app/tools/github/get_issue/v1/` with:
 !!! tip "Keep Real SDK Clients Out of `app/tools/`"
     Notice the clean separation: `app/tools/` defines the **contract, rules, and `Adapter` interface** (with no credentials or third-party HTTP setup). Your concrete SDK implementation lives in `internal/adapters/`, so tests can swap in a fake adapter in one line.
 
-### 3.3 Pure Domain Helpers: `app/core/<domain>/`
+### 3.3 Shared External-System Targets: `app/targets/<name>/`
+
+When several tools talk to the same external system (such as Stripe, GitHub, or an internal ledger), declare that system's baseline consistency and idempotency capabilities **once** under `app/targets/<name>/target.go`:
+
+```powershell
+wayfoundry generate target stripe --consistency strong --idempotency
+```
+
+Individual tools import that target profile and pass it to `tool.Target(stripe.Target, ...)`, inheriting the shared guarantees and overriding only fields that differ for a specific endpoint (for example, overriding one endpoint to `tool.EventualConsistency(...)` or `tool.NoIdempotencyKeys()`). Because `app/targets/` is optional, small applications can also declare `tool.Target(...)` inline on a single tool.
+
+### 3.4 Pure Domain Helpers: `app/core/<domain>/`
 
 `app/core/` is an optional home for ordinary, **deterministic Go helper packages** — string normalization, scoring formulas, parsers, domain calculations — that you want to share across multiple graphs or tools.
 
@@ -257,6 +269,7 @@ Wayfoundry derives every durable ID mechanically from your `application_id` in `
 | `app/orchestrators/issue_triage/v1/` | `acme/orchestrator/issue-triage/v1` |
 | `app/contexts/evidence_search/v1/` | `acme/context/evidence-search/v1` |
 | `app/tasks/resolve_issue/v1/` | `acme/task/resolve-issue/v1` |
+| `app/targets/stripe/` | `acme/target/stripe` |
 | `app/tools/github/get_issue/v1/` | `acme/tool/github/get-issue/v1` |
 
 !!! warning "Moving or Renaming a Directory Changes Its Durable Identity"
@@ -269,7 +282,7 @@ Wayfoundry derives every durable ID mechanically from your `application_id` in `
 | Step | Command You Run | Directories Created or Updated |
 | --- | --- | --- |
 | **1. Create app** | `wayfoundry new acme ./my-app` | Creates `go.mod`, `config/application.yaml`, `cmd/acme/main.go`. |
-| **2. Scaffold graph or tool** | `wayfoundry generate graph task greet --major 1` | Creates `app/tasks/greet/v1/{contract.go,graph.go,nodes.go,graph_test.go}`. |
+| **2. Scaffold graph, tool, or target** | `wayfoundry generate graph task greet --major 1` (or `generate tool` / `generate target`) | Creates `app/tasks/greet/v1/...`, `app/tools/...`, or `app/targets/<name>/target.go`. |
 | **3. Compile during dev** | `wayfoundry compile` | **Creates / atomically replaces `internal/wayfoundrygen/`** (registry, contracts, manifest, source map, bindings). |
 | **4. Verify cleanliness** | `wayfoundry check --release` | Read-only check; verifies zero errors and zero drift in `internal/wayfoundrygen/`. |
 | **5. Execute a run (`L2`)** | `wayfoundry run acme/task/greet/v1 --input input.json --wait` | **Creates / updates `var/wayfoundry/runtime.db`** and `var/wayfoundry/artifacts/`. |
