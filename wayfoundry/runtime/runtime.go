@@ -18,6 +18,7 @@ import (
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/prompt"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
 )
 
 // Re-export public DTO types cleanly (WF-API-007).
@@ -26,6 +27,7 @@ type (
 	StartRunRequest       = engine.StartRunRequest
 	StartRunResponse      = engine.StartRunResponse
 	DecideApprovalRequest = engine.DecideApprovalRequest
+	WorkerOptions         = engine.WorkerOptions
 	RunRecord             = store.RunRecord
 	ApprovalRecord        = store.ApprovalRecord
 	EventEnvelope         = store.EventEnvelope
@@ -40,7 +42,9 @@ type (
 type OpenOptions struct {
 	RepoRoot              string
 	Environment           string
-	Durability            string // optional override: "L1" or "L2"
+	Durability            string // optional override: "L1", "L2", or "L3"
+	WorkerID              string // optional L3 worker identity
+	Store                 store.Store // optional pre-opened Store (primarily for testing or custom pools)
 	Registry              generated.Registry
 	ContractSchemas       map[string][]byte // from wayfoundrygen.ContractSchemas
 	PromptTemplates       map[string]string // from wayfoundrygen.PromptTemplates
@@ -80,15 +84,45 @@ func Open(opts OpenOptions) (*Runtime, error) {
 	}
 
 	var st store.Store
-	if cfg.Durability == "L1" {
-		st = store.NewMemoryStore()
+	if opts.Store != nil {
+		st = opts.Store
 	} else {
-		dbPath := filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Metadata.Path))
-		artRoot := filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Artifacts.Root))
-		var err error
-		st, err = store.OpenSQLite(dbPath, artRoot, opts.ReadOnly)
-		if err != nil {
-			return nil, err
+		switch cfg.Durability {
+		case "L1":
+			st = store.NewMemoryStore()
+		case "L3":
+			if cfg.Storage == nil || cfg.Storage.Metadata.Kind != "postgres" {
+				return nil, fmt.Errorf("WF-CONFIG-008: durability L3 requires storage.metadata.kind=postgres")
+			}
+			dsn, serr := providers.ResolveSecret(cfg.Storage.Metadata.DSNSecret)
+			if serr != nil {
+				return nil, fmt.Errorf("resolve postgres dsn_secret: %w", serr)
+			}
+			artRoot := ""
+			if cfg.Storage.Artifacts.Kind == "filesystem" && cfg.Storage.Artifacts.Root != "" {
+				artRoot = filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+			}
+			var err error
+			st, err = store.OpenPostgres(context.Background(), store.PostgresOptions{
+				DSN:          dsn,
+				Schema:       cfg.Storage.Metadata.Schema,
+				ArtifactKind: cfg.Storage.Artifacts.Kind,
+				ArtifactRoot: artRoot,
+				WorkerID:     opts.WorkerID,
+				MaxOpenConns: int32(cfg.Storage.Metadata.MaxOpenConns),
+				ReadOnly:     opts.ReadOnly,
+			})
+			if err != nil {
+				return nil, err
+			}
+		default:
+			dbPath := filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Metadata.Path))
+			artRoot := filepath.Join(opts.RepoRoot, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+			var err error
+			st, err = store.OpenSQLite(dbPath, artRoot, opts.ReadOnly)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -180,6 +214,11 @@ func (r *Runtime) StreamEvents(runID string, afterSeq int64) ([]EventEnvelope, e
 // RecoverAll manually triggers idempotent L2 recovery (useful for testing WF-FAULT-002).
 func (r *Runtime) RecoverAll(ctx context.Context) error {
 	return r.eng.RecoverAll(ctx)
+}
+
+// RunWorker runs an L3 distributed multi-worker polling and execution loop until ctx is cancelled.
+func (r *Runtime) RunWorker(ctx context.Context, opts WorkerOptions) error {
+	return r.eng.RunWorker(ctx, opts)
 }
 
 // CapabilityStatement returns the build and durability capability statement (WF-CONFORMANCE-008).

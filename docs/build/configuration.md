@@ -34,7 +34,7 @@ Wayfoundry keeps configuration deliberately small and split by concern. Only **`
 
 | File | Required? | Purpose |
 | --- | --- | --- |
-| `config/application.yaml` | **Always required** | Application identity (`application_id`), spec version, durability (`L1` or `L2`), default limits, optional storage paths, adapter settings, and model provider endpoints. |
+| `config/application.yaml` | **Always required** | Application identity (`application_id`), spec version, durability (`L1`, `L2`, or `L3`), default limits, optional storage settings, adapter settings, and model provider endpoints. |
 | `config/models.yaml` | Required only if any graph declares `flow.Models(...)` | Maps logical profile names (like `assistant`) to concrete providers, model IDs, parameters, timeouts, and token/cost ceilings. |
 | `config/policies.yaml` | Optional in `development` / `test`; **required in `production`** | Fail-closed authorization grants and human approval rules. |
 | `config/environments/<env>.yaml` | Optional | Per-environment overrides (`development.yaml`, `test.yaml`, `production.yaml`, or custom lower-snake names like `staging.yaml`). |
@@ -79,11 +79,31 @@ model_providers:
 - **Durations** use one positive whole number plus one of four units (`ms`, `s`, `m`, `h`), such as `3m` or `15m`. Compound or fractional forms like `1h30m` or `1.5h` are rejected so canonicalization is unambiguous.
 - **Local storage paths** are portable forward-slash paths inside your repository (for example, `var/wayfoundry/runtime.db`). Absolute Windows/Unix paths or parent-directory escapes (`../outside.db`) are rejected.
 
+### 2.2 Built-in Model Provider Drivers
+
+WayFoundry includes four built-in structured-output model drivers under `model_providers`: `ollama`, `openai`, `anthropic`, and `gemini`. Remote providers resolve API keys from `secret://env/<VAR>` (falling back to `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` if `credential` is omitted):
+
+```yaml
+model_providers:
+  openai:
+    driver: openai
+    credential: secret://env/OPENAI_API_KEY
+    timeout: 60s
+  anthropic:
+    driver: anthropic
+    credential: secret://env/ANTHROPIC_API_KEY
+    timeout: 60s
+  gemini:
+    driver: gemini
+    credential: secret://env/GEMINI_API_KEY
+    timeout: 60s
+```
+
 ---
 
-## 3. Choosing Durability and Storage (`L1` vs. `L2`)
+## 3. Choosing Durability and Storage (`L1`, `L2`, and `L3`)
 
-Version `0.1.0-draft` supports two single-node durability profiles with closed, cohesive storage pairs:
+WayFoundry supports three durability profiles with closed, cohesive storage pairs:
 
 ### 3.1 `L1` — In-Memory (Fast, Ephemeral)
 
@@ -102,6 +122,10 @@ Set `durability: L2`:
   - SQLite database at `var/wayfoundry/runtime.db` configured with **Write-Ahead Logging (WAL)**, synchronous commits, foreign keys, and an exclusive owner epoch lock.
   - Content-addressed local artifact directory at `var/wayfoundry/artifacts/` using staged write-fsync-rename commits so no reference ever points to a half-written file.
 - You can optionally customize those two repository-relative paths inside `storage:`, but you cannot cross-pair incompatible backends.
+
+### 3.3 `L3` — Distributed Multi-Worker Storage (PostgreSQL)
+
+Set `durability: L3` with `storage.metadata.kind: postgres` and `storage.artifacts.kind: postgres` (or shared `filesystem`) to run multiple concurrent workers with row-level leases, heartbeats, and per-run `owner_epoch` fencing. See [Distributed Multi-Worker Execution (L3)](../operate/distributed-l3.md) for full setup and tuning guidance.
 
 ---
 

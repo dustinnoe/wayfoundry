@@ -25,14 +25,51 @@ func validateSchemaMap(sch map[string]any, raw []byte) error {
 	return schema.ValidateJSON(sch, raw)
 }
 
-// errApprovalPaused is an internal sentinel indicating execution cleanly paused for a durable approval gate.
+// errApprovalPaused is an internal sentinel indicating execution cleanly paused for one or more durable approval gates.
 type errApprovalPaused struct {
 	ApprovalID  string
 	OperationID string
+	ApprovalIDs []string
 }
 
 func (e *errApprovalPaused) Error() string {
 	return "waiting for approval " + e.ApprovalID
+}
+
+func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
+	if len(list) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(list))
+	var ids []string
+	var firstOp string
+	for _, p := range list {
+		if p == nil {
+			continue
+		}
+		if firstOp == "" {
+			firstOp = p.OperationID
+		}
+		if len(p.ApprovalIDs) > 0 {
+			for _, id := range p.ApprovalIDs {
+				if id != "" && !seen[id] {
+					seen[id] = true
+					ids = append(ids, id)
+				}
+			}
+		} else if p.ApprovalID != "" && !seen[p.ApprovalID] {
+			seen[p.ApprovalID] = true
+			ids = append(ids, p.ApprovalID)
+		}
+	}
+	if len(ids) == 0 {
+		return list[0]
+	}
+	return &errApprovalPaused{
+		ApprovalID:  ids[0],
+		OperationID: firstOp,
+		ApprovalIDs: ids,
+	}
 }
 
 // concurrentScopeGuard proves pairwise disjoint resource scopes across concurrent mutating branches (WF-DSL-011).
@@ -76,8 +113,9 @@ func (g *concurrentScopeGuard) claim(branchOrd int, effects []string, scopes []s
 
 // runState holds in-memory coordination for one active run attempt.
 type runState struct {
-	mu             sync.Mutex
-	run            store.RunRecord
+	mu              sync.Mutex
+	run             store.RunRecord
+	ownerEpoch      int64
 	graphStates    map[string][]byte                // graphInstanceID -> canonical state JSON
 	graphStatuses  map[string]string                // graphInstanceID -> status
 	graphParents   map[string]*string
@@ -216,7 +254,7 @@ func (n *nodeCtx) Now(key string) (time.Time, error) {
 		Kind:          "clock",
 		ValueJSON:     valJSON,
 		ValueDigest:   valDigest,
-	}, n.eng.store.OwnerEpoch(), ev)
+	}, n.rs.ownerEpoch, ev)
 	n.rs.mu.Unlock()
 
 	if err != nil {
@@ -280,7 +318,7 @@ func (n *nodeCtx) RandomUint64(key string, upperExclusive uint64) (uint64, error
 		Kind:          "random",
 		ValueJSON:     valJSON,
 		ValueDigest:   valDigest,
-	}, n.eng.store.OwnerEpoch(), ev)
+	}, n.rs.ownerEpoch, ev)
 	n.rs.mu.Unlock()
 
 	if err != nil {
@@ -364,7 +402,7 @@ func (n *nodeCtx) CommitArtifactBytes(logicalRole, mediaType, sensitivity string
 		n.rs.mu.Unlock()
 		return cap.ArtifactRefData{}, &cap.FailureData{Kind: "dependency", Code: "FAULT_INJECTED", Message: err.Error()}
 	}
-	committed, err := n.eng.store.CommitArtifact(meta, data, n.eng.store.OwnerEpoch(), ev)
+	committed, err := n.eng.store.CommitArtifact(meta, data, n.rs.ownerEpoch, ev)
 	n.rs.mu.Unlock()
 	if err != nil {
 		return cap.ArtifactRefData{}, &cap.FailureData{Kind: "dependency", Code: "ARTIFACT_COMMIT_FAILED", Message: err.Error()}
@@ -648,7 +686,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		runSnap := n.rs.run
 
 		if !authz.Allowed {
-			_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{authzEv}, nil)
+			_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{authzEv}, nil)
 			n.rs.mu.Unlock()
 			return cap.ToolOutcomeData{Status: "failed", Failure: authzFail}
 		}
@@ -711,7 +749,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			n.rs.mu.Unlock()
 			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "FAULT_INJECTED", Message: err.Error()}}
 		}
-		err := n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), eventsToPersist, &runSnap, nil)
+		err := n.eng.store.UpsertOperation(op, n.rs.ownerEpoch, eventsToPersist, &runSnap, nil)
 		n.rs.mu.Unlock()
 		if err != nil {
 			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "EFFECT_INTENT_PERSIST_FAILED", Message: err.Error()}}
@@ -825,8 +863,8 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				}
 				n.rs.run.LastEventID = evID
 				runSnap := n.rs.run
+				_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
 				n.rs.mu.Unlock()
-				_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev}, nil)
 				if !freshAuthz.Allowed {
 					return cap.ToolOutcomeData{Status: "failed", Failure: failPtr}
 				}
@@ -889,30 +927,33 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			n.rs.pendingApps[apID] = true
 			prevStatus := n.rs.run.Status
 			n.rs.run.Status = "waiting_approval"
-			seq2, cause2 := n.rs.nextSeqLocked()
-			scEvID := n.eng.uuids.NewUUIDv7()
-			scEv := store.EventEnvelope{
-				SchemaVersion:    wayfoundry.SpecVersion,
-				EventID:          scEvID,
-				RunID:            n.rs.run.RunID,
-				Sequence:         seq2,
-				OccurredAt:       reqAt,
-				Type:             "run.status_changed",
-				Subject:          store.EventSubject{Kind: "run", ID: n.rs.run.RunID},
-				Execution:        store.EventExecution{GraphID: n.rs.run.GraphID, Attempt: n.rs.run.AttemptNumber},
-				Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": n.rs.run.AttemptID},
-				CausationEventID: cause2,
-				CorrelationID:    n.rs.run.CorrelationID,
-				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			approvalEvs := []store.EventEnvelope{apEv}
+			if prevStatus != "waiting_approval" {
+				seq2, cause2 := n.rs.nextSeqLocked()
+				scEvID := n.eng.uuids.NewUUIDv7()
+				scEv := store.EventEnvelope{
+					SchemaVersion:    wayfoundry.SpecVersion,
+					EventID:          scEvID,
+					RunID:            n.rs.run.RunID,
+					Sequence:         seq2,
+					OccurredAt:       reqAt,
+					Type:             "run.status_changed",
+					Subject:          store.EventSubject{Kind: "run", ID: n.rs.run.RunID},
+					Execution:        store.EventExecution{GraphID: n.rs.run.GraphID, Attempt: n.rs.run.AttemptNumber},
+					Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": n.rs.run.AttemptID},
+					CausationEventID: cause2,
+					CorrelationID:    n.rs.run.CorrelationID,
+					Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+				}
+				n.rs.run.LastEventID = scEvID
+				approvalEvs = append(approvalEvs, scEv)
 			}
-			n.rs.run.LastEventID = scEvID
 			if na, ok := n.rs.nodeAttempts[n.nodeAttemptID]; ok {
 				na.Status = "waiting_approval"
 				n.rs.nodeAttempts[n.nodeAttemptID] = na
 			}
 			n.rs.graphStatuses[n.graphInstanceID] = "waiting_approval"
 			runSnap := n.rs.run
-			n.rs.mu.Unlock()
 
 			op.ApprovalID = &apID
 			op.Status = "waiting_approval"
@@ -948,13 +989,15 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				NodeAttemptID: n.nodeAttemptID,
 			}
 
-			_ = n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), nil, nil, nil)
-			if err := n.eng.store.CreateApproval(apRec, n.eng.store.OwnerEpoch(), []store.EventEnvelope{apEv, scEv}, &runSnap, nil); err != nil {
-				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "APPROVAL_PERSIST_FAILED", Message: err.Error()}}
+			_ = n.eng.store.UpsertOperation(op, n.rs.ownerEpoch, nil, nil, nil)
+			createErr := n.eng.store.CreateApproval(apRec, n.rs.ownerEpoch, approvalEvs, &runSnap, nil)
+			n.rs.mu.Unlock()
+			if createErr != nil {
+				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "dependency", Code: "APPROVAL_PERSIST_FAILED", Message: createErr.Error()}}
 			}
 			// Commit L2 checkpoint before waiting on approval (WF-PERSIST-031)
 			_ = n.eng.commitCheckpoint(n.rs)
-			n.pausedApproval = &errApprovalPaused{ApprovalID: apID, OperationID: op.OperationID}
+			n.pausedApproval = &errApprovalPaused{ApprovalID: apID, OperationID: op.OperationID, ApprovalIDs: []string{apID}}
 			return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "approval_required", Code: "WAITING_APPROVAL", Message: "waiting for approval"}}
 		}
 	}
@@ -1095,7 +1138,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		// Persist started state before calling external adapter (WF-EFFECT-003, WF-PERSIST-031)
 		var startErr error
 		if !isPure {
-			startErr = n.eng.store.UpsertOperation(op, n.eng.store.OwnerEpoch(), startEvents, &runSnap, nil)
+			startErr = n.eng.store.UpsertOperation(op, n.rs.ownerEpoch, startEvents, &runSnap, nil)
 		}
 		n.rs.mu.Unlock()
 		if !isPure {
@@ -1311,7 +1354,7 @@ func (n *nodeCtx) persistTerminalToolOutcome(
 		n.rs.run.LastEventID = evID
 	}
 	runSnap := n.rs.run
-	_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), doneEvents, &runSnap, nil)
+	_ = n.eng.store.UpsertOperation(*op, n.rs.ownerEpoch, doneEvents, &runSnap, nil)
 	n.rs.mu.Unlock()
 	// WF-PERSIST-031: L2 checkpoints after accepting every external effect's terminal result.
 	if !isPure {
@@ -1471,7 +1514,7 @@ func (n *nodeCtx) InvokeModel(profileName string, viewJSON []byte, _ []byte) ([]
 		}
 		n.rs.run.LastEventID = startEvID
 		runSnap := n.rs.run
-		_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{startEv}, nil)
+		_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{startEv}, nil)
 		n.rs.mu.Unlock()
 
 		timeoutMS, _ := config.ParseDuration(prof.Timeout)
@@ -1631,7 +1674,7 @@ func (n *nodeCtx) InvokeModel(profileName string, viewJSON []byte, _ []byte) ([]
 		}
 		n.rs.run.LastEventID = compEvID
 		runSnap = n.rs.run
-		_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{compEv}, nil)
+		_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{compEv}, nil)
 		n.rs.mu.Unlock()
 
 		if statusStr == "succeeded" {
@@ -1788,7 +1831,7 @@ func (n *nodeCtx) scheduleAndWaitRetry(opOrCallID, toolID string, retryAttempt u
 	}
 	n.rs.run.LastEventID = rEvID
 	runSnap := n.rs.run
-	_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.eng.store.OwnerEpoch(), []store.EventEnvelope{rEv}, nil)
+	_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{rEv}, nil)
 	n.rs.mu.Unlock()
 	return n.eng.sleepRetryDelay(n.ctx, n.rs.deadline, time.Duration(delayMS)*time.Millisecond)
 }
@@ -1953,7 +1996,7 @@ func (n *nodeCtx) reconcileInline(
 		}
 		n.rs.run.LastEventID = ev1ID
 		runSnap := n.rs.run
-		_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev1}, &runSnap, nil)
+		_ = n.eng.store.UpsertOperation(*op, n.rs.ownerEpoch, []store.EventEnvelope{ev1}, &runSnap, nil)
 		n.rs.mu.Unlock()
 
 		tctx := &toolCtx{
@@ -2028,7 +2071,7 @@ func (n *nodeCtx) reconcileInline(
 		}
 		n.rs.run.LastEventID = ev2ID
 		runSnap = n.rs.run
-		_ = n.eng.store.UpsertOperation(*op, n.eng.store.OwnerEpoch(), []store.EventEnvelope{ev2}, &runSnap, nil)
+		_ = n.eng.store.UpsertOperation(*op, n.rs.ownerEpoch, []store.EventEnvelope{ev2}, &runSnap, nil)
 		n.rs.mu.Unlock()
 
 		if status == "pending" {

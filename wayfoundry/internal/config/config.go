@@ -41,8 +41,12 @@ const (
 	MaxCollectionItems  int64 = 256
 	MaxEventDataBytes   int64 = 256 * 1024
 
-	DefaultSQLitePath    = "var/wayfoundry/runtime.db"
-	DefaultArtifactsRoot = "var/wayfoundry/artifacts"
+	DefaultSQLitePath       = "var/wayfoundry/runtime.db"
+	DefaultArtifactsRoot    = "var/wayfoundry/artifacts"
+	DefaultLeaseTTLMS       = int64(30 * 1000)
+	DefaultHeartbeatMS      = int64(10 * 1000)
+	DefaultPollIntervalMS   = int64(500)
+	DefaultPostgresMaxConns = 16
 )
 
 // ApplicationConfig models config/application.yaml.
@@ -79,20 +83,56 @@ type ResolvedLimits struct {
 	StateBytes  int64 `json:"state_bytes"`
 }
 
-// StorageConfig models local L2 storage paths.
+// StorageConfig models durable L2 (SQLite + filesystem) and L3 (PostgreSQL) storage settings.
 type StorageConfig struct {
-	Metadata  SQLiteMetadataConfig      `yaml:"metadata" json:"metadata"`
-	Artifacts FilesystemArtifactsConfig `yaml:"artifacts" json:"artifacts"`
+	Metadata  MetadataStorageConfig  `yaml:"metadata" json:"metadata"`
+	Artifacts ArtifactsStorageConfig `yaml:"artifacts" json:"artifacts"`
 }
 
-type SQLiteMetadataConfig struct {
-	Kind string `yaml:"kind" json:"kind"`
-	Path string `yaml:"path" json:"path"`
+// MetadataStorageConfig configures either local SQLite (L2) or PostgreSQL (L3) metadata storage.
+type MetadataStorageConfig struct {
+	Kind              string `yaml:"kind" json:"kind"`
+	Path              string `yaml:"path,omitempty" json:"path,omitempty"`
+	DSNSecret         string `yaml:"dsn_secret,omitempty" json:"dsn_secret,omitempty"`
+	Schema            string `yaml:"schema,omitempty" json:"schema,omitempty"`
+	MaxOpenConns      int    `yaml:"max_open_conns,omitempty" json:"max_open_conns,omitempty"`
+	LeaseTTL          string `yaml:"lease_ttl,omitempty" json:"lease_ttl,omitempty"`
+	HeartbeatInterval string `yaml:"heartbeat_interval,omitempty" json:"heartbeat_interval,omitempty"`
+	PollInterval      string `yaml:"poll_interval,omitempty" json:"poll_interval,omitempty"`
 }
 
-type FilesystemArtifactsConfig struct {
+// SQLiteMetadataConfig is a backward-compatible alias for MetadataStorageConfig.
+type SQLiteMetadataConfig = MetadataStorageConfig
+
+// ArtifactsStorageConfig configures either filesystem or PostgreSQL content-addressed artifact storage.
+type ArtifactsStorageConfig struct {
 	Kind string `yaml:"kind" json:"kind"`
-	Root string `yaml:"root" json:"root"`
+	Root string `yaml:"root,omitempty" json:"root,omitempty"`
+}
+
+// FilesystemArtifactsConfig is a backward-compatible alias for ArtifactsStorageConfig.
+type FilesystemArtifactsConfig = ArtifactsStorageConfig
+
+// EffectiveLeaseTimings returns validated L3 lease TTL, heartbeat interval, and worker poll interval.
+func (m MetadataStorageConfig) EffectiveLeaseTimings() (leaseTTL, heartbeat, poll time.Duration) {
+	leaseTTL = time.Duration(DefaultLeaseTTLMS) * time.Millisecond
+	heartbeat = time.Duration(DefaultHeartbeatMS) * time.Millisecond
+	poll = time.Duration(DefaultPollIntervalMS) * time.Millisecond
+	if ms, err := ParseDuration(m.LeaseTTL); err == nil && ms > 0 {
+		leaseTTL = time.Duration(ms) * time.Millisecond
+	}
+	if ms, err := ParseDuration(m.HeartbeatInterval); err == nil && ms > 0 {
+		heartbeat = time.Duration(ms) * time.Millisecond
+	} else {
+		heartbeat = leaseTTL / 3
+		if heartbeat < time.Second {
+			heartbeat = time.Second
+		}
+	}
+	if ms, err := ParseDuration(m.PollInterval); err == nil && ms > 0 {
+		poll = time.Duration(ms) * time.Millisecond
+	}
+	return leaseTTL, heartbeat, poll
 }
 
 // AdapterConfig models external adapter/provider configuration.
@@ -213,6 +253,7 @@ var (
 	providerModRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$`)
 	httpsEndptRe  = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(?::[1-9][0-9]{0,4})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
 	httpEndptRe   = regexp.MustCompile(`^http://[A-Za-z0-9.-]+(?::[1-9][0-9]{0,4})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
+	pgSchemaRe    = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
 	policyScopeRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}:(?:\*|(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+)(?:/(?:\*|(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+))*$`)
 )
 
@@ -384,7 +425,7 @@ func Load(opts LoadOptions) (*Resolved, error) {
 	}
 
 	if opts.Durability != "" {
-		if opts.Durability != "L1" && opts.Durability != "L2" {
+		if opts.Durability != "L1" && opts.Durability != "L2" && opts.Durability != "L3" {
 			return nil, fmt.Errorf("invalid durability flag %q", opts.Durability)
 		}
 		app.Durability = opts.Durability
@@ -398,18 +439,31 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		durability = "L2"
 	}
 	var storage *StorageConfig
-	if durability == "L1" {
+	switch durability {
+	case "L1":
 		if app.Storage != nil {
 			return nil, errors.New("WF-CONFIG-008: storage must be absent when durability is L1")
 		}
-	} else {
+	case "L3":
+		if app.Storage == nil {
+			return nil, errors.New("WF-CONFIG-008: storage with postgres metadata is required when durability is L3")
+		}
+		cp := *app.Storage
+		if err := validateStorageForDurability("L3", &cp); err != nil {
+			return nil, err
+		}
+		storage = &cp
+	default:
 		if app.Storage != nil {
 			cp := *app.Storage
+			if err := validateStorageForDurability("L2", &cp); err != nil {
+				return nil, err
+			}
 			storage = &cp
 		} else {
 			storage = &StorageConfig{
-				Metadata:  SQLiteMetadataConfig{Kind: "sqlite", Path: DefaultSQLitePath},
-				Artifacts: FilesystemArtifactsConfig{Kind: "filesystem", Root: DefaultArtifactsRoot},
+				Metadata:  MetadataStorageConfig{Kind: "sqlite", Path: DefaultSQLitePath},
+				Artifacts: ArtifactsStorageConfig{Kind: "filesystem", Root: DefaultArtifactsRoot},
 			}
 		}
 	}
@@ -576,8 +630,8 @@ func validateApplicationConfig(a *ApplicationConfig, isProduction bool) error {
 	if !appIDRe.MatchString(a.ApplicationID) || len(a.ApplicationID) > 63 {
 		return fmt.Errorf("invalid application_id %q", a.ApplicationID)
 	}
-	if a.Durability != "" && a.Durability != "L1" && a.Durability != "L2" {
-		return fmt.Errorf("durability must be L1 or L2, got %q", a.Durability)
+	if a.Durability != "" && a.Durability != "L1" && a.Durability != "L2" && a.Durability != "L3" {
+		return fmt.Errorf("durability must be L1, L2, or L3, got %q", a.Durability)
 	}
 	if a.Durability == "L1" && a.Storage != nil {
 		return errors.New("storage must be absent when durability is L1")
@@ -585,6 +639,11 @@ func validateApplicationConfig(a *ApplicationConfig, isProduction bool) error {
 	if a.Storage != nil {
 		if err := validateStorageConfig(a.Storage); err != nil {
 			return err
+		}
+		if a.Durability != "" {
+			if err := validateStorageForDurability(a.Durability, a.Storage); err != nil {
+				return err
+			}
 		}
 	}
 	if a.Limits != nil {
@@ -612,7 +671,7 @@ func validateEnvironmentConfig(e *EnvironmentConfig, isProduction bool) error {
 	if e.SchemaVersion != wayfoundry.SpecVersion {
 		return fmt.Errorf("schema_version must be %q", wayfoundry.SpecVersion)
 	}
-	if e.Durability != "" && e.Durability != "L1" && e.Durability != "L2" {
+	if e.Durability != "" && e.Durability != "L1" && e.Durability != "L2" && e.Durability != "L3" {
 		return fmt.Errorf("invalid durability %q", e.Durability)
 	}
 	if e.Durability == "L1" && e.Storage != nil {
@@ -621,6 +680,11 @@ func validateEnvironmentConfig(e *EnvironmentConfig, isProduction bool) error {
 	if e.Storage != nil {
 		if err := validateStorageConfig(e.Storage); err != nil {
 			return err
+		}
+		if e.Durability != "" {
+			if err := validateStorageForDurability(e.Durability, e.Storage); err != nil {
+				return err
+			}
 		}
 	}
 	if e.Limits != nil {
@@ -642,17 +706,85 @@ func validateEnvironmentConfig(e *EnvironmentConfig, isProduction bool) error {
 }
 
 func validateStorageConfig(s *StorageConfig) error {
-	if s.Metadata.Kind != "sqlite" {
-		return fmt.Errorf("storage.metadata.kind must be sqlite, got %q", s.Metadata.Kind)
+	switch s.Metadata.Kind {
+	case "sqlite":
+		if err := ValidateRelativePath(s.Metadata.Path); err != nil {
+			return fmt.Errorf("storage.metadata.path: %w", err)
+		}
+		if s.Metadata.DSNSecret != "" {
+			return errors.New("storage.metadata.dsn_secret is only valid for postgres metadata")
+		}
+	case "postgres":
+		if s.Metadata.Path != "" {
+			return errors.New("storage.metadata.path is only valid for sqlite metadata")
+		}
+		if !secretRefRe.MatchString(s.Metadata.DSNSecret) {
+			return errors.New("WF-CONFIG-004: storage.metadata.dsn_secret must be an opaque secret:// reference")
+		}
+		if s.Metadata.Schema != "" && !pgSchemaRe.MatchString(s.Metadata.Schema) {
+			return fmt.Errorf("storage.metadata.schema: invalid identifier %q", s.Metadata.Schema)
+		}
+		if s.Metadata.MaxOpenConns < 0 || s.Metadata.MaxOpenConns > 256 {
+			return fmt.Errorf("storage.metadata.max_open_conns must be between 0 and 256, got %d", s.Metadata.MaxOpenConns)
+		}
+		var leaseMS, hbMS int64
+		if s.Metadata.LeaseTTL != "" {
+			ms, err := ParseDuration(s.Metadata.LeaseTTL)
+			if err != nil {
+				return fmt.Errorf("storage.metadata.lease_ttl: %w", err)
+			}
+			leaseMS = ms
+		}
+		if s.Metadata.HeartbeatInterval != "" {
+			ms, err := ParseDuration(s.Metadata.HeartbeatInterval)
+			if err != nil {
+				return fmt.Errorf("storage.metadata.heartbeat_interval: %w", err)
+			}
+			hbMS = ms
+		}
+		if leaseMS > 0 && hbMS > 0 && hbMS >= leaseMS {
+			return errors.New("storage.metadata.heartbeat_interval must be strictly less than lease_ttl")
+		}
+		if s.Metadata.PollInterval != "" {
+			if _, err := ParseDuration(s.Metadata.PollInterval); err != nil {
+				return fmt.Errorf("storage.metadata.poll_interval: %w", err)
+			}
+		}
+	default:
+		return fmt.Errorf("storage.metadata.kind must be sqlite or postgres, got %q", s.Metadata.Kind)
 	}
-	if err := ValidateRelativePath(s.Metadata.Path); err != nil {
-		return fmt.Errorf("storage.metadata.path: %w", err)
+
+	switch s.Artifacts.Kind {
+	case "filesystem":
+		if err := ValidateRelativePath(s.Artifacts.Root); err != nil {
+			return fmt.Errorf("storage.artifacts.root: %w", err)
+		}
+	case "postgres":
+		if s.Metadata.Kind != "postgres" {
+			return errors.New("storage.artifacts.kind=postgres requires storage.metadata.kind=postgres")
+		}
+		if s.Artifacts.Root != "" {
+			return errors.New("storage.artifacts.root is only valid for filesystem artifacts")
+		}
+	default:
+		return fmt.Errorf("storage.artifacts.kind must be filesystem or postgres, got %q", s.Artifacts.Kind)
 	}
-	if s.Artifacts.Kind != "filesystem" {
-		return fmt.Errorf("storage.artifacts.kind must be filesystem, got %q", s.Artifacts.Kind)
+	return nil
+}
+
+func validateStorageForDurability(durability string, s *StorageConfig) error {
+	if s == nil {
+		return nil
 	}
-	if err := ValidateRelativePath(s.Artifacts.Root); err != nil {
-		return fmt.Errorf("storage.artifacts.root: %w", err)
+	switch durability {
+	case "L2":
+		if s.Metadata.Kind != "sqlite" {
+			return fmt.Errorf("WF-CONFIG-008: durability L2 requires storage.metadata.kind=sqlite, got %q", s.Metadata.Kind)
+		}
+	case "L3":
+		if s.Metadata.Kind != "postgres" {
+			return fmt.Errorf("WF-CONFIG-008: durability L3 requires storage.metadata.kind=postgres, got %q", s.Metadata.Kind)
+		}
 	}
 	return nil
 }

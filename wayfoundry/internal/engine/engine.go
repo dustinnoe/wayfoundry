@@ -381,7 +381,10 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 		return resp, nil
 	}
 
-	// Non-blocking execution
+	// Non-blocking execution: on L3, leave run queued for the multi-worker pool to claim.
+	if e.store.Profile() == "L3" {
+		return resp, nil
+	}
 	go func() {
 		_ = e.executeRun(context.Background(), runID)
 	}()
@@ -750,6 +753,29 @@ func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) 
 		if execErr := e.executeRun(ctx, ap.RunID); execErr != nil {
 			return updated, execErr
 		}
+	} else if e.store.Profile() == "L3" {
+		// On L3, re-queue a waiting_approval run once a decision is recorded so any worker can claim and progress it.
+		if curRun, gerr := e.store.GetRun(ap.RunID); gerr == nil && curRun.Status == "waiting_approval" {
+			requeueNow := canon.FormatTimestamp(e.clock.Now().UTC())
+			evID := e.uuids.NewUUIDv7()
+			cause := curRun.LastEventID
+			curRun.Status = "queued"
+			ev := store.EventEnvelope{
+				SchemaVersion:    wayfoundry.SpecVersion,
+				EventID:          evID,
+				RunID:            curRun.RunID,
+				Sequence:         curRun.LastSequence + 1,
+				OccurredAt:       requeueNow,
+				Type:             "run.status_changed",
+				Subject:          store.EventSubject{Kind: "run", ID: curRun.RunID},
+				Execution:        store.EventExecution{GraphID: curRun.GraphID, Attempt: curRun.AttemptNumber},
+				Data:             map[string]any{"from": "waiting_approval", "to": "queued", "attempt_id": curRun.AttemptID},
+				CausationEventID: &cause,
+				CorrelationID:    curRun.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			}
+			_ = e.store.UpdateRunAndAppendEvents(curRun, curRun.OwnerEpoch, []store.EventEnvelope{ev}, nil)
+		}
 	}
 	return updated, nil
 }
@@ -908,8 +934,20 @@ type CapabilityStatement struct {
 
 func (e *Engine) CapabilityStatement() CapabilityStatement {
 	enabled := []string{"L1_in_memory", "static_compiler", "durable_effects", "approvals", "artifacts", "structured_models", "projections", "visualization"}
-	if e.cfg.Durability == "L2" {
+	unsupported := []string{
+		"cross_region_failover",
+		"globally_exactly_once_external_effects",
+		"dynamic_topology_mutation",
+		"cross_major_automatic_migration",
+	}
+	switch e.cfg.Durability {
+	case "L2":
 		enabled = append(enabled, "L2_sqlite_wal", "L2_filesystem_artifacts", "L2_crash_recovery")
+		unsupported = append([]string{"distributed_multi_active_scheduling"}, unsupported...)
+	case "L3":
+		enabled = append(enabled, "L3_postgres_store", "L3_multi_worker_leases", "L3_owner_epoch_fencing", "L3_crash_recovery")
+	default:
+		unsupported = append([]string{"distributed_multi_active_scheduling"}, unsupported...)
 	}
 	sort.Strings(enabled)
 	return CapabilityStatement{
@@ -923,13 +961,7 @@ func (e *Engine) CapabilityStatement() CapabilityStatement {
 		DefinitionDigest:    e.manifest.DefinitionDigest,
 		ConfigurationDigest: e.cfg.ConfigurationDigest,
 		EnabledCapabilities: enabled,
-		Unsupported: []string{
-			"distributed_multi_active_scheduling",
-			"cross_region_failover",
-			"globally_exactly_once_external_effects",
-			"dynamic_topology_mutation",
-			"cross_major_automatic_migration",
-		},
+		Unsupported:         unsupported,
 	}
 }
 

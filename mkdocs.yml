@@ -84,6 +84,7 @@ nav:
   - Running & Operating:
       - Effects, Policies, and Approvals: operate/effects-and-approvals.md
       - Persistence, Checkpoints, and Recovery: operate/recovery.md
+      - Distributed Multi-Worker Execution (L3): operate/distributed-l3.md
       - Observability, Artifacts, and Visualization: operate/observability-and-visualization.md
       - Interactive Run Viewer: operate/run-viewer.md
   - Hands-On Tutorials:

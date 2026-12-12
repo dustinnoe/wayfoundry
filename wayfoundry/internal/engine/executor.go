@@ -24,6 +24,18 @@ type graphOutcome struct {
 }
 
 func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
+	if ls, ok := e.store.(store.LeaseStore); ok {
+		leaseTTL, heartbeat, _ := e.effectiveLeaseTimings()
+		claimed, err := ls.ClaimRun(parentCtx, runID, ls.WorkerID(), leaseTTL)
+		if err != nil {
+			return err
+		}
+		return e.executeClaimedRun(parentCtx, claimed, leaseTTL, heartbeat)
+	}
+	return e.executeRunCore(parentCtx, runID, e.store.OwnerEpoch())
+}
+
+func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEpoch int64) error {
 	runRec, err := e.store.GetRun(runID)
 	if err != nil {
 		return err
@@ -58,6 +70,7 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 
 	rs := &runState{
 		run:            runRec,
+		ownerEpoch:     ownerEpoch,
 		graphStates:    make(map[string][]byte),
 		graphStatuses:  make(map[string]string),
 		graphParents:   make(map[string]*string),
@@ -145,6 +158,11 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 			rs.loopVisits[lv.GraphInstanceID+"|"+lv.LoopID] = lv.Visits
 		}
 	}
+	if pendingList, perr := e.store.ListApprovals(runID, true); perr == nil {
+		for _, ap := range pendingList {
+			rs.pendingApps[ap.ApprovalID] = true
+		}
+	}
 
 	// Transition run to running (emit run.status_changed + run.started when entering from queued)
 	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
@@ -193,7 +211,7 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 			})
 			rs.run.LastEventID = ev2ID
 		}
-		if err := e.store.UpdateRunAndAppendEvents(rs.run, e.store.OwnerEpoch(), startEvs, nil); err != nil {
+		if err := e.store.UpdateRunAndAppendEvents(rs.run, rs.ownerEpoch, startEvs, nil); err != nil {
 			return err
 		}
 	}
@@ -265,7 +283,7 @@ func (e *Engine) executeRun(parentCtx context.Context, runID string) error {
 	runSnap := rs.run
 	rs.mu.Unlock()
 
-	return e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{ev1, ev2}, nil)
+	return e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev1, ev2}, nil)
 }
 
 func (e *Engine) executeGraphInstance(
@@ -315,6 +333,7 @@ func (e *Engine) executeGraphInstance(
 	var currentNodeID string
 	var resumingAttemptID string
 	var resumingAlreadyStarted bool
+	var resumingParallel *manifest.ParallelGroupRecord
 	resumed := false
 
 	// Check if resuming an active instance of this graph from checkpoint (WF-RECOVERY-005)
@@ -325,33 +344,92 @@ func (e *Engine) executeGraphInstance(
 			if pos.GraphID == graphID && sameParent && (pos.Status == "running" || pos.Status == "waiting_approval") {
 				graphInstID = pos.GraphInstanceID
 				stateJSON = rs.graphStates[graphInstID]
-				if len(pos.ActiveNodeIDs) > 0 {
-					currentNodeID = pos.ActiveNodeIDs[0]
-				}
 				// Restore running status for this graph instance on resume.
 				rs.mu.Lock()
 				rs.graphStatuses[graphInstID] = "running"
 				rs.mu.Unlock()
-				// Find matching non-terminal node attempt ID if any (preferring running/waiting_approval over ready)
-				for _, na := range resumeCP.Scheduler.NodeAttempts {
-					if na.GraphInstanceID == graphInstID && na.NodeID == currentNodeID {
-						if na.Status == "running" || na.Status == "waiting_approval" {
-							resumingAttemptID = na.NodeAttemptID
-							resumingAlreadyStarted = true
+
+				activeSet := make(map[string]bool, len(pos.ActiveNodeIDs))
+				for _, nid := range pos.ActiveNodeIDs {
+					activeSet[nid] = true
+				}
+				doneSet := make(map[string]bool, len(pos.CompletedNodeIDs))
+				for _, nid := range pos.CompletedNodeIDs {
+					doneSet[nid] = true
+				}
+
+				// Detect if resuming inside a Parallel region (any branch active or fork completed & join pending)
+				for i := range graphRec.ParallelGroups {
+					pg := &graphRec.ParallelGroups[i]
+					if doneSet[pg.JoinNode] {
+						continue
+					}
+					inBranches := false
+					for _, bID := range pg.BranchEntryNodes {
+						if activeSet[bID] {
+							inBranches = true
 							break
 						}
-						if na.Status == "ready" && resumingAttemptID == "" {
-							resumingAttemptID = na.NodeAttemptID
-							resumingAlreadyStarted = false
+					}
+					if !inBranches && doneSet[pg.ForkNode] {
+						baseDigest := canon.DigestBytes(stateJSON)
+						for _, na := range resumeCP.Scheduler.NodeAttempts {
+							if na.GraphInstanceID == graphInstID && na.InputStateDigest == baseDigest && hasParallelFrame(na.ScheduleKey.IterationPath) {
+								for _, bID := range pg.BranchEntryNodes {
+									if na.NodeID == bID {
+										inBranches = true
+										break
+									}
+								}
+							}
+							if inBranches {
+								break
+							}
+						}
+					}
+					if inBranches {
+						pgCopy := *pg
+						resumingParallel = &pgCopy
+						break
+					}
+				}
+
+				// Detect if resuming inside a Collection region (item or selector active)
+				if resumingParallel == nil {
+					for _, col := range graphRec.Collections {
+						if !doneSet[col.Join] && (activeSet[col.Item] || activeSet[col.Selector]) {
+							currentNodeID = col.Selector
+							break
 						}
 					}
 				}
-				// Defense-in-depth: if crash happened after node.started before checkpoint.committed,
-				// recover the open attempt ID from the event stream after resumeCP.AfterSequence.
-				if !resumingAlreadyStarted && currentNodeID != "" {
-					if openID := e.findOpenNodeAttempt(rs.run.RunID, resumeCP.AfterSequence, graphInstID, currentNodeID); openID != "" {
-						resumingAttemptID = openID
-						resumingAlreadyStarted = true
+
+				if resumingParallel == nil && currentNodeID == "" && len(pos.ActiveNodeIDs) > 0 {
+					currentNodeID = pos.ActiveNodeIDs[0]
+				}
+
+				if resumingParallel == nil && currentNodeID != "" {
+					// Find matching non-terminal node attempt ID if any (preferring running/waiting_approval over ready)
+					for _, na := range resumeCP.Scheduler.NodeAttempts {
+						if na.GraphInstanceID == graphInstID && na.NodeID == currentNodeID {
+							if na.Status == "running" || na.Status == "waiting_approval" {
+								resumingAttemptID = na.NodeAttemptID
+								resumingAlreadyStarted = true
+								break
+							}
+							if na.Status == "ready" && resumingAttemptID == "" {
+								resumingAttemptID = na.NodeAttemptID
+								resumingAlreadyStarted = false
+							}
+						}
+					}
+					// Defense-in-depth: if crash happened after node.started before checkpoint.committed,
+					// recover the open attempt ID from the event stream after resumeCP.AfterSequence.
+					if !resumingAlreadyStarted {
+						if openID := e.findOpenNodeAttempt(rs.run.RunID, resumeCP.AfterSequence, graphInstID, currentNodeID); openID != "" {
+							resumingAttemptID = openID
+							resumingAlreadyStarted = true
+						}
 					}
 				}
 				resumed = true
@@ -363,7 +441,7 @@ func (e *Engine) executeGraphInstance(
 	if !resumed {
 		// Check if L2 crashed during the very first node before any checkpoint was ever committed.
 		var openGraphInstID string
-		if resumeCP == nil && rs.run.Durability == "L2" {
+		if resumeCP == nil && (rs.run.Durability == "L2" || rs.run.Durability == "L3") {
 			openGraphInstID = e.findOpenGraphInstance(rs.run.RunID, graphID, parentInstanceID)
 		}
 		if openGraphInstID != "" {
@@ -447,7 +525,7 @@ func (e *Engine) executeGraphInstance(
 		rs.run.LastEventID = evID
 		runSnap := rs.run
 		rs.mu.Unlock()
-		if err := e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{gsEv}, nil); err != nil {
+		if err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{gsEv}, nil); err != nil {
 			return graphOutcome{}, nil, err
 		}
 
@@ -483,6 +561,37 @@ func (e *Engine) executeGraphInstance(
 			stateJSON = inputJSON
 			currentNodeID = graphRec.Initialization.Node
 		}
+	}
+
+	// If resuming mid-Parallel region, finish remaining branches and Join before re-entering main loop.
+	if resumingParallel != nil {
+		pgRec := *resumingParallel
+		nextState, pgOutcome, pgPaused, pgErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, pgRec, nodeByID, nodeOrdByID, outEdges, stateJSON, resumeCP, true)
+		resumeCP = nil
+		if pgPaused != nil {
+			return graphOutcome{}, pgPaused, nil
+		}
+		if pgErr != nil {
+			return graphOutcome{}, nil, pgErr
+		}
+		if pgOutcome.Status != "succeeded" {
+			return e.completeGraph(rs, graphRec, graphInstID, pgOutcome), nil, nil
+		}
+		stateJSON = nextState
+		rs.mu.Lock()
+		rs.graphStates[graphInstID] = stateJSON
+		rs.mu.Unlock()
+		nextEdge := findMatchingEdge(outEdges[pgRec.JoinNode], "succeeded", "")
+		if nextEdge == nil {
+			return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
+				Status:  "failed",
+				Failure: &cap.FailureData{Kind: "bug", Code: "NO_SUCCESSOR_AFTER_JOIN", Message: "no outgoing edge after parallel join"},
+			}), nil, nil
+		}
+		if err := e.advanceAndCheckpointEdge(rs, graphRec, graphInstID, *nextEdge, nodeOrdByID[nextEdge.To], stateJSON); err != nil {
+			return graphOutcome{}, nil, err
+		}
+		currentNodeID = nextEdge.To
 	}
 
 	// Main deterministic step loop
@@ -527,7 +636,7 @@ func (e *Engine) executeGraphInstance(
 
 		// Handle Collection region triggered on selector node (WF-FLOW-005, WF-DSL-009)
 		if colRec, isColl := collBySelector[currentNodeID]; isColl {
-			nextState, colOutcome, paused, err := e.executeCollectionRegion(ctx, rs, graphRec, bound.Spec, graphInstID, colRec, stateJSON, resumeCP)
+			nextState, colOutcome, paused, err := e.executeCollectionRegion(ctx, rs, graphRec, bound.Spec, graphInstID, colRec, nodeOrdByID, stateJSON, resumeCP)
 			if paused != nil {
 				return graphOutcome{}, paused, nil
 			}
@@ -549,7 +658,7 @@ func (e *Engine) executeGraphInstance(
 					Failure: &cap.FailureData{Kind: "bug", Code: "NO_SUCCESSOR_AFTER_COLLECTION", Message: "no outgoing edge after collection join"},
 				}), nil, nil
 			}
-			if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, *nextEdge); err != nil {
+			if err := e.advanceAndCheckpointEdge(rs, graphRec, graphInstID, *nextEdge, nodeOrdByID[nextEdge.To], stateJSON); err != nil {
 				return graphOutcome{}, nil, err
 			}
 			currentNodeID = nextEdge.To
@@ -560,11 +669,12 @@ func (e *Engine) executeGraphInstance(
 		}
 
 		// Execute single node attempt
-		res, paused, err := e.executeSingleNode(ctx, rs, graphRec, bound.Spec, graphInstID, nodeRec, nodeOrdByID[nodeRec.NodeID], stateJSON, resumingAttemptID, resumingAlreadyStarted, nil, 0, resumeCP)
+		res, paused, err := e.executeSingleNode(ctx, rs, graphRec, bound.Spec, graphInstID, nodeRec, nodeOrdByID[nodeRec.NodeID], stateJSON, resumingAttemptID, resumingAlreadyStarted, nil, 0, nil, false, resumeCP)
 		resumingAttemptID = ""
 		resumingAlreadyStarted = false
 		resumeCP = nil
 		if paused != nil {
+			e.ensureWaitingApprovalStatus(rs, graphInstID, paused)
 			return graphOutcome{}, paused, nil
 		}
 		if err != nil {
@@ -590,18 +700,7 @@ func (e *Engine) executeGraphInstance(
 
 		// Check if this node is a Parallel region fork node (WF-FLOW-005)!
 		if pgRec, isFork := parallelByFork[currentNodeID]; isFork && res.Status == "succeeded" {
-			// Emit edge.traversed from fork -> each branch entry in declaration order
-			for _, brID := range pgRec.BranchEntryNodes {
-				for _, ed := range outEdges[currentNodeID] {
-					if ed.To == brID {
-						if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, ed); err != nil {
-							return graphOutcome{}, nil, err
-						}
-						break
-					}
-				}
-			}
-			nextState, pgOutcome, pgPaused, pgErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, pgRec, nodeByID, outEdges, stateJSON)
+			nextState, pgOutcome, pgPaused, pgErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, pgRec, nodeByID, nodeOrdByID, outEdges, stateJSON, nil, false)
 			if pgPaused != nil {
 				return graphOutcome{}, pgPaused, nil
 			}
@@ -623,7 +722,7 @@ func (e *Engine) executeGraphInstance(
 					Failure: &cap.FailureData{Kind: "bug", Code: "NO_SUCCESSOR_AFTER_JOIN", Message: "no outgoing edge after parallel join"},
 				}), nil, nil
 			}
-			if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, *nextEdge); err != nil {
+			if err := e.advanceAndCheckpointEdge(rs, graphRec, graphInstID, *nextEdge, nodeOrdByID[nextEdge.To], stateJSON); err != nil {
 				return graphOutcome{}, nil, err
 			}
 			currentNodeID = nextEdge.To
@@ -670,39 +769,7 @@ func (e *Engine) executeGraphInstance(
 		}
 
 		// WF-PERSIST-031: L2 checkpoint after node transition making successor ready
-		readyNow := canon.FormatTimestamp(e.clock.Now().UTC())
-		nextAttemptID := e.uuids.NewUUIDv7()
-		rs.mu.Lock()
-		rs.activeNodes[graphInstID] = map[string]bool{nextEdge.To: true}
-		nextKeyStr := graphInstID + "|" + nextEdge.To
-		rs.attemptCounts[nextKeyStr]++
-		nextAttemptNum := rs.attemptCounts[nextKeyStr]
-		nextSchedKey := buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeOrdByID[nextEdge.To], nextAttemptNum)
-		dlCopy := rs.run.DeadlineAt
-		rs.readyWork[nextKeyStr] = store.ReadyWorkItem{
-			NodeAttemptID:   nextAttemptID,
-			GraphInstanceID: graphInstID,
-			NodeID:          nextEdge.To,
-			ScheduleKey:     nextSchedKey,
-			EligibleAt:      readyNow,
-		}
-		rs.nodeAttempts[nextAttemptID] = store.NodeAttemptSnap{
-			NodeAttemptID:    nextAttemptID,
-			GraphInstanceID:  graphInstID,
-			GraphID:          graphRec.GraphID,
-			NodeID:           nextEdge.To,
-			AttemptNumber:    nextAttemptNum,
-			Status:           "ready",
-			ScheduleKey:      nextSchedKey,
-			AcceptedAt:       readyNow,
-			DeadlineAt:       &dlCopy,
-			InputStateDigest: canon.DigestBytes(stateJSON),
-		}
-		rs.mu.Unlock()
-		if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, *nextEdge); err != nil {
-			return graphOutcome{}, nil, err
-		}
-		if err := e.commitCheckpoint(rs); err != nil {
+		if err := e.advanceAndCheckpointEdge(rs, graphRec, graphInstID, *nextEdge, nodeOrdByID[nextEdge.To], stateJSON); err != nil {
 			return graphOutcome{}, nil, err
 		}
 		currentNodeID = nextEdge.To
@@ -735,6 +802,8 @@ func (e *Engine) executeSingleNode(
 	alreadyStarted bool,
 	scopeGuard *concurrentScopeGuard,
 	branchOrd int,
+	iterPath []store.IterationFrame,
+	concurrentRegion bool,
 	resumeCP *store.Checkpoint,
 ) (nodeStepResult, *errApprovalPaused, error) {
 	shortName := manifest.NodeShortName(nodeRec.NodeID)
@@ -760,13 +829,18 @@ func (e *Engine) executeSingleNode(
 	if !isResumingAttempt {
 		rs.mu.Lock()
 		if nodeAttemptID == "" {
-			if rw, ok := rs.readyWork[readyKey]; ok && rw.NodeAttemptID != "" {
-				nodeAttemptID = rw.NodeAttemptID
-			} else {
+			if !concurrentRegion {
+				if rw, ok := rs.readyWork[readyKey]; ok && rw.NodeAttemptID != "" {
+					nodeAttemptID = rw.NodeAttemptID
+				}
+			}
+			if nodeAttemptID == "" {
 				nodeAttemptID = e.uuids.NewUUIDv7()
 			}
 		}
-		delete(rs.readyWork, readyKey)
+		if !concurrentRegion {
+			delete(rs.readyWork, readyKey)
+		}
 
 		if e.clock.Now().UTC().After(rs.deadline) {
 			rs.mu.Unlock()
@@ -783,7 +857,14 @@ func (e *Engine) executeSingleNode(
 			}, nil, nil
 		}
 		rs.run.BudgetUsed.TransitionsUsed++
-		rs.activeNodes[graphInstID] = map[string]bool{nodeRec.NodeID: true}
+		if concurrentRegion {
+			if rs.activeNodes[graphInstID] == nil {
+				rs.activeNodes[graphInstID] = map[string]bool{}
+			}
+			rs.activeNodes[graphInstID][nodeRec.NodeID] = true
+		} else {
+			rs.activeNodes[graphInstID] = map[string]bool{nodeRec.NodeID: true}
+		}
 
 		var attemptNum int64
 		var acceptedAt string
@@ -792,11 +873,14 @@ func (e *Engine) executeSingleNode(
 			attemptNum = prevSnap.AttemptNumber
 			acceptedAt = prevSnap.AcceptedAt
 			schedKey = prevSnap.ScheduleKey
+			if len(iterPath) > 0 {
+				schedKey.IterationPath = append([]store.IterationFrame(nil), iterPath...)
+			}
 		} else {
 			rs.attemptCounts[readyKey]++
 			attemptNum = rs.attemptCounts[readyKey]
 			acceptedAt = nowStr
-			schedKey = buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeDeclOrd, attemptNum)
+			schedKey = buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeDeclOrd, attemptNum, iterPath)
 		}
 		dlCopy := rs.run.DeadlineAt
 		rs.nodeAttempts[nodeAttemptID] = store.NodeAttemptSnap{
@@ -861,17 +945,27 @@ func (e *Engine) executeSingleNode(
 		}
 		rs.run.LastEventID = evSID
 		runSnap := rs.run
-		err := e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{readyEv, startEv}, nil)
+		err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, startEv}, nil)
 		rs.mu.Unlock()
 		if err != nil {
 			return nodeStepResult{}, nil, err
 		}
 	} else {
 		rs.mu.Lock()
-		delete(rs.readyWork, readyKey)
-		rs.activeNodes[graphInstID] = map[string]bool{nodeRec.NodeID: true}
+		if !concurrentRegion {
+			delete(rs.readyWork, readyKey)
+			rs.activeNodes[graphInstID] = map[string]bool{nodeRec.NodeID: true}
+		} else {
+			if rs.activeNodes[graphInstID] == nil {
+				rs.activeNodes[graphInstID] = map[string]bool{}
+			}
+			rs.activeNodes[graphInstID][nodeRec.NodeID] = true
+		}
 		if na, ok := rs.nodeAttempts[nodeAttemptID]; ok {
 			na.Status = "running"
+			if len(iterPath) > 0 && len(na.ScheduleKey.IterationPath) == 0 {
+				na.ScheduleKey.IterationPath = append([]store.IterationFrame(nil), iterPath...)
+			}
 			rs.nodeAttempts[nodeAttemptID] = na
 		} else {
 			rs.attemptCounts[readyKey]++
@@ -884,7 +978,7 @@ func (e *Engine) executeSingleNode(
 				NodeID:           nodeRec.NodeID,
 				AttemptNumber:    attemptNum,
 				Status:           "running",
-				ScheduleKey:      buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeDeclOrd, attemptNum),
+				ScheduleKey:      buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeDeclOrd, attemptNum, iterPath),
 				AcceptedAt:       nowStr,
 				StartedAt:        nowStr,
 				DeadlineAt:       &dlCopy,
@@ -1061,14 +1155,30 @@ func (e *Engine) executeSingleNode(
 		rs.doneNodes[graphInstID] = map[string]bool{}
 	}
 	rs.doneNodes[graphInstID][nodeRec.NodeID] = true
+	if concurrentRegion {
+		delete(rs.activeNodes[graphInstID], nodeRec.NodeID)
+	}
 	if na, ok := rs.nodeAttempts[nodeAttemptID]; ok {
 		na.Status = result.Status
 		na.CompletedAt = doneNow
-		na.Failure = result.Failure
+		if result.Status == "succeeded" || result.Status == "partially_completed" {
+			if len(result.StateJSON) > 0 {
+				na.ResultState = e.buildStateSnapshot(graphRec, result.StateJSON)
+			} else if len(inputOrStateJSON) > 0 && nodeRec.Kind != "finish" {
+				na.ResultState = e.buildStateSnapshot(graphRec, inputOrStateJSON)
+			}
+		} else {
+			na.ResultState = nil
+		}
+		if result.Status == "failed" || result.Status == "partially_completed" || result.Status == "outcome_unknown" {
+			na.Failure = result.Failure
+		} else {
+			na.Failure = nil
+		}
 		rs.nodeAttempts[nodeAttemptID] = na
 	}
 	runSnap := rs.run
-	err := e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{compEv}, nil)
+	err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{compEv}, nil)
 	rs.mu.Unlock()
 
 	if err != nil {
@@ -1206,30 +1316,33 @@ func (e *Engine) handleWorkflowApprovalGate(
 	prevStatus := rs.run.Status
 	rs.run.Status = "waiting_approval"
 	rs.pendingApps[apID] = true
-	seq2, cause2 := rs.nextSeqLocked()
-	scEvID := e.uuids.NewUUIDv7()
-	scEv := store.EventEnvelope{
-		SchemaVersion:    wayfoundry.SpecVersion,
-		EventID:          scEvID,
-		RunID:            rs.run.RunID,
-		Sequence:         seq2,
-		OccurredAt:       reqAt,
-		Type:             "run.status_changed",
-		Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
-		Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
-		Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": rs.run.AttemptID},
-		CausationEventID: cause2,
-		CorrelationID:    rs.run.CorrelationID,
-		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	approvalEvs := []store.EventEnvelope{apEv}
+	if prevStatus != "waiting_approval" {
+		seq2, cause2 := rs.nextSeqLocked()
+		scEvID := e.uuids.NewUUIDv7()
+		scEv := store.EventEnvelope{
+			SchemaVersion:    wayfoundry.SpecVersion,
+			EventID:          scEvID,
+			RunID:            rs.run.RunID,
+			Sequence:         seq2,
+			OccurredAt:       reqAt,
+			Type:             "run.status_changed",
+			Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
+			Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
+			Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": rs.run.AttemptID},
+			CausationEventID: cause2,
+			CorrelationID:    rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		}
+		rs.run.LastEventID = scEvID
+		approvalEvs = append(approvalEvs, scEv)
 	}
-	rs.run.LastEventID = scEvID
 	if na, ok := rs.nodeAttempts[nodeAttemptID]; ok {
 		na.Status = "waiting_approval"
 		rs.nodeAttempts[nodeAttemptID] = na
 	}
 	rs.graphStatuses[graphInstID] = "waiting_approval"
 	runSnap := rs.run
-	rs.mu.Unlock()
 
 	apRec := store.ApprovalRecord{
 		SchemaVersion:       wayfoundry.SpecVersion,
@@ -1263,14 +1376,17 @@ func (e *Engine) handleWorkflowApprovalGate(
 		IsWorkflowGate: true,
 	}
 
-	if err := e.store.CreateApproval(apRec, e.store.OwnerEpoch(), []store.EventEnvelope{apEv, scEv}, &runSnap, nil); err != nil {
-		return nodeStepResult{}, nil, err
+	createErr := e.store.CreateApproval(apRec, rs.ownerEpoch, approvalEvs, &runSnap, nil)
+	rs.mu.Unlock()
+	if createErr != nil {
+		return nodeStepResult{}, nil, createErr
 	}
 	_ = e.commitCheckpoint(rs)
-	return nodeStepResult{}, &errApprovalPaused{ApprovalID: apID}, nil
+	return nodeStepResult{}, &errApprovalPaused{ApprovalID: apID, ApprovalIDs: []string{apID}}, nil
 }
 
 // executeParallelRegion runs isolated branches concurrently (bounded by run concurrency),
+// persists per-branch completion states in L2 checkpoints so settled branches are never re-executed on resume,
 // proves disjoint scopes for mutating branches, and calls Join in declaration order (WF-FLOW-005, WF-DSL-011, WF-SCHEDULE-003).
 func (e *Engine) executeParallelRegion(
 	ctx context.Context,
@@ -1280,9 +1396,38 @@ func (e *Engine) executeParallelRegion(
 	graphInstID string,
 	pgRec manifest.ParallelGroupRecord,
 	nodeByID map[string]manifest.NodeRecord,
+	nodeOrdByID map[string]int64,
 	outEdges map[string][]manifest.EdgeRecord,
 	baseStateJSON []byte,
+	resumeCP *store.Checkpoint,
+	isResume bool,
 ) ([]byte, graphOutcome, *errApprovalPaused, error) {
+	baseDigest := canon.DigestBytes(baseStateJSON)
+
+	if !isResume {
+		// Emit edge.traversed from fork -> each branch entry in declaration order
+		for _, brID := range pgRec.BranchEntryNodes {
+			for _, ed := range outEdges[pgRec.ForkNode] {
+				if ed.To == brID {
+					if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, ed); err != nil {
+						return nil, graphOutcome{}, nil, err
+					}
+					break
+				}
+			}
+		}
+		rs.mu.Lock()
+		active := make(map[string]bool, len(pgRec.BranchEntryNodes))
+		for _, brID := range pgRec.BranchEntryNodes {
+			active[brID] = true
+		}
+		rs.activeNodes[graphInstID] = active
+		rs.mu.Unlock()
+		if err := e.commitCheckpoint(rs); err != nil {
+			return nil, graphOutcome{}, nil, err
+		}
+	}
+
 	guard := &concurrentScopeGuard{
 		allowMutate:  pgRec.EffectMode == "declared_independent",
 		branchScopes: make(map[int][]string),
@@ -1290,28 +1435,92 @@ func (e *Engine) executeParallelRegion(
 
 	n := len(pgRec.BranchEntryNodes)
 	results := make([]cap.BranchExecInput, n)
+	settled := make([]bool, n)
+	resumeAttemptIDs := make([]string, n)
+	resumeStarted := make([]bool, n)
+
+	// On resume, restore already-settled branches from checkpoint NodeAttempts and rehydrate disjoint scope guard.
+	if isResume && resumeCP != nil {
+		var ops []store.OperationRecord
+		opsLoaded := false
+		for i, branchNodeID := range pgRec.BranchEntryNodes {
+			var matched *store.NodeAttemptSnap
+			for j := range resumeCP.Scheduler.NodeAttempts {
+				na := &resumeCP.Scheduler.NodeAttempts[j]
+				if na.GraphInstanceID == graphInstID &&
+					na.NodeID == branchNodeID &&
+					na.InputStateDigest == baseDigest &&
+					hasParallelOrdinal(na.ScheduleKey.IterationPath, int64(i)) {
+					if matched == nil || na.AttemptNumber >= matched.AttemptNumber {
+						matched = na
+					}
+				}
+			}
+			if matched != nil && isTerminalNodeStatus(matched.Status) {
+				stateBytes := restoreBranchStateJSON(matched.ResultState)
+				results[i] = cap.BranchExecInput{
+					Ordinal:   i,
+					Key:       manifest.NodeShortName(branchNodeID),
+					Status:    matched.Status,
+					StateJSON: stateBytes,
+					HasState:  matched.Status == "succeeded" && len(stateBytes) > 0,
+					Failure:   matched.Failure,
+				}
+				settled[i] = true
+				if !opsLoaded {
+					ops, _ = e.store.ListOperations(rs.run.RunID)
+					opsLoaded = true
+				}
+				rehydrateBranchScopes(guard, i, matched.NodeAttemptID, ops)
+				rs.mu.Lock()
+				delete(rs.activeNodes[graphInstID], branchNodeID)
+				rs.mu.Unlock()
+				continue
+			}
+			if matched != nil && (matched.Status == "running" || matched.Status == "waiting_approval") {
+				resumeAttemptIDs[i] = matched.NodeAttemptID
+				resumeStarted[i] = true
+			} else if matched != nil && matched.Status == "ready" {
+				resumeAttemptIDs[i] = matched.NodeAttemptID
+				resumeStarted[i] = false
+			} else if openID := e.findOpenNodeAttempt(rs.run.RunID, resumeCP.AfterSequence, graphInstID, branchNodeID); openID != "" {
+				resumeAttemptIDs[i] = openID
+				resumeStarted[i] = true
+			}
+		}
+	}
+
 	var pausedList []*errApprovalPaused
 	var errList []error
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 
 	for i, branchNodeID := range pgRec.BranchEntryNodes {
+		if settled[i] {
+			continue
+		}
 		wg.Add(1)
 		go func(idx int, bNodeID string) {
 			defer wg.Done()
 			bRec := nodeByID[bNodeID]
+			ord := int64(idx)
+			iterPath := []store.IterationFrame{{Kind: "parallel", Ordinal: &ord}}
 			// Isolated copy of base state (WF-STATE-005)
 			baseCopy := make([]byte, len(baseStateJSON))
 			copy(baseCopy, baseStateJSON)
-			res, paused, err := e.executeSingleNode(ctx, rs, graphRec, graphSpec, graphInstID, bRec, int64(idx), baseCopy, "", false, guard, idx, nil)
+			res, paused, err := e.executeSingleNode(
+				ctx, rs, graphRec, graphSpec, graphInstID, bRec, nodeOrdByID[bNodeID],
+				baseCopy, resumeAttemptIDs[idx], resumeStarted[idx], guard, idx, iterPath, true, resumeCP,
+			)
 			mu.Lock()
-			defer mu.Unlock()
 			if paused != nil {
 				pausedList = append(pausedList, paused)
+				mu.Unlock()
 				return
 			}
 			if err != nil {
 				errList = append(errList, err)
+				mu.Unlock()
 				return
 			}
 			results[idx] = cap.BranchExecInput{
@@ -1322,12 +1531,21 @@ func (e *Engine) executeParallelRegion(
 				HasState:  res.Status == "succeeded" && len(res.StateJSON) > 0,
 				Failure:   res.Failure,
 			}
+			mu.Unlock()
+			// Persist settled branch immediately so a later sibling pause/crash never re-executes this branch.
+			if cpErr := e.commitCheckpoint(rs); cpErr != nil {
+				mu.Lock()
+				errList = append(errList, cpErr)
+				mu.Unlock()
+			}
 		}(i, branchNodeID)
 	}
 	wg.Wait()
 
 	if len(pausedList) > 0 {
-		return nil, graphOutcome{}, pausedList[0], nil
+		merged := mergeApprovalPaused(pausedList)
+		e.ensureWaitingApprovalStatus(rs, graphInstID, merged)
+		return nil, graphOutcome{}, merged, nil
 	}
 	if len(errList) > 0 {
 		return nil, graphOutcome{}, nil, errList[0]
@@ -1347,7 +1565,14 @@ func (e *Engine) executeParallelRegion(
 	return e.executeJoinNode(ctx, rs, graphRec, graphSpec, graphInstID, nodeByID[pgRec.JoinNode], baseStateJSON, results)
 }
 
-// executeCollectionRegion evaluates selector, validates all keys nonempty & unique before starting any item,
+type persistedCollectionItem struct {
+	Index int             `json:"index"`
+	Key   string          `json:"key"`
+	Item  json.RawMessage `json:"item"`
+}
+
+// executeCollectionRegion evaluates selector (or restores recorded items on resume), validates all keys nonempty & unique
+// before starting any item, checkpoints per-item results so settled items are never re-executed on resume,
 // runs isolated item handlers concurrently, and joins in selector order (WF-FLOW-005, WF-DSL-009, WF-AUTHOR-020..021).
 func (e *Engine) executeCollectionRegion(
 	ctx context.Context,
@@ -1356,8 +1581,9 @@ func (e *Engine) executeCollectionRegion(
 	graphSpec cap.GraphExecSpec,
 	graphInstID string,
 	colRec manifest.CollectionRecord,
+	nodeOrdByID map[string]int64,
 	baseStateJSON []byte,
-	_ *store.Checkpoint,
+	resumeCP *store.Checkpoint,
 ) ([]byte, graphOutcome, *errApprovalPaused, error) {
 	colSpec, ok := graphSpec.Collections[colRec.CollectionID]
 	if !ok {
@@ -1371,43 +1597,126 @@ func (e *Engine) executeCollectionRegion(
 	selNode := nodeByID[colRec.Selector]
 	itemNode := nodeByID[colRec.Item]
 	joinNode := nodeByID[colRec.Join]
+	baseDigest := canon.DigestBytes(baseStateJSON)
 
-	nctxSel := &nodeCtx{
-		ctx: ctx, eng: e, rs: rs, graphRec: graphRec, nodeRec: selNode,
-		graphInstanceID: graphInstID, nodeAttemptID: e.uuids.NewUUIDv7(),
+	var items [][]byte
+	var keys []string
+	selectorRestored := false
+
+	// Check if selector already settled in checkpoint so we never re-run RunSelect on resume.
+	if resumeCP != nil {
+		for j := len(resumeCP.Scheduler.NodeAttempts) - 1; j >= 0; j-- {
+			na := &resumeCP.Scheduler.NodeAttempts[j]
+			if na.GraphInstanceID == graphInstID &&
+				na.NodeID == colRec.Selector &&
+				na.InputStateDigest == baseDigest &&
+				na.Status == "succeeded" &&
+				na.ResultState != nil {
+				rawList, merr := json.Marshal(na.ResultState.Value)
+				if merr == nil {
+					var persisted []persistedCollectionItem
+					if uerr := json.Unmarshal(rawList, &persisted); uerr == nil {
+						items = make([][]byte, len(persisted))
+						keys = make([]string, len(persisted))
+						for idx, pi := range persisted {
+							items[idx] = []byte(pi.Item)
+							keys[idx] = pi.Key
+						}
+						selectorRestored = true
+						break
+					}
+				}
+			}
+		}
 	}
 
-	items, err := colSpec.RunSelect(nctxSel, baseStateJSON)
-	if err != nil {
-		r := interpretHandlerError(err, false)
-		return nil, graphOutcome{Status: r.Status, Failure: r.Failure}, nil, nil
-	}
-	if int64(len(items)) > colRec.MaxItems {
-		return nil, graphOutcome{
-			Status:  "failed",
-			Failure: &cap.FailureData{Kind: "validation", Code: "COLLECTION_MAX_EXCEEDED", Message: fmt.Sprintf("collection %q returned %d items > max %d", colRec.CollectionID, len(items), colRec.MaxItems)},
-		}, nil, nil
-	}
+	if !selectorRestored {
+		selAttemptID := e.uuids.NewUUIDv7()
+		selNow := canon.FormatTimestamp(e.clock.Now().UTC())
+		nctxSel := &nodeCtx{
+			ctx: ctx, eng: e, rs: rs, graphRec: graphRec, nodeRec: selNode,
+			graphInstanceID: graphInstID, nodeAttemptID: selAttemptID,
+		}
 
-	// Validate ALL keys nonempty and unique BEFORE starting any item (WF-DSL-009, WF-AUTHOR-020)
-	keys := make([]string, len(items))
-	seenKeys := make(map[string]bool, len(items))
-	for i, it := range items {
-		k, kerr := colSpec.RunKey(it)
-		if kerr != nil || k == "" {
+		var selErr error
+		items, selErr = colSpec.RunSelect(nctxSel, baseStateJSON)
+		if selErr != nil {
+			r := interpretHandlerError(selErr, false)
+			return nil, graphOutcome{Status: r.Status, Failure: r.Failure}, nil, nil
+		}
+		if int64(len(items)) > colRec.MaxItems {
 			return nil, graphOutcome{
 				Status:  "failed",
-				Failure: &cap.FailureData{Kind: "validation", Code: "COLLECTION_INVALID_KEY", Message: fmt.Sprintf("collection %q item %d has empty or invalid key", colRec.CollectionID, i)},
+				Failure: &cap.FailureData{Kind: "validation", Code: "COLLECTION_MAX_EXCEEDED", Message: fmt.Sprintf("collection %q returned %d items > max %d", colRec.CollectionID, len(items), colRec.MaxItems)},
 			}, nil, nil
 		}
-		if seenKeys[k] {
-			return nil, graphOutcome{
-				Status:  "failed",
-				Failure: &cap.FailureData{Kind: "validation", Code: "COLLECTION_DUPLICATE_KEY", Message: fmt.Sprintf("collection %q has duplicate key %q", colRec.CollectionID, k)},
-			}, nil, nil
+
+		// Validate ALL keys nonempty and unique BEFORE starting any item (WF-DSL-009, WF-AUTHOR-020)
+		keys = make([]string, len(items))
+		seenKeys := make(map[string]bool, len(items))
+		persisted := make([]persistedCollectionItem, len(items))
+		for i, it := range items {
+			k, kerr := colSpec.RunKey(it)
+			if kerr != nil || k == "" {
+				return nil, graphOutcome{
+					Status:  "failed",
+					Failure: &cap.FailureData{Kind: "validation", Code: "COLLECTION_INVALID_KEY", Message: fmt.Sprintf("collection %q item %d has empty or invalid key", colRec.CollectionID, i)},
+				}, nil, nil
+			}
+			if seenKeys[k] {
+				return nil, graphOutcome{
+					Status:  "failed",
+					Failure: &cap.FailureData{Kind: "validation", Code: "COLLECTION_DUPLICATE_KEY", Message: fmt.Sprintf("collection %q has duplicate key %q", colRec.CollectionID, k)},
+				}, nil, nil
+			}
+			seenKeys[k] = true
+			keys[i] = k
+			_, canonIt, derr := canon.DigestRawJSON(it)
+			if derr != nil {
+				canonIt = it
+			}
+			persisted[i] = persistedCollectionItem{
+				Index: i,
+				Key:   k,
+				Item:  json.RawMessage(canonIt),
+			}
 		}
-		seenKeys[k] = true
-		keys[i] = k
+
+		persistedBytes, _ := json.Marshal(persisted)
+		selDoneNow := canon.FormatTimestamp(e.clock.Now().UTC())
+		rs.mu.Lock()
+		selKey := graphInstID + "|" + colRec.Selector
+		rs.attemptCounts[selKey]++
+		selAttemptNum := rs.attemptCounts[selKey]
+		dlCopy := rs.run.DeadlineAt
+		rs.nodeAttempts[selAttemptID] = store.NodeAttemptSnap{
+			NodeAttemptID:    selAttemptID,
+			GraphInstanceID:  graphInstID,
+			GraphID:          graphRec.GraphID,
+			NodeID:           colRec.Selector,
+			AttemptNumber:    selAttemptNum,
+			Status:           "succeeded",
+			ScheduleKey:      buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeOrdByID[colRec.Selector], selAttemptNum, nil),
+			AcceptedAt:       selNow,
+			StartedAt:        selNow,
+			CompletedAt:      selDoneNow,
+			DeadlineAt:       &dlCopy,
+			InputStateDigest: baseDigest,
+			ResultState:      e.buildStateSnapshot(graphRec, persistedBytes),
+		}
+		if rs.doneNodes[graphInstID] == nil {
+			rs.doneNodes[graphInstID] = map[string]bool{}
+		}
+		rs.doneNodes[graphInstID][colRec.Selector] = true
+		if len(items) > 0 {
+			rs.activeNodes[graphInstID] = map[string]bool{colRec.Item: true}
+		}
+		rs.mu.Unlock()
+		if len(items) > 0 {
+			if err := e.commitCheckpoint(rs); err != nil {
+				return nil, graphOutcome{}, nil, err
+			}
+		}
 	}
 
 	// Empty collection proceeds directly to join (WF-DSL-009, WF-AUTHOR-021)
@@ -1417,32 +1726,164 @@ func (e *Engine) executeCollectionRegion(
 			allowMutate:  colRec.EffectMode == "declared_independent",
 			branchScopes: make(map[int][]string),
 		}
+		settled := make([]bool, len(items))
+		resumeItemAttemptIDs := make([]string, len(items))
+		resumeItemStarted := make([]bool, len(items))
+
+		if resumeCP != nil {
+			var ops []store.OperationRecord
+			opsLoaded := false
+			for i := range items {
+				var matched *store.NodeAttemptSnap
+				for j := range resumeCP.Scheduler.NodeAttempts {
+					na := &resumeCP.Scheduler.NodeAttempts[j]
+					if na.GraphInstanceID == graphInstID &&
+						na.NodeID == colRec.Item &&
+						na.InputStateDigest == baseDigest &&
+						hasForeachFrame(na.ScheduleKey.IterationPath, keys[i], int64(i)) {
+						if matched == nil || na.AttemptNumber >= matched.AttemptNumber {
+							matched = na
+						}
+					}
+				}
+				if matched != nil && isTerminalNodeStatus(matched.Status) {
+					stateBytes := restoreBranchStateJSON(matched.ResultState)
+					branchResults[i] = cap.BranchExecInput{
+						Ordinal:   i,
+						Key:       keys[i],
+						Status:    matched.Status,
+						StateJSON: stateBytes,
+						HasState:  matched.Status == "succeeded" && len(stateBytes) > 0,
+						Failure:   matched.Failure,
+					}
+					settled[i] = true
+					if !opsLoaded {
+						ops, _ = e.store.ListOperations(rs.run.RunID)
+						opsLoaded = true
+					}
+					rehydrateBranchScopes(guard, i, matched.NodeAttemptID, ops)
+					continue
+				}
+				if matched != nil && (matched.Status == "running" || matched.Status == "waiting_approval") {
+					resumeItemAttemptIDs[i] = matched.NodeAttemptID
+					resumeItemStarted[i] = true
+				}
+			}
+		}
+
 		var mu sync.Mutex
 		var wg sync.WaitGroup
-		var pausedOut *errApprovalPaused
-		var fatalErr error
+		var pausedList []*errApprovalPaused
+		var errList []error
 
 		for i := range items {
+			if settled[i] {
+				continue
+			}
 			wg.Add(1)
 			go func(idx int) {
 				defer wg.Done()
 				rs.sem <- struct{}{}
 				defer func() { <-rs.sem }()
 
-				attemptID := e.uuids.NewUUIDv7()
-				rs.mu.Lock()
-				if rs.run.BudgetUsed.TransitionsUsed >= rs.run.Limits.Transitions {
-					rs.mu.Unlock()
-					mu.Lock()
-					branchResults[idx] = cap.BranchExecInput{
-						Ordinal: idx, Key: keys[idx], Status: "failed",
-						Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "TRANSITIONS_EXHAUSTED", Message: "transition budget exhausted"},
+				idx64 := int64(idx)
+				iterPath := []store.IterationFrame{{Kind: "foreach", Key: keys[idx], Index: &idx64}}
+				isResumingItem := resumeItemAttemptIDs[idx] != "" && resumeItemStarted[idx]
+				attemptID := resumeItemAttemptIDs[idx]
+				itemNow := canon.FormatTimestamp(e.clock.Now().UTC())
+
+				if !isResumingItem {
+					if attemptID == "" {
+						attemptID = e.uuids.NewUUIDv7()
 					}
-					mu.Unlock()
-					return
+					rs.mu.Lock()
+					if rs.run.BudgetUsed.TransitionsUsed >= rs.run.Limits.Transitions {
+						rs.mu.Unlock()
+						mu.Lock()
+						branchResults[idx] = cap.BranchExecInput{
+							Ordinal: idx, Key: keys[idx], Status: "failed",
+							Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "TRANSITIONS_EXHAUSTED", Message: "transition budget exhausted"},
+						}
+						mu.Unlock()
+						return
+					}
+					rs.run.BudgetUsed.TransitionsUsed++
+					itemCountKey := fmt.Sprintf("%s|%s|foreach:%d:%s", graphInstID, colRec.Item, idx, keys[idx])
+					rs.attemptCounts[itemCountKey]++
+					attemptNum := rs.attemptCounts[itemCountKey]
+					dlCopy := rs.run.DeadlineAt
+					if rs.activeNodes[graphInstID] == nil {
+						rs.activeNodes[graphInstID] = map[string]bool{}
+					}
+					rs.activeNodes[graphInstID][colRec.Item] = true
+					rs.nodeAttempts[attemptID] = store.NodeAttemptSnap{
+						NodeAttemptID:    attemptID,
+						GraphInstanceID:  graphInstID,
+						GraphID:          graphRec.GraphID,
+						NodeID:           colRec.Item,
+						AttemptNumber:    attemptNum,
+						Status:           "running",
+						ScheduleKey:      buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nodeOrdByID[colRec.Item], attemptNum, iterPath),
+						AcceptedAt:       itemNow,
+						StartedAt:        itemNow,
+						DeadlineAt:       &dlCopy,
+						InputStateDigest: baseDigest,
+					}
+					seqR, causeR := rs.nextSeqLocked()
+					evRID := e.uuids.NewUUIDv7()
+					readyEv := store.EventEnvelope{
+						SchemaVersion:    wayfoundry.SpecVersion,
+						EventID:          evRID,
+						RunID:            rs.run.RunID,
+						Sequence:         seqR,
+						OccurredAt:       itemNow,
+						Type:             "node.ready",
+						Subject:          store.EventSubject{Kind: "node", ID: colRec.Item},
+						Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: colRec.Item, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
+						Data:             map[string]any{"status": "ready"},
+						CausationEventID: causeR,
+						CorrelationID:    rs.run.CorrelationID,
+						Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+					}
+					rs.run.LastEventID = evRID
+					seqS, causeS := rs.nextSeqLocked()
+					evSID := e.uuids.NewUUIDv7()
+					startEv := store.EventEnvelope{
+						SchemaVersion:    wayfoundry.SpecVersion,
+						EventID:          evSID,
+						RunID:            rs.run.RunID,
+						Sequence:         seqS,
+						OccurredAt:       itemNow,
+						Type:             "node.started",
+						Subject:          store.EventSubject{Kind: "node", ID: colRec.Item},
+						Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: colRec.Item, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
+						Data:             map[string]any{"status": "running"},
+						CausationEventID: causeS,
+						CorrelationID:    rs.run.CorrelationID,
+						Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+					}
+					rs.run.LastEventID = evSID
+					runSnap := rs.run
+					serr := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, startEv}, nil)
+					rs.mu.Unlock()
+					if serr != nil {
+						mu.Lock()
+						errList = append(errList, serr)
+						mu.Unlock()
+						return
+					}
+				} else {
+					rs.mu.Lock()
+					if rs.activeNodes[graphInstID] == nil {
+						rs.activeNodes[graphInstID] = map[string]bool{}
+					}
+					rs.activeNodes[graphInstID][colRec.Item] = true
+					if na, ok := rs.nodeAttempts[attemptID]; ok {
+						na.Status = "running"
+						rs.nodeAttempts[attemptID] = na
+					}
+					rs.mu.Unlock()
 				}
-				rs.run.BudgetUsed.TransitionsUsed++
-				rs.mu.Unlock()
 
 				baseCopy := make([]byte, len(baseStateJSON))
 				copy(baseCopy, baseStateJSON)
@@ -1459,39 +1900,113 @@ func (e *Engine) executeCollectionRegion(
 				outBytes, ierr := safeCall(func() ([]byte, error) {
 					return colSpec.RunItem(itemCtx, baseCopy, items[idx], keys[idx], idx)
 				})
-				mu.Lock()
-				defer mu.Unlock()
+				if itemCtx.crashErr != nil {
+					mu.Lock()
+					errList = append(errList, itemCtx.crashErr)
+					mu.Unlock()
+					return
+				}
 				if itemCtx.pausedApproval != nil {
-					pausedOut = itemCtx.pausedApproval
+					mu.Lock()
+					pausedList = append(pausedList, itemCtx.pausedApproval)
+					mu.Unlock()
 					return
 				}
+				var res nodeStepResult
 				if ierr != nil {
-					r := interpretHandlerError(ierr, false)
-					branchResults[idx] = cap.BranchExecInput{
-						Ordinal: idx, Key: keys[idx], Status: r.Status, Failure: r.Failure,
-					}
+					res = interpretHandlerError(ierr, false)
+				} else {
+					res = e.validateAndWrapState(graphRec.StateSchema, outBytes)
+				}
+
+				if ferr := e.triggerFault("before_node_commit"); ferr != nil {
+					mu.Lock()
+					errList = append(errList, ferr)
+					mu.Unlock()
 					return
 				}
-				vr := e.validateAndWrapState(graphRec.StateSchema, outBytes)
+
+				doneNow := canon.FormatTimestamp(e.clock.Now().UTC())
+				rs.mu.Lock()
+				seqC, causeC := rs.nextSeqLocked()
+				evCID := e.uuids.NewUUIDv7()
+				compData := map[string]any{"status": res.Status}
+				if res.Failure != nil {
+					res.Failure.Message, _ = canon.RedactString(res.Failure.Message)
+					compData["failure"] = res.Failure
+				}
+				compEv := store.EventEnvelope{
+					SchemaVersion:    wayfoundry.SpecVersion,
+					EventID:          evCID,
+					RunID:            rs.run.RunID,
+					Sequence:         seqC,
+					OccurredAt:       doneNow,
+					Type:             "node.completed",
+					Subject:          store.EventSubject{Kind: "node", ID: colRec.Item},
+					Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: colRec.Item, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
+					Data:             compData,
+					CausationEventID: causeC,
+					CorrelationID:    rs.run.CorrelationID,
+					Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+				}
+				rs.run.LastEventID = evCID
+				if na, ok := rs.nodeAttempts[attemptID]; ok {
+					na.Status = res.Status
+					na.CompletedAt = doneNow
+					if (res.Status == "succeeded" || res.Status == "partially_completed") && len(res.StateJSON) > 0 {
+						na.ResultState = e.buildStateSnapshot(graphRec, res.StateJSON)
+					} else {
+						na.ResultState = nil
+					}
+					if res.Status == "failed" || res.Status == "partially_completed" || res.Status == "outcome_unknown" {
+						na.Failure = res.Failure
+					} else {
+						na.Failure = nil
+					}
+					rs.nodeAttempts[attemptID] = na
+				}
+				runSnap := rs.run
+				cerr := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{compEv}, nil)
+				rs.mu.Unlock()
+				if cerr != nil {
+					mu.Lock()
+					errList = append(errList, cerr)
+					mu.Unlock()
+					return
+				}
+
+				mu.Lock()
 				branchResults[idx] = cap.BranchExecInput{
 					Ordinal:   idx,
 					Key:       keys[idx],
-					Status:    vr.Status,
-					StateJSON: vr.StateJSON,
-					HasState:  vr.Status == "succeeded",
-					Failure:   vr.Failure,
+					Status:    res.Status,
+					StateJSON: res.StateJSON,
+					HasState:  res.Status == "succeeded" && len(res.StateJSON) > 0,
+					Failure:   res.Failure,
+				}
+				mu.Unlock()
+
+				if cpErr := e.commitCheckpoint(rs); cpErr != nil {
+					mu.Lock()
+					errList = append(errList, cpErr)
+					mu.Unlock()
 				}
 			}(i)
 		}
 		wg.Wait()
-		if pausedOut != nil {
-			return nil, graphOutcome{}, pausedOut, nil
+		if len(pausedList) > 0 {
+			merged := mergeApprovalPaused(pausedList)
+			e.ensureWaitingApprovalStatus(rs, graphInstID, merged)
+			return nil, graphOutcome{}, merged, nil
 		}
-		if fatalErr != nil {
-			return nil, graphOutcome{}, nil, fatalErr
+		if len(errList) > 0 {
+			return nil, graphOutcome{}, nil, errList[0]
 		}
 	}
 
+	rs.mu.Lock()
+	delete(rs.activeNodes[graphInstID], colRec.Item)
+	rs.mu.Unlock()
 	return e.executeJoinNode(ctx, rs, graphRec, graphSpec, graphInstID, joinNode, baseStateJSON, branchResults)
 }
 
@@ -1538,7 +2053,7 @@ func (e *Engine) executeJoinNode(
 	rs.run.LastEventID = ev1ID
 	runSnap := rs.run
 	rs.mu.Unlock()
-	_ = e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{ev1}, nil)
+	_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev1}, nil)
 
 	jctx := &nodeCtx{
 		ctx: ctx, eng: e, rs: rs, graphRec: graphRec, nodeRec: joinNode,
@@ -1578,7 +2093,7 @@ func (e *Engine) executeJoinNode(
 	rs.doneNodes[graphInstID][joinNode.NodeID] = true
 	runSnap = rs.run
 	rs.mu.Unlock()
-	_ = e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{ev2}, nil)
+	_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev2}, nil)
 
 	if res.Status != "succeeded" {
 		return nil, graphOutcome{Status: res.Status, Failure: res.Failure}, nil, nil
@@ -1614,7 +2129,7 @@ func (e *Engine) completeGraph(rs *runState, graphRec manifest.GraphRecord, grap
 	rs.run.LastEventID = evID
 	runSnap := rs.run
 	rs.mu.Unlock()
-	_ = e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{ev}, nil)
+	_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
 	return out
 }
 
@@ -1649,7 +2164,7 @@ func (e *Engine) emitEdgeTraversed(rs *runState, graphRec manifest.GraphRecord, 
 	rs.run.LastEventID = evID
 	runSnap := rs.run
 	rs.mu.Unlock()
-	return e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{ev}, nil)
+	return e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
 }
 
 // commitCheckpoint builds a verified snapshot with snapshot_digest and commits it atomically with checkpoint.committed (WF-PERSIST-031..036).
@@ -1844,7 +2359,7 @@ func (e *Engine) commitCheckpoint(rs *runState) error {
 	}
 	rs.run.LastEventID = evID
 	runSnap := rs.run
-	err := e.store.UpdateRunAndAppendEvents(runSnap, e.store.OwnerEpoch(), []store.EventEnvelope{ev}, &cp)
+	err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, &cp)
 	rs.mu.Unlock()
 
 	if err != nil {
@@ -1971,7 +2486,7 @@ func buildGraphCallPathLocked(rs *runState, graphID string, parentInstanceID *st
 	return path
 }
 
-func buildScheduleKeyLocked(rs *runState, graphID, graphInstID string, declOrd, attemptNum int64) store.ScheduleKey {
+func buildScheduleKeyLocked(rs *runState, graphID, graphInstID string, declOrd, attemptNum int64, iterPath []store.IterationFrame) store.ScheduleKey {
 	if attemptNum < 1 {
 		attemptNum = 1
 	}
@@ -1987,11 +2502,187 @@ func buildScheduleKeyLocked(rs *runState, graphID, graphInstID string, declOrd, 
 		copy(cp, path)
 		path = cp
 	}
+	ip := []store.IterationFrame{}
+	if len(iterPath) > 0 {
+		ip = make([]store.IterationFrame, len(iterPath))
+		copy(ip, iterPath)
+	}
 	return store.ScheduleKey{
 		GraphCallPath:      path,
 		DeclarationOrdinal: declOrd,
-		IterationPath:      []store.IterationFrame{},
+		IterationPath:      ip,
 		NodeAttemptNumber:  attemptNum,
+	}
+}
+
+func (e *Engine) advanceAndCheckpointEdge(
+	rs *runState,
+	graphRec manifest.GraphRecord,
+	graphInstID string,
+	nextEdge manifest.EdgeRecord,
+	nextDeclOrd int64,
+	stateJSON []byte,
+) error {
+	readyNow := canon.FormatTimestamp(e.clock.Now().UTC())
+	nextAttemptID := e.uuids.NewUUIDv7()
+	rs.mu.Lock()
+	rs.activeNodes[graphInstID] = map[string]bool{nextEdge.To: true}
+	nextKeyStr := graphInstID + "|" + nextEdge.To
+	rs.attemptCounts[nextKeyStr]++
+	nextAttemptNum := rs.attemptCounts[nextKeyStr]
+	nextSchedKey := buildScheduleKeyLocked(rs, graphRec.GraphID, graphInstID, nextDeclOrd, nextAttemptNum, nil)
+	dlCopy := rs.run.DeadlineAt
+	rs.readyWork[nextKeyStr] = store.ReadyWorkItem{
+		NodeAttemptID:   nextAttemptID,
+		GraphInstanceID: graphInstID,
+		NodeID:          nextEdge.To,
+		ScheduleKey:     nextSchedKey,
+		EligibleAt:      readyNow,
+	}
+	rs.nodeAttempts[nextAttemptID] = store.NodeAttemptSnap{
+		NodeAttemptID:    nextAttemptID,
+		GraphInstanceID:  graphInstID,
+		GraphID:          graphRec.GraphID,
+		NodeID:           nextEdge.To,
+		AttemptNumber:    nextAttemptNum,
+		Status:           "ready",
+		ScheduleKey:      nextSchedKey,
+		AcceptedAt:       readyNow,
+		DeadlineAt:       &dlCopy,
+		InputStateDigest: canon.DigestBytes(stateJSON),
+	}
+	rs.mu.Unlock()
+	if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, nextEdge); err != nil {
+		return err
+	}
+	return e.commitCheckpoint(rs)
+}
+
+func (e *Engine) ensureWaitingApprovalStatus(rs *runState, graphInstID string, paused *errApprovalPaused) {
+	if paused == nil {
+		return
+	}
+	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
+	rs.mu.Lock()
+	if len(paused.ApprovalIDs) > 0 {
+		for _, id := range paused.ApprovalIDs {
+			if id != "" {
+				rs.pendingApps[id] = true
+			}
+		}
+	} else if paused.ApprovalID != "" {
+		rs.pendingApps[paused.ApprovalID] = true
+	}
+	rs.graphStatuses[graphInstID] = "waiting_approval"
+	var evs []store.EventEnvelope
+	if rs.run.Status != "waiting_approval" {
+		prevStatus := rs.run.Status
+		rs.run.Status = "waiting_approval"
+		seq, cause := rs.nextSeqLocked()
+		evID := e.uuids.NewUUIDv7()
+		evs = append(evs, store.EventEnvelope{
+			SchemaVersion:    wayfoundry.SpecVersion,
+			EventID:          evID,
+			RunID:            rs.run.RunID,
+			Sequence:         seq,
+			OccurredAt:       nowStr,
+			Type:             "run.status_changed",
+			Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
+			Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
+			Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": rs.run.AttemptID},
+			CausationEventID: cause,
+			CorrelationID:    rs.run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		})
+		rs.run.LastEventID = evID
+		runSnap := rs.run
+		_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, evs, nil)
+	}
+	rs.mu.Unlock()
+	_ = e.commitCheckpoint(rs)
+}
+
+func (e *Engine) buildStateSnapshot(graphRec manifest.GraphRecord, stateJSON []byte) *store.StateSnapshot {
+	if len(stateJSON) == 0 {
+		return nil
+	}
+	var stVal any
+	if err := json.Unmarshal(stateJSON, &stVal); err != nil {
+		return nil
+	}
+	contractDigest := e.manifest.DefinitionDigest
+	for _, c := range e.manifest.Contracts {
+		if c.ContractID == graphRec.StateSchema {
+			contractDigest = c.Digest
+			break
+		}
+	}
+	return &store.StateSnapshot{
+		StateContractID:     graphRec.StateSchema,
+		StateContractDigest: contractDigest,
+		Encoding:            "canonical-json",
+		Value:               stVal,
+		StateDigest:         canon.DigestBytes(stateJSON),
+	}
+}
+
+func restoreBranchStateJSON(snap *store.StateSnapshot) []byte {
+	if snap == nil || snap.Value == nil {
+		return nil
+	}
+	b, err := canon.Marshal(snap.Value)
+	if err != nil {
+		b, _ = json.Marshal(snap.Value)
+	}
+	return b
+}
+
+func rehydrateBranchScopes(guard *concurrentScopeGuard, branchOrd int, nodeAttemptID string, ops []store.OperationRecord) {
+	if guard == nil || nodeAttemptID == "" {
+		return
+	}
+	for _, op := range ops {
+		if op.NodeAttemptID == nodeAttemptID {
+			_ = guard.claim(branchOrd, op.Effects, op.Scopes)
+		}
+	}
+}
+
+func hasParallelFrame(frames []store.IterationFrame) bool {
+	for _, f := range frames {
+		if f.Kind == "parallel" && f.Ordinal != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func hasParallelOrdinal(frames []store.IterationFrame, ord int64) bool {
+	for _, f := range frames {
+		if f.Kind == "parallel" && f.Ordinal != nil && *f.Ordinal == ord {
+			return true
+		}
+	}
+	return false
+}
+
+func hasForeachFrame(frames []store.IterationFrame, key string, idx int64) bool {
+	for _, f := range frames {
+		if f.Kind == "foreach" && f.Index != nil && *f.Index == idx {
+			if ks, ok := f.Key.(string); ok && ks == key {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isTerminalNodeStatus(status string) bool {
+	switch status {
+	case "succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "skipped", "cancelled":
+		return true
+	default:
+		return false
 	}
 }
 

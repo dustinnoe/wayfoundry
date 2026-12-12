@@ -19,6 +19,7 @@ var (
 	ErrStaleOwnerEpoch   = errors.New("store: stale owner epoch")
 	ErrArtifactCorrupt   = errors.New("store: artifact digest or size mismatch")
 	ErrStoreLocked       = errors.New("store: exclusive owner lock already held")
+	ErrLeaseHeld         = errors.New("store: run lease is currently held by another active worker")
 	ErrUnsupportedSchema = errors.New("store: unsupported newer store schema version")
 )
 
@@ -94,6 +95,8 @@ type RunRecord struct {
 	AttemptNumber       int64                `json:"attempt_number"`
 	AttemptID           string               `json:"attempt_id"`
 	OwnerEpoch          int64                `json:"owner_epoch"`
+	LeaseOwner          string               `json:"lease_owner,omitempty"`
+	LeaseExpiresAt      *string              `json:"lease_expires_at,omitempty"`
 	LastSequence        int64                `json:"last_sequence"`
 	LastEventID         string               `json:"last_event_id"`
 	CreatedAt           string               `json:"created_at"`

@@ -28,11 +28,18 @@ func (e *Engine) RecoverAll(ctx context.Context) error {
 	return nil
 }
 
+func (e *Engine) epochForRunRecord(run store.RunRecord) int64 {
+	if e.store.Profile() == "L3" {
+		return run.OwnerEpoch
+	}
+	return e.store.OwnerEpoch()
+}
+
 func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 	now := e.clock.Now().UTC()
 	nowStr := canon.FormatTimestamp(now)
 	recoveryID := e.uuids.NewUUIDv7()
-	epoch := e.store.OwnerEpoch()
+	epoch := e.epochForRunRecord(run)
 
 	// Emit recovery.started (WF-RECOVERY-006)
 	evStartID := e.uuids.NewUUIDv7()
@@ -259,7 +266,7 @@ func (e *Engine) recoverOneRun(ctx context.Context, run store.RunRecord) error {
 }
 
 func (e *Engine) persistRecoveryEffectOutcome(run *store.RunRecord, op *store.OperationRecord, outcomeStatus string, outputJSON []byte, fail *cap.FailureData) {
-	epoch := e.store.OwnerEpoch()
+	epoch := e.epochForRunRecord(*run)
 	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
 	outcomeID := op.OutcomeID
 	if outcomeID == "" {
@@ -353,7 +360,7 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 		return op, nil
 	}
 
-	epoch := e.store.OwnerEpoch()
+	epoch := e.epochForRunRecord(*run)
 	nowStr := canon.FormatTimestamp(now)
 	op.Status = "reconciling"
 	op.ReconcileAttempts++
@@ -490,7 +497,7 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 
 func (e *Engine) finishRecovery(run store.RunRecord, recoveryID, recoveryStatus, targetRunStatus string, fail *cap.FailureData) error {
 	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
-	epoch := e.store.OwnerEpoch()
+	epoch := e.epochForRunRecord(run)
 	var evs []store.EventEnvelope
 	seq := run.LastSequence
 	lastEv := run.LastEventID
@@ -605,7 +612,7 @@ func (e *Engine) expireApproval(ap store.ApprovalRecord, now time.Time) (store.A
 		BindingDigest: ap.BindingDigest,
 	}
 	return e.store.DecideApprovalCAS(ap.ApprovalID, ap.BindingDigest, dec, "expired",
-		"runtime", "", "", e.store.OwnerEpoch(), []store.EventEnvelope{ev}, &run, nil)
+		"runtime", "", "", e.epochForRunRecord(run), []store.EventEnvelope{ev}, &run, nil)
 }
 
 // RunProjection matches docs/reference/schemas/run-projection.schema.json (WF-INSPECT-001..007).

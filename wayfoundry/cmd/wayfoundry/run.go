@@ -44,6 +44,8 @@ type runEnvelopeConfig struct {
 	BindingDigest         string          `json:"binding_digest,omitempty"`
 	Reason                string          `json:"reason,omitempty"`
 	ResumeNow             bool            `json:"resume_now"`
+	WorkerID              string          `json:"worker_id,omitempty"`
+	WorkerConcurrency     int             `json:"worker_concurrency,omitempty"`
 }
 
 type providerBinding struct {
@@ -219,6 +221,40 @@ func cmdResume(args []string) int {
 		Environment:   *env,
 		RunID:         runID,
 		IncludeEvents: *events,
+	})
+}
+
+func cmdWorker(args []string) int {
+	fs := flag.NewFlagSet("worker", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	repo := fs.String("repo", ".", "Repository root")
+	env := fs.String("environment", "", "Target environment (default: development)")
+	workerID := fs.String("worker-id", "", "Optional unique worker identity")
+	concurrency := fs.Int("concurrency", 4, "Maximum concurrent runs executed by this worker")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]")
+		fs.PrintDefaults()
+	}
+
+	_, helpRequested, err := parseFlexibleFlags(fs, args)
+	if helpRequested {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil {
+		return ExitValidation
+	}
+	absRepo, err := filepath.Abs(*repo)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return ExitInternal
+	}
+	return executeViaTempRunner(absRepo, *env, "", runEnvelopeConfig{
+		Action:            "worker",
+		RepoRoot:          absRepo,
+		Environment:       *env,
+		WorkerID:          *workerID,
+		WorkerConcurrency: *concurrency,
 	})
 }
 
@@ -563,7 +599,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"%s/internal/wayfoundrygen"%s
@@ -590,6 +628,8 @@ type runnerConfig struct {
 	BindingDigest         string          `+"`json:\"binding_digest\"`"+`
 	Reason                string          `+"`json:\"reason\"`"+`
 	ResumeNow             bool            `+"`json:\"resume_now\"`"+`
+	WorkerID              string          `+"`json:\"worker_id\"`"+`
+	WorkerConcurrency     int             `+"`json:\"worker_concurrency\"`"+`
 }
 
 type waitResult struct {
@@ -701,6 +741,7 @@ func main() {
 	openOpts := runtime.OpenOptions{
 		RepoRoot:              cfg.RepoRoot,
 		Environment:           cfg.Environment,
+		WorkerID:              cfg.WorkerID,
 		Registry:              reg,
 		ContractSchemas:       wayfoundrygen.ContractSchemas,
 		PromptTemplates:       wayfoundrygen.PromptTemplates,
@@ -768,6 +809,18 @@ func main() {
 		writeOut(out)
 		if out.Run != nil && out.Run.Status != "succeeded" && out.Run.Status != "empty" && out.Run.Status != "waiting_approval" {
 			os.Exit(6)
+		}
+
+	case "worker":
+		sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		werr := rt.RunWorker(sigCtx, runtime.WorkerOptions{
+			WorkerID:          cfg.WorkerID,
+			MaxConcurrentRuns: cfg.WorkerConcurrency,
+		})
+		if werr != nil && !errors.Is(werr, context.Canceled) {
+			fmt.Fprintln(os.Stderr, werr)
+			os.Exit(exitCodeForError(werr))
 		}
 
 	case "resume":

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model/internal/providerhttp"
 )
 
 // DefaultBaseURL is the default local Ollama server address.
@@ -28,6 +29,12 @@ var _ model.Provider = (*Provider)(nil)
 
 // New creates an Ollama model.Provider targeting baseURL (defaults to DefaultBaseURL if empty).
 func New(baseURL string) *Provider {
+	p, _ := NewWithTimeout(baseURL, "")
+	return p
+}
+
+// NewWithTimeout creates an Ollama model.Provider targeting baseURL with an optional WayFoundry duration timeout.
+func NewWithTimeout(baseURL, timeoutStr string) (*Provider, error) {
 	u := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if u == "" {
 		u = DefaultBaseURL
@@ -35,10 +42,14 @@ func New(baseURL string) *Provider {
 	if !strings.Contains(u, "://") {
 		u = "http://" + u
 	}
+	client, err := providerhttp.NewClient(timeoutStr)
+	if err != nil {
+		return nil, err
+	}
 	return &Provider{
 		baseURL: u,
-		client:  &http.Client{},
-	}
+		client:  client,
+	}, nil
 }
 
 type chatMessage struct {

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -18,6 +19,7 @@ import (
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/visual"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
 )
 
 // Exit codes per WF-CLI-002.
@@ -82,6 +84,8 @@ func run(args []string) int {
 		return cmdRun(rest)
 	case "resume":
 		return cmdResume(rest)
+	case "worker":
+		return cmdWorker(rest)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", cmd)
 		printHelp()
@@ -110,6 +114,7 @@ Commands:
   events RUN_ID [--repo PATH] [--after SEQUENCE]
   approvals list|show|approve|reject [--repo PATH]
   resume RUN_ID [--repo PATH]
+  worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]
   doctor [--repo PATH] [--environment ENV]
   conformance [--repo PATH]
   version
@@ -624,6 +629,24 @@ func openReadOnlyStore(repoRoot, env string) (store.Store, error) {
 	}
 	if cfg.Durability == "L1" || cfg.Storage == nil {
 		return nil, errors.New("L1 store is process-local and cannot be inspected out-of-process")
+	}
+	if cfg.Durability == "L3" || cfg.Storage.Metadata.Kind == "postgres" {
+		dsn, serr := providers.ResolveSecret(cfg.Storage.Metadata.DSNSecret)
+		if serr != nil {
+			return nil, fmt.Errorf("resolve postgres dsn_secret: %w", serr)
+		}
+		artRoot := ""
+		if cfg.Storage.Artifacts.Kind == "filesystem" && cfg.Storage.Artifacts.Root != "" {
+			artRoot = filepath.Join(repoRoot, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		}
+		return store.OpenPostgres(context.Background(), store.PostgresOptions{
+			DSN:          dsn,
+			Schema:       cfg.Storage.Metadata.Schema,
+			ArtifactKind: cfg.Storage.Artifacts.Kind,
+			ArtifactRoot: artRoot,
+			MaxOpenConns: int32(cfg.Storage.Metadata.MaxOpenConns),
+			ReadOnly:     true,
+		})
 	}
 	dbPath := filepath.Join(repoRoot, filepath.FromSlash(cfg.Storage.Metadata.Path))
 	artRoot := filepath.Join(repoRoot, filepath.FromSlash(cfg.Storage.Artifacts.Root))

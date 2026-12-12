@@ -9,7 +9,7 @@
     "schema_version": { "const": "0.1.0-draft" },
     "application_id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "maxLength": 63 },
     "runtime_spec_version": { "const": "0.1.0-draft" },
-    "durability": { "enum": ["L1", "L2"] },
+    "durability": { "enum": ["L1", "L2", "L3"] },
     "limits": { "$ref": "#/$defs/limits" },
     "storage": { "$ref": "#/$defs/storage" },
     "adapters": {
@@ -85,6 +85,20 @@
         "path": { "$ref": "#/$defs/relative_path" }
       }
     },
+    "postgres_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "dsn_secret"],
+      "properties": {
+        "kind": { "const": "postgres" },
+        "dsn_secret": { "$ref": "#/$defs/secret_ref" },
+        "schema": { "type": "string", "pattern": "^[a-z_][a-z0-9_]{0,62}$" },
+        "max_open_conns": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "lease_ttl": { "$ref": "#/$defs/duration" },
+        "heartbeat_interval": { "$ref": "#/$defs/duration" },
+        "poll_interval": { "$ref": "#/$defs/duration" }
+      }
+    },
     "filesystem_artifacts": {
       "type": "object",
       "additionalProperties": false,
@@ -94,13 +108,31 @@
         "root": { "$ref": "#/$defs/relative_path" }
       }
     },
+    "postgres_artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "const": "postgres" }
+      }
+    },
     "storage": {
       "type": "object",
       "additionalProperties": false,
       "required": ["metadata", "artifacts"],
       "properties": {
-        "metadata": { "$ref": "#/$defs/sqlite_metadata" },
-        "artifacts": { "$ref": "#/$defs/filesystem_artifacts" }
+        "metadata": {
+          "oneOf": [
+            { "$ref": "#/$defs/sqlite_metadata" },
+            { "$ref": "#/$defs/postgres_metadata" }
+          ]
+        },
+        "artifacts": {
+          "oneOf": [
+            { "$ref": "#/$defs/filesystem_artifacts" },
+            { "$ref": "#/$defs/postgres_artifacts" }
+          ]
+        }
       }
     },
     "adapter": {

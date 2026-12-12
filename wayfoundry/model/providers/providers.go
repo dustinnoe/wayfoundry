@@ -10,7 +10,10 @@ import (
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model/anthropic"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model/gemini"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/ollama"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/model/openai"
 )
 
 // Config holds transport and authentication settings resolved from
@@ -26,6 +29,19 @@ type Config struct {
 // Constructor builds a model.Provider from resolved provider configuration.
 type Constructor func(Config) (model.Provider, error)
 
+func resolveAPIKey(credentialRef, fallbackEnvVar string) (string, error) {
+	if strings.TrimSpace(credentialRef) != "" {
+		return ResolveSecret(strings.TrimSpace(credentialRef))
+	}
+	if fallbackEnvVar != "" {
+		if val, ok := os.LookupEnv(fallbackEnvVar); ok && val != "" {
+			return val, nil
+		}
+		return "", fmt.Errorf("missing credential: set model_providers.<key>.credential (secret://env/<VAR>) or environment variable %s", fallbackEnvVar)
+	}
+	return "", nil
+}
+
 var (
 	mu      sync.RWMutex
 	drivers = map[string]Constructor{
@@ -34,7 +50,40 @@ var (
 			if endpoint == "" {
 				endpoint = strings.TrimSpace(os.Getenv("OLLAMA_HOST"))
 			}
-			return ollama.New(endpoint), nil
+			return ollama.NewWithTimeout(endpoint, cfg.Timeout)
+		},
+		"openai": func(cfg Config) (model.Provider, error) {
+			apiKey, err := resolveAPIKey(cfg.Credential, "OPENAI_API_KEY")
+			if err != nil {
+				return nil, fmt.Errorf("openai driver: %w", err)
+			}
+			return openai.New(openai.Options{
+				BaseURL: cfg.Endpoint,
+				APIKey:  apiKey,
+				Timeout: cfg.Timeout,
+			})
+		},
+		"anthropic": func(cfg Config) (model.Provider, error) {
+			apiKey, err := resolveAPIKey(cfg.Credential, "ANTHROPIC_API_KEY")
+			if err != nil {
+				return nil, fmt.Errorf("anthropic driver: %w", err)
+			}
+			return anthropic.New(anthropic.Options{
+				BaseURL: cfg.Endpoint,
+				APIKey:  apiKey,
+				Timeout: cfg.Timeout,
+			})
+		},
+		"gemini": func(cfg Config) (model.Provider, error) {
+			apiKey, err := resolveAPIKey(cfg.Credential, "GEMINI_API_KEY")
+			if err != nil {
+				return nil, fmt.Errorf("gemini driver: %w", err)
+			}
+			return gemini.New(gemini.Options{
+				BaseURL: cfg.Endpoint,
+				APIKey:  apiKey,
+				Timeout: cfg.Timeout,
+			})
 		},
 	}
 )

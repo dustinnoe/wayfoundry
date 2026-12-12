@@ -19,6 +19,9 @@ This intentionally invalid mini-application (**Scenario D**) demonstrates two cl
 
 </div>
 
+!!! info "Explanatory, non-normative"
+    This example demonstrates compile-time architectural boundary diagnostics in plain English. Official normative category rules live in [Graph Execution](../../reference/specification/GRAPH_EXECUTION.md) (`WF-CATEGORY-001`–`003`).
+
 ---
 
 ## 1. Run the Compiler and Inspect the Diagnostics
