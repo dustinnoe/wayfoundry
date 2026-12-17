@@ -1,0 +1,7 @@
+schema_version: "0.1.0-draft"
+durability: L2
+model_providers:
+  analyst_llm:
+    driver: anthropic
+    credential: secret://env/ANTHROPIC_API_KEY
+    timeout: 60s

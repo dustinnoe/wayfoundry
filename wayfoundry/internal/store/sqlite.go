@@ -519,6 +519,9 @@ func (s *SQLiteStore) UpdateRunAndAppendEvents(run RunRecord, expectedEpoch int6
 func (s *SQLiteStore) ListEvents(runID string, afterSeq int64) ([]EventEnvelope, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.db == nil {
+		return nil, sql.ErrConnDone
+	}
 	// Verify run exists
 	var exists int
 	if err := s.db.QueryRow(`SELECT COUNT(1) FROM runs WHERE run_id = ?`, runID).Scan(&exists); err != nil {

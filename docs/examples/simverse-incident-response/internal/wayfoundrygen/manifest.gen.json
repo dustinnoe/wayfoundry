@@ -1,0 +1,2187 @@
+{
+  "schema_version": "0.1.0-draft",
+  "runtime_spec_version": "0.1.0-draft",
+  "core_spec_version": "1.0.0",
+  "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
+  "application_id": "simops",
+  "definition_digest": "sha256:de3a1a8abb38938f89abb001505c9a0977e37cbcac913f00a2ea87b8d812dc62",
+  "configuration_digest": "sha256:6266965df22261b54e7d6dbf61e1fc124a39e0c48d65146799ce2091b0b898dd",
+  "graphs": [
+    {
+      "graph_id": "simops/context/investigate-incident/v1",
+      "category": "context",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "partially_completed"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "description": "Graph is strictly read-only (Pure + Read tools only, enforced by wayfoundry compile).",
+      "source": {
+        "path": "app/contexts/investigate_incident/v1/graph.go",
+        "start_line": 17,
+        "start_column": 1,
+        "end_line": 42,
+        "end_column": 2,
+        "digest": "sha256:176fd625ac7476da360ba3923c6458d2f555e1cda811dd710bd0ebda1688575e"
+      },
+      "input_schema": "simops/contract/context/investigate-incident/input/v1",
+      "state_schema": "simops/contract/context/investigate-incident/state/v1",
+      "output_schema": "simops/contract/context/investigate-incident/output/v1",
+      "entry_node": "simops/context/investigate-incident/v1#init_investigation",
+      "terminal_nodes": [
+        "simops/context/investigate-incident/v1#finish_investigation"
+      ],
+      "initialization": {
+        "mode": "explicit",
+        "node": "simops/context/investigate-incident/v1#init_investigation"
+      },
+      "nodes": [
+        {
+          "node_id": "simops/context/investigate-incident/v1#init_investigation",
+          "kind": "init",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 16,
+            "start_column": 1,
+            "end_line": 27,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          }
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#start_investigation",
+          "kind": "deterministic",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 29,
+            "start_column": 1,
+            "end_line": 29,
+            "end_column": 88,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          }
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#join_evidence",
+          "kind": "join",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 94,
+            "start_column": 1,
+            "end_line": 119,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          }
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#score_risk",
+          "kind": "tool",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 121,
+            "start_column": 1,
+            "end_line": 147,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_tool": "simops/tool/intel/score-risk/v1"
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#assess_incident",
+          "kind": "model",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 177,
+            "start_column": 1,
+            "end_line": 198,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_model": "incident_analyst",
+          "prompt_source": {
+            "path": "app/contexts/investigate_incident/v1/prompt_assess_incident.md.tmpl",
+            "start_line": 1,
+            "start_column": 1,
+            "end_line": 22,
+            "end_column": 1,
+            "digest": "sha256:d87b8376f5a690bd6894d9d0192fb4fe50d99f4d1281be260ca966f54bdbb3b5"
+          },
+          "model_view_schema": "simops/contract/context/investigate-incident/assess-incident/view/v1",
+          "model_response_schema": "simops/contract/context/investigate-incident/assess-incident/response/v1"
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#commit_dossier",
+          "kind": "artifact",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 214,
+            "start_column": 1,
+            "end_line": 233,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          }
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#finish_investigation",
+          "kind": "finish",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 235,
+            "start_column": 1,
+            "end_line": 253,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          }
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#inspect_jira",
+          "kind": "tool",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 31,
+            "start_column": 1,
+            "end_line": 42,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_tool": "simops/tool/jira/read-issue/v1"
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#inspect_git_hub",
+          "kind": "tool",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 44,
+            "start_column": 1,
+            "end_line": 56,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_tool": "simops/tool/github/inspect-org/v1"
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#inspect_slack",
+          "kind": "tool",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 58,
+            "start_column": 1,
+            "end_line": 66,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_tool": "simops/tool/slack/read-channel/v1"
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#inspect_firewall",
+          "kind": "tool",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 68,
+            "start_column": 1,
+            "end_line": 78,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_tool": "simops/tool/paloalto/read-policy/v1"
+        },
+        {
+          "node_id": "simops/context/investigate-incident/v1#inspect_switch",
+          "kind": "tool",
+          "source": {
+            "path": "app/contexts/investigate_incident/v1/nodes.go",
+            "start_line": 80,
+            "start_column": 1,
+            "end_line": 92,
+            "end_column": 2,
+            "digest": "sha256:926e1aa246123196c0b05c6dbec1891d3344e74f1bd31778047a6e40c00bc50f"
+          },
+          "uses_tool": "simops/tool/cisco/read-interfaces/v1"
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/init_investigation_to_start_investigation",
+          "from": "simops/context/investigate-incident/v1#init_investigation",
+          "to": "simops/context/investigate-incident/v1#start_investigation",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/join_evidence_to_score_risk",
+          "from": "simops/context/investigate-incident/v1#join_evidence",
+          "to": "simops/context/investigate-incident/v1#score_risk",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/score_risk_to_assess_incident",
+          "from": "simops/context/investigate-incident/v1#score_risk",
+          "to": "simops/context/investigate-incident/v1#assess_incident",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/assess_incident_to_commit_dossier",
+          "from": "simops/context/investigate-incident/v1#assess_incident",
+          "to": "simops/context/investigate-incident/v1#commit_dossier",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/commit_dossier_to_finish_investigation",
+          "from": "simops/context/investigate-incident/v1#commit_dossier",
+          "to": "simops/context/investigate-incident/v1#finish_investigation",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/start_investigation_to_inspect_jira",
+          "from": "simops/context/investigate-incident/v1#start_investigation",
+          "to": "simops/context/investigate-incident/v1#inspect_jira",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/inspect_jira_to_join_evidence",
+          "from": "simops/context/investigate-incident/v1#inspect_jira",
+          "to": "simops/context/investigate-incident/v1#join_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/start_investigation_to_inspect_git_hub",
+          "from": "simops/context/investigate-incident/v1#start_investigation",
+          "to": "simops/context/investigate-incident/v1#inspect_git_hub",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/inspect_git_hub_to_join_evidence",
+          "from": "simops/context/investigate-incident/v1#inspect_git_hub",
+          "to": "simops/context/investigate-incident/v1#join_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/start_investigation_to_inspect_slack",
+          "from": "simops/context/investigate-incident/v1#start_investigation",
+          "to": "simops/context/investigate-incident/v1#inspect_slack",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/inspect_slack_to_join_evidence",
+          "from": "simops/context/investigate-incident/v1#inspect_slack",
+          "to": "simops/context/investigate-incident/v1#join_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/start_investigation_to_inspect_firewall",
+          "from": "simops/context/investigate-incident/v1#start_investigation",
+          "to": "simops/context/investigate-incident/v1#inspect_firewall",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/inspect_firewall_to_join_evidence",
+          "from": "simops/context/investigate-incident/v1#inspect_firewall",
+          "to": "simops/context/investigate-incident/v1#join_evidence",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/start_investigation_to_inspect_switch",
+          "from": "simops/context/investigate-incident/v1#start_investigation",
+          "to": "simops/context/investigate-incident/v1#inspect_switch",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/context/investigate-incident/v1#edge/inspect_switch_to_join_evidence",
+          "from": "simops/context/investigate-incident/v1#inspect_switch",
+          "to": "simops/context/investigate-incident/v1#join_evidence",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [
+        {
+          "group_id": "simops/context/investigate-incident/v1#parallel/read_twins",
+          "fork_node": "simops/context/investigate-incident/v1#start_investigation",
+          "branch_entry_nodes": [
+            "simops/context/investigate-incident/v1#inspect_jira",
+            "simops/context/investigate-incident/v1#inspect_git_hub",
+            "simops/context/investigate-incident/v1#inspect_slack",
+            "simops/context/investigate-incident/v1#inspect_firewall",
+            "simops/context/investigate-incident/v1#inspect_switch"
+          ],
+          "join_node": "simops/context/investigate-incident/v1#join_evidence",
+          "effect_mode": "pure_or_read",
+          "mode": "isolated"
+        }
+      ],
+      "collections": [],
+      "loops": [],
+      "declared_graphs": [],
+      "declared_tools": [
+        "simops/tool/cisco/read-interfaces/v1",
+        "simops/tool/github/inspect-org/v1",
+        "simops/tool/intel/score-risk/v1",
+        "simops/tool/jira/read-issue/v1",
+        "simops/tool/paloalto/read-policy/v1",
+        "simops/tool/slack/read-channel/v1"
+      ],
+      "declared_models": [
+        "incident_analyst"
+      ],
+      "limits": {
+        "wall_clock_ms": 86400000,
+        "transitions": 128,
+        "model_calls": 8,
+        "tool_calls": 64,
+        "retries": 16,
+        "concurrency": 6
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    },
+    {
+      "graph_id": "simops/orchestrator/incident-response/v1",
+      "category": "orchestrator",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "partially_completed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed.",
+          "partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "source": {
+        "path": "app/orchestrators/incident_response/v1/graph.go",
+        "start_line": 14,
+        "start_column": 1,
+        "end_line": 29,
+        "end_column": 2,
+        "digest": "sha256:a7baf4828171d9b432ee3115c689cd77d5750498bd3dae5bfd6181ed46f69350"
+      },
+      "input_schema": "simops/contract/orchestrator/incident-response/input/v1",
+      "state_schema": "simops/contract/orchestrator/incident-response/state/v1",
+      "output_schema": "simops/contract/orchestrator/incident-response/output/v1",
+      "entry_node": "simops/orchestrator/incident-response/v1#init_incident",
+      "terminal_nodes": [
+        "simops/orchestrator/incident-response/v1#finish_incident"
+      ],
+      "initialization": {
+        "mode": "explicit",
+        "node": "simops/orchestrator/incident-response/v1#init_incident"
+      },
+      "nodes": [
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#init_incident",
+          "kind": "init",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 17,
+            "start_column": 1,
+            "end_line": 23,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          }
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#stamp_incident_id",
+          "kind": "deterministic",
+          "description": "StampIncidentID records deterministic wall-clock time and random sequence ID\nvia WayFoundry's replay-safe ctx.Now and ctx.RandomUint64 primitives.",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 27,
+            "start_column": 1,
+            "end_line": 39,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          }
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#run_investigation",
+          "kind": "subgraph",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 41,
+            "start_column": 1,
+            "end_line": 50,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          },
+          "uses_graph": "simops/context/investigate-incident/v1",
+          "reducer": "merge_investigation"
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#route_severity",
+          "kind": "router",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 68,
+            "start_column": 1,
+            "end_line": 73,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          }
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#approve_containment_plan",
+          "kind": "approval",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 75,
+            "start_column": 1,
+            "end_line": 92,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          }
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#mark_monitor_only",
+          "kind": "deterministic",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 136,
+            "start_column": 1,
+            "end_line": 139,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          }
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#run_identity_containment",
+          "kind": "subgraph",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 94,
+            "start_column": 1,
+            "end_line": 103,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          },
+          "uses_graph": "simops/task/contain-identities/v1",
+          "reducer": "merge_identity_containment"
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#run_network_containment",
+          "kind": "subgraph",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 112,
+            "start_column": 1,
+            "end_line": 125,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          },
+          "uses_graph": "simops/task/contain-network/v1",
+          "reducer": "merge_network_containment"
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#run_report_and_close",
+          "kind": "subgraph",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 141,
+            "start_column": 1,
+            "end_line": 157,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          },
+          "uses_graph": "simops/task/report-and-close/v1",
+          "reducer": "merge_report_and_close"
+        },
+        {
+          "node_id": "simops/orchestrator/incident-response/v1#finish_incident",
+          "kind": "finish",
+          "source": {
+            "path": "app/orchestrators/incident_response/v1/nodes.go",
+            "start_line": 167,
+            "start_column": 1,
+            "end_line": 186,
+            "end_column": 2,
+            "digest": "sha256:1795e9af7668a4a449f20923881b398a5590f852a13f2e3110a1caa71e52f79e"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/init_incident_to_stamp_incident_id",
+          "from": "simops/orchestrator/incident-response/v1#init_incident",
+          "to": "simops/orchestrator/incident-response/v1#stamp_incident_id",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/stamp_incident_id_to_run_investigation",
+          "from": "simops/orchestrator/incident-response/v1#stamp_incident_id",
+          "to": "simops/orchestrator/incident-response/v1#run_investigation",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/run_investigation_to_route_severity",
+          "from": "simops/orchestrator/incident-response/v1#run_investigation",
+          "to": "simops/orchestrator/incident-response/v1#route_severity",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/route_severity_to_approve_containment_plan",
+          "from": "simops/orchestrator/incident-response/v1#route_severity",
+          "to": "simops/orchestrator/incident-response/v1#approve_containment_plan",
+          "on": "route",
+          "route_key": "full_containment"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/route_severity_to_mark_monitor_only",
+          "from": "simops/orchestrator/incident-response/v1#route_severity",
+          "to": "simops/orchestrator/incident-response/v1#mark_monitor_only",
+          "on": "route",
+          "route_key": "monitor_only"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/route_severity_to_mark_monitor_only_2",
+          "from": "simops/orchestrator/incident-response/v1#route_severity",
+          "to": "simops/orchestrator/incident-response/v1#mark_monitor_only",
+          "on": "default"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/approve_containment_plan_to_run_identity_containment",
+          "from": "simops/orchestrator/incident-response/v1#approve_containment_plan",
+          "to": "simops/orchestrator/incident-response/v1#run_identity_containment",
+          "on": "approved"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/run_identity_containment_to_run_network_containment",
+          "from": "simops/orchestrator/incident-response/v1#run_identity_containment",
+          "to": "simops/orchestrator/incident-response/v1#run_network_containment",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/run_network_containment_to_run_report_and_close",
+          "from": "simops/orchestrator/incident-response/v1#run_network_containment",
+          "to": "simops/orchestrator/incident-response/v1#run_report_and_close",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/mark_monitor_only_to_run_report_and_close",
+          "from": "simops/orchestrator/incident-response/v1#mark_monitor_only",
+          "to": "simops/orchestrator/incident-response/v1#run_report_and_close",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/orchestrator/incident-response/v1#edge/run_report_and_close_to_finish_incident",
+          "from": "simops/orchestrator/incident-response/v1#run_report_and_close",
+          "to": "simops/orchestrator/incident-response/v1#finish_incident",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "collections": [],
+      "loops": [],
+      "declared_graphs": [
+        "simops/context/investigate-incident/v1",
+        "simops/task/contain-identities/v1",
+        "simops/task/contain-network/v1",
+        "simops/task/report-and-close/v1"
+      ],
+      "declared_tools": [],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 86400000,
+        "transitions": 128,
+        "model_calls": 8,
+        "tool_calls": 64,
+        "retries": 16,
+        "concurrency": 6
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    },
+    {
+      "graph_id": "simops/task/contain-identities/v1",
+      "category": "task",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "partially_completed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed.",
+          "partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "source": {
+        "path": "app/tasks/contain_identities/v1/graph.go",
+        "start_line": 13,
+        "start_column": 1,
+        "end_line": 26,
+        "end_column": 2,
+        "digest": "sha256:d6999e0676f601bec4e5cc6e88c78919ce887f03cad5d30468e5ee18861469ea"
+      },
+      "input_schema": "simops/contract/task/contain-identities/input/v1",
+      "state_schema": "simops/contract/task/contain-identities/state/v1",
+      "output_schema": "simops/contract/task/contain-identities/output/v1",
+      "entry_node": "simops/task/contain-identities/v1#init_identity_containment",
+      "terminal_nodes": [
+        "simops/task/contain-identities/v1#finish_identity_containment"
+      ],
+      "initialization": {
+        "mode": "explicit",
+        "node": "simops/task/contain-identities/v1#init_identity_containment"
+      },
+      "nodes": [
+        {
+          "node_id": "simops/task/contain-identities/v1#init_identity_containment",
+          "kind": "init",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 11,
+            "start_column": 1,
+            "end_line": 16,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-identities/v1#select_tokens",
+          "kind": "deterministic",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 18,
+            "start_column": 1,
+            "end_line": 24,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-identities/v1#join_token_revocations",
+          "kind": "join",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 42,
+            "start_column": 1,
+            "end_line": 56,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-identities/v1#remove_collaborator",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 58,
+            "start_column": 1,
+            "end_line": 73,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          },
+          "uses_tool": "simops/tool/github/remove-collaborator/v1"
+        },
+        {
+          "node_id": "simops/task/contain-identities/v1#revoke_slack_session",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 75,
+            "start_column": 1,
+            "end_line": 89,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          },
+          "uses_tool": "simops/tool/slack/revoke-session/v1"
+        },
+        {
+          "node_id": "simops/task/contain-identities/v1#finish_identity_containment",
+          "kind": "finish",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 91,
+            "start_column": 1,
+            "end_line": 97,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-identities/v1#revoke_one_token",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/contain_identities/v1/nodes.go",
+            "start_line": 28,
+            "start_column": 1,
+            "end_line": 40,
+            "end_column": 2,
+            "digest": "sha256:6781b9b99a343a4a885503b512ebf6bd792379c18b27eb45d9cfe20cafe724d3"
+          },
+          "uses_tool": "simops/tool/github/revoke-token/v1"
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "simops/task/contain-identities/v1#edge/init_identity_containment_to_select_tokens",
+          "from": "simops/task/contain-identities/v1#init_identity_containment",
+          "to": "simops/task/contain-identities/v1#select_tokens",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-identities/v1#edge/join_token_revocations_to_remove_collaborator",
+          "from": "simops/task/contain-identities/v1#join_token_revocations",
+          "to": "simops/task/contain-identities/v1#remove_collaborator",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-identities/v1#edge/remove_collaborator_to_revoke_slack_session",
+          "from": "simops/task/contain-identities/v1#remove_collaborator",
+          "to": "simops/task/contain-identities/v1#revoke_slack_session",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-identities/v1#edge/revoke_slack_session_to_finish_identity_containment",
+          "from": "simops/task/contain-identities/v1#revoke_slack_session",
+          "to": "simops/task/contain-identities/v1#finish_identity_containment",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "collections": [
+        {
+          "collection_id": "revoke_tokens",
+          "selector": "simops/task/contain-identities/v1#select_tokens",
+          "key": "simops/task/contain-identities/v1#token_key",
+          "item": "simops/task/contain-identities/v1#revoke_one_token",
+          "join": "simops/task/contain-identities/v1#join_token_revocations",
+          "max_items": 8,
+          "effect_mode": "declared_independent"
+        }
+      ],
+      "loops": [],
+      "declared_graphs": [],
+      "declared_tools": [
+        "simops/tool/github/remove-collaborator/v1",
+        "simops/tool/github/revoke-token/v1",
+        "simops/tool/slack/revoke-session/v1"
+      ],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 86400000,
+        "transitions": 128,
+        "model_calls": 8,
+        "tool_calls": 64,
+        "retries": 16,
+        "concurrency": 6
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    },
+    {
+      "graph_id": "simops/task/contain-network/v1",
+      "category": "task",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "partially_completed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed.",
+          "partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "source": {
+        "path": "app/tasks/contain_network/v1/graph.go",
+        "start_line": 14,
+        "start_column": 1,
+        "end_line": 31,
+        "end_column": 2,
+        "digest": "sha256:e78d456e71dc39fbad31afde1113f1b01ca05c4d99d3975f0c3964073369828a"
+      },
+      "input_schema": "simops/contract/task/contain-network/input/v1",
+      "state_schema": "simops/contract/task/contain-network/state/v1",
+      "output_schema": "simops/contract/task/contain-network/output/v1",
+      "entry_node": "simops/task/contain-network/v1#init_network_containment",
+      "terminal_nodes": [
+        "simops/task/contain-network/v1#finish_network_containment"
+      ],
+      "initialization": {
+        "mode": "explicit",
+        "node": "simops/task/contain-network/v1#init_network_containment"
+      },
+      "nodes": [
+        {
+          "node_id": "simops/task/contain-network/v1#init_network_containment",
+          "kind": "init",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 14,
+            "start_column": 1,
+            "end_line": 16,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#prepare_network",
+          "kind": "deterministic",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 18,
+            "start_column": 1,
+            "end_line": 18,
+            "end_column": 84,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#join_network_actions",
+          "kind": "join",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 53,
+            "start_column": 1,
+            "end_line": 68,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#verify_devices",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 70,
+            "start_column": 1,
+            "end_line": 99,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          },
+          "uses_tool": "simops/tool/paloalto/read-policy/v1"
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#route_verification",
+          "kind": "router",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 101,
+            "start_column": 1,
+            "end_line": 106,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#finish_network_containment",
+          "kind": "finish",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 108,
+            "start_column": 1,
+            "end_line": 116,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          }
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#block_c2_egress",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 20,
+            "start_column": 1,
+            "end_line": 35,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          },
+          "uses_tool": "simops/tool/paloalto/block-ip/v1"
+        },
+        {
+          "node_id": "simops/task/contain-network/v1#isolate_workstation",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/contain_network/v1/nodes.go",
+            "start_line": 37,
+            "start_column": 1,
+            "end_line": 51,
+            "end_column": 2,
+            "digest": "sha256:f00028b196ba4807fd1ba51aa769aa3b5eadd5355d0631b1f2863884bf0279d8"
+          },
+          "uses_tool": "simops/tool/cisco/shutdown-port/v1"
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/init_network_containment_to_prepare_network",
+          "from": "simops/task/contain-network/v1#init_network_containment",
+          "to": "simops/task/contain-network/v1#prepare_network",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/join_network_actions_to_verify_devices",
+          "from": "simops/task/contain-network/v1#join_network_actions",
+          "to": "simops/task/contain-network/v1#verify_devices",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/verify_devices_to_route_verification",
+          "from": "simops/task/contain-network/v1#verify_devices",
+          "to": "simops/task/contain-network/v1#route_verification",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/route_verification_to_verify_devices",
+          "from": "simops/task/contain-network/v1#route_verification",
+          "to": "simops/task/contain-network/v1#verify_devices",
+          "on": "route",
+          "route_key": "retry"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/route_verification_to_finish_network_containment",
+          "from": "simops/task/contain-network/v1#route_verification",
+          "to": "simops/task/contain-network/v1#finish_network_containment",
+          "on": "route",
+          "route_key": "converged"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/route_verification_to_finish_network_containment_2",
+          "from": "simops/task/contain-network/v1#route_verification",
+          "to": "simops/task/contain-network/v1#finish_network_containment",
+          "on": "default"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/prepare_network_to_block_c2_egress",
+          "from": "simops/task/contain-network/v1#prepare_network",
+          "to": "simops/task/contain-network/v1#block_c2_egress",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/block_c2_egress_to_join_network_actions",
+          "from": "simops/task/contain-network/v1#block_c2_egress",
+          "to": "simops/task/contain-network/v1#join_network_actions",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/prepare_network_to_isolate_workstation",
+          "from": "simops/task/contain-network/v1#prepare_network",
+          "to": "simops/task/contain-network/v1#isolate_workstation",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/contain-network/v1#edge/isolate_workstation_to_join_network_actions",
+          "from": "simops/task/contain-network/v1#isolate_workstation",
+          "to": "simops/task/contain-network/v1#join_network_actions",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [
+        {
+          "group_id": "simops/task/contain-network/v1#parallel/network_containment",
+          "fork_node": "simops/task/contain-network/v1#prepare_network",
+          "branch_entry_nodes": [
+            "simops/task/contain-network/v1#block_c2_egress",
+            "simops/task/contain-network/v1#isolate_workstation"
+          ],
+          "join_node": "simops/task/contain-network/v1#join_network_actions",
+          "effect_mode": "declared_independent",
+          "mode": "isolated"
+        }
+      ],
+      "collections": [],
+      "loops": [
+        {
+          "loop_id": "verify_convergence",
+          "header": "simops/task/contain-network/v1#verify_devices",
+          "max_visits": 3
+        }
+      ],
+      "declared_graphs": [],
+      "declared_tools": [
+        "simops/tool/cisco/read-interfaces/v1",
+        "simops/tool/cisco/shutdown-port/v1",
+        "simops/tool/paloalto/block-ip/v1",
+        "simops/tool/paloalto/read-policy/v1"
+      ],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 86400000,
+        "transitions": 128,
+        "model_calls": 8,
+        "tool_calls": 64,
+        "retries": 16,
+        "concurrency": 6
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    },
+    {
+      "graph_id": "simops/task/report-and-close/v1",
+      "category": "task",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "succeeded",
+          "empty",
+          "failed",
+          "partially_completed",
+          "outcome_unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The graph completed with no qualifying domain result and no ordinary failure.",
+          "failed": "The graph ended with a structured failure and did not report success.",
+          "outcome_unknown": "The graph could not prove whether a reachable external effect completed.",
+          "partially_completed": "The graph preserved known completed work together with an unmet promised result.",
+          "succeeded": "The graph returned contract-valid Output through flow.Finish."
+        }
+      },
+      "source": {
+        "path": "app/tasks/report_and_close/v1/graph.go",
+        "start_line": 12,
+        "start_column": 1,
+        "end_line": 22,
+        "end_column": 2,
+        "digest": "sha256:d923b95d008eeeda8881202de0cd63158ad6efe681127bd95807ccdd559c37dc"
+      },
+      "input_schema": "simops/contract/task/report-and-close/input/v1",
+      "state_schema": "simops/contract/task/report-and-close/state/v1",
+      "output_schema": "simops/contract/task/report-and-close/output/v1",
+      "entry_node": "simops/task/report-and-close/v1#init_reporting",
+      "terminal_nodes": [
+        "simops/task/report-and-close/v1#finish_report"
+      ],
+      "initialization": {
+        "mode": "explicit",
+        "node": "simops/task/report-and-close/v1#init_reporting"
+      },
+      "nodes": [
+        {
+          "node_id": "simops/task/report-and-close/v1#init_reporting",
+          "kind": "init",
+          "source": {
+            "path": "app/tasks/report_and_close/v1/nodes.go",
+            "start_line": 20,
+            "start_column": 1,
+            "end_line": 25,
+            "end_column": 2,
+            "digest": "sha256:130cf74039b7f33b432b5fa8a395ab837a1eb17cd9c300f4d3e5682e0097087c"
+          }
+        },
+        {
+          "node_id": "simops/task/report-and-close/v1#load_dossier",
+          "kind": "deterministic",
+          "source": {
+            "path": "app/tasks/report_and_close/v1/nodes.go",
+            "start_line": 27,
+            "start_column": 1,
+            "end_line": 36,
+            "end_column": 2,
+            "digest": "sha256:130cf74039b7f33b432b5fa8a395ab837a1eb17cd9c300f4d3e5682e0097087c"
+          }
+        },
+        {
+          "node_id": "simops/task/report-and-close/v1#update_jira_ticket",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/report_and_close/v1/nodes.go",
+            "start_line": 38,
+            "start_column": 1,
+            "end_line": 62,
+            "end_column": 2,
+            "digest": "sha256:130cf74039b7f33b432b5fa8a395ab837a1eb17cd9c300f4d3e5682e0097087c"
+          },
+          "uses_tool": "simops/tool/jira/update-issue/v1"
+        },
+        {
+          "node_id": "simops/task/report-and-close/v1#notify_sec_ops",
+          "kind": "tool",
+          "source": {
+            "path": "app/tasks/report_and_close/v1/nodes.go",
+            "start_line": 64,
+            "start_column": 1,
+            "end_line": 83,
+            "end_column": 2,
+            "digest": "sha256:130cf74039b7f33b432b5fa8a395ab837a1eb17cd9c300f4d3e5682e0097087c"
+          },
+          "uses_tool": "simops/tool/slack/post-alert/v1"
+        },
+        {
+          "node_id": "simops/task/report-and-close/v1#commit_audit_report",
+          "kind": "artifact",
+          "source": {
+            "path": "app/tasks/report_and_close/v1/nodes.go",
+            "start_line": 100,
+            "start_column": 1,
+            "end_line": 120,
+            "end_column": 2,
+            "digest": "sha256:130cf74039b7f33b432b5fa8a395ab837a1eb17cd9c300f4d3e5682e0097087c"
+          }
+        },
+        {
+          "node_id": "simops/task/report-and-close/v1#finish_report",
+          "kind": "finish",
+          "source": {
+            "path": "app/tasks/report_and_close/v1/nodes.go",
+            "start_line": 122,
+            "start_column": 1,
+            "end_line": 131,
+            "end_column": 2,
+            "digest": "sha256:130cf74039b7f33b432b5fa8a395ab837a1eb17cd9c300f4d3e5682e0097087c"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "edge_id": "simops/task/report-and-close/v1#edge/init_reporting_to_load_dossier",
+          "from": "simops/task/report-and-close/v1#init_reporting",
+          "to": "simops/task/report-and-close/v1#load_dossier",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/report-and-close/v1#edge/load_dossier_to_update_jira_ticket",
+          "from": "simops/task/report-and-close/v1#load_dossier",
+          "to": "simops/task/report-and-close/v1#update_jira_ticket",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/report-and-close/v1#edge/update_jira_ticket_to_notify_sec_ops",
+          "from": "simops/task/report-and-close/v1#update_jira_ticket",
+          "to": "simops/task/report-and-close/v1#notify_sec_ops",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/report-and-close/v1#edge/notify_sec_ops_to_commit_audit_report",
+          "from": "simops/task/report-and-close/v1#notify_sec_ops",
+          "to": "simops/task/report-and-close/v1#commit_audit_report",
+          "on": "succeeded"
+        },
+        {
+          "edge_id": "simops/task/report-and-close/v1#edge/commit_audit_report_to_finish_report",
+          "from": "simops/task/report-and-close/v1#commit_audit_report",
+          "to": "simops/task/report-and-close/v1#finish_report",
+          "on": "succeeded"
+        }
+      ],
+      "parallel_groups": [],
+      "collections": [],
+      "loops": [],
+      "declared_graphs": [],
+      "declared_tools": [
+        "simops/tool/jira/update-issue/v1",
+        "simops/tool/slack/post-alert/v1"
+      ],
+      "declared_models": [],
+      "limits": {
+        "wall_clock_ms": 86400000,
+        "transitions": 128,
+        "model_calls": 8,
+        "tool_calls": 64,
+        "retries": 16,
+        "concurrency": 6
+      },
+      "recovery": {
+        "checkpoint_policy": "node_boundaries",
+        "resume_policy": "pinned_definition"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "tool_id": "simops/tool/cisco/read-interfaces/v1",
+      "tool_definition_digest": "sha256:6d033a801ac4b51240055a1c01fc5dd339cb2fe510c30ee5cb01fc483cf98ed8",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure."
+        }
+      },
+      "description": "Tool reads live switch interface statuses (read-only).",
+      "source": {
+        "path": "app/tools/cisco/read_interfaces/v1/tool.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 14,
+        "end_column": 2,
+        "digest": "sha256:afed18e71f3128e30684402112ea39f7dd41ce02cfb662e5473272473366047f"
+      },
+      "input_schema": "simops/contract/tool/cisco/read-interfaces/input/v1",
+      "output_schema": "simops/contract/tool/cisco/read-interfaces/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "switch:{device_id}/interfaces"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry"
+    },
+    {
+      "tool_id": "simops/tool/cisco/shutdown-port/v1",
+      "tool_definition_digest": "sha256:123f23cb31ecd932ce175c9efad3e41bada20e994b4c6a7b7ddfcb9e1f634420",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "source": {
+        "path": "app/tools/cisco/shutdown_port/v1/tool.go",
+        "start_line": 13,
+        "start_column": 1,
+        "end_line": 21,
+        "end_column": 2,
+        "digest": "sha256:d77596fa9ef37c365b888d16d1d16d93e3939c76d726eede667427f7af07d92a"
+      },
+      "input_schema": "simops/contract/tool/cisco/shutdown-port/input/v1",
+      "output_schema": "simops/contract/tool/cisco/shutdown-port/output/v1",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "switch:{device_id}/interface/{interface}"
+      ],
+      "approval_required": true,
+      "retry_policy": "reconcile",
+      "target": {
+        "base_target_id": "simops/target/cisco",
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": false
+        },
+        "reconcilable": true
+      }
+    },
+    {
+      "tool_id": "simops/tool/github/inspect-org/v1",
+      "tool_definition_digest": "sha256:056ce5e2cb274365353affa9c80d28d97a57fe15fe3b0c53211ac9ff6f6c5816",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure."
+        }
+      },
+      "description": "Tool reads organization repositories and tokens (read-only).",
+      "source": {
+        "path": "app/tools/github/inspect_org/v1/tool.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 14,
+        "end_column": 2,
+        "digest": "sha256:befa7c09e2373a9b2eb3eb1b49978aeac88085fc6933a51c26aeef1b63b75665"
+      },
+      "input_schema": "simops/contract/tool/github/inspect-org/input/v1",
+      "output_schema": "simops/contract/tool/github/inspect-org/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "github:org/{org}"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry"
+    },
+    {
+      "tool_id": "simops/tool/github/remove-collaborator/v1",
+      "tool_definition_digest": "sha256:8d8bd5714e3f462fa501cfb4fd86bb73a3aa7ecde3d674e20111689ef29e6f88",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "source": {
+        "path": "app/tools/github/remove_collaborator/v1/tool.go",
+        "start_line": 13,
+        "start_column": 1,
+        "end_line": 21,
+        "end_column": 2,
+        "digest": "sha256:8ef44669bb5bd88941833b9f0e755194386441770f59c5e2c39ca61cbf322c7e"
+      },
+      "input_schema": "simops/contract/tool/github/remove-collaborator/input/v1",
+      "output_schema": "simops/contract/tool/github/remove-collaborator/output/v1",
+      "effects": [
+        "write",
+        "destroy"
+      ],
+      "resource_scopes": [
+        "github:repo/{owner}/{repo}/{username}"
+      ],
+      "approval_required": true,
+      "retry_policy": "reconcile",
+      "target": {
+        "base_target_id": "simops/target/github",
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": false
+        },
+        "reconcilable": true
+      }
+    },
+    {
+      "tool_id": "simops/tool/github/revoke-token/v1",
+      "tool_definition_digest": "sha256:de5c30695877b8de63e8b2843844e3220b20e84f9b5ae07b4b82b2f7a9aa71ea",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "description": "Tool revokes a GitHub PAT under strict action-bound approval and read-only reconciliation.",
+      "source": {
+        "path": "app/tools/github/revoke_token/v1/tool.go",
+        "start_line": 12,
+        "start_column": 1,
+        "end_line": 20,
+        "end_column": 2,
+        "digest": "sha256:ee17320c098e8dc4f1cc0bdbb4dde5fced275b453d0da53294466f320f9ada81"
+      },
+      "input_schema": "simops/contract/tool/github/revoke-token/input/v1",
+      "output_schema": "simops/contract/tool/github/revoke-token/output/v1",
+      "effects": [
+        "write",
+        "destroy"
+      ],
+      "resource_scopes": [
+        "github:token/{token_id}"
+      ],
+      "approval_required": true,
+      "retry_policy": "reconcile",
+      "target": {
+        "base_target_id": "simops/target/github",
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": false
+        },
+        "reconcilable": true
+      }
+    },
+    {
+      "tool_id": "simops/tool/intel/score-risk/v1",
+      "tool_definition_digest": "sha256:38a572284ffbe4f748e74965e0da989ab2f3835386888a93ec3d2e578277bba5",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure."
+        }
+      },
+      "description": "Tool computes a deterministic risk score and extracts structured IOCs.",
+      "source": {
+        "path": "app/tools/intel/score_risk/v1/tool.go",
+        "start_line": 20,
+        "start_column": 1,
+        "end_line": 23,
+        "end_column": 2,
+        "digest": "sha256:418edc596b8afedaa1fb5cce167e9067eb2fe82de66dc3f57e7b00b5af846dc8"
+      },
+      "input_schema": "simops/contract/tool/intel/score-risk/input/v1",
+      "output_schema": "simops/contract/tool/intel/score-risk/output/v1",
+      "effects": [
+        "pure"
+      ],
+      "resource_scopes": [
+        "intel:{jira_key}"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry"
+    },
+    {
+      "tool_id": "simops/tool/jira/read-issue/v1",
+      "tool_definition_digest": "sha256:8932114ecad02093ac24785ff13e55e62a329f875a15fbb4a342a3dfe9cb46d0",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure."
+        }
+      },
+      "description": "Tool reads one Jira issue by key (read-only).",
+      "source": {
+        "path": "app/tools/jira/read_issue/v1/tool.go",
+        "start_line": 13,
+        "start_column": 1,
+        "end_line": 16,
+        "end_column": 2,
+        "digest": "sha256:a3387fd01d44237c811f478e4088a23ec485d53fc61851240f7648953fd8b3e1"
+      },
+      "input_schema": "simops/contract/tool/jira/read-issue/input/v1",
+      "output_schema": "simops/contract/tool/jira/read-issue/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "jira:issue/{issue_key}"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry"
+    },
+    {
+      "tool_id": "simops/tool/jira/update-issue/v1",
+      "tool_definition_digest": "sha256:db46aba36ce93bb149fe218333563955aed2a4c13ffe9ce0c37fc45b7a3fb4e6",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "source": {
+        "path": "app/tools/jira/update_issue/v1/tool.go",
+        "start_line": 14,
+        "start_column": 1,
+        "end_line": 23,
+        "end_column": 2,
+        "digest": "sha256:e2d1fb8fce40d35bbc0c720d3eafe7752e2c49922ffad09d0c047ca98ede95da"
+      },
+      "input_schema": "simops/contract/tool/jira/update-issue/input/v1",
+      "output_schema": "simops/contract/tool/jira/update-issue/output/v1",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "jira:issue/{issue_key}"
+      ],
+      "approval_required": true,
+      "retry_policy": "idempotency_key",
+      "target": {
+        "base_target_id": "simops/target/jira",
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": true,
+          "retention_ms": 86400000
+        }
+      }
+    },
+    {
+      "tool_id": "simops/tool/paloalto/block-ip/v1",
+      "tool_definition_digest": "sha256:20aed13bca2cf15043cc9e0a682f6c61a7484a06ca8df27dd727bb94f7e70795",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "source": {
+        "path": "app/tools/paloalto/block_ip/v1/tool.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 19,
+        "end_column": 2,
+        "digest": "sha256:7eeb3f5d0fe5ab95509d70f0003a622044c5f7257e4553bcdcdc2eaee627fc7a"
+      },
+      "input_schema": "simops/contract/tool/paloalto/block-ip/input/v1",
+      "output_schema": "simops/contract/tool/paloalto/block-ip/output/v1",
+      "effects": [
+        "write"
+      ],
+      "resource_scopes": [
+        "firewall:{device_id}/rule/{rule_name}"
+      ],
+      "approval_required": true,
+      "retry_policy": "reconcile",
+      "target": {
+        "base_target_id": "simops/target/paloalto",
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": false
+        },
+        "reconcilable": true
+      }
+    },
+    {
+      "tool_id": "simops/tool/paloalto/read-policy/v1",
+      "tool_definition_digest": "sha256:1fdd3dfd3e663b2b78ec4020ddc966124a302aa5195cf959fa91eda56f4cfe92",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure."
+        }
+      },
+      "description": "Tool reads running firewall security policies (read-only).",
+      "source": {
+        "path": "app/tools/paloalto/read_policy/v1/tool.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 14,
+        "end_column": 2,
+        "digest": "sha256:b4618a8d18631084fa1cc66bdbd1bc939fcb7975af501ab949ba885d308fdf84"
+      },
+      "input_schema": "simops/contract/tool/paloalto/read-policy/input/v1",
+      "output_schema": "simops/contract/tool/paloalto/read-policy/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "firewall:{device_id}/policy"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry"
+    },
+    {
+      "tool_id": "simops/tool/slack/post-alert/v1",
+      "tool_definition_digest": "sha256:bf3068a44ad2c1e6f66116b9b709b5f058f15e1c493d6962fb73081fe2e4bc62",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "source": {
+        "path": "app/tools/slack/post_alert/v1/tool.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 19,
+        "end_column": 2,
+        "digest": "sha256:17ae53aa90af769eae0f21b86d3d987403343772823b72f9182cb26967cb0d3f"
+      },
+      "input_schema": "simops/contract/tool/slack/post-alert/input/v1",
+      "output_schema": "simops/contract/tool/slack/post-alert/output/v1",
+      "effects": [
+        "communicate"
+      ],
+      "resource_scopes": [
+        "slack:channel/{channel}"
+      ],
+      "approval_required": true,
+      "retry_policy": "never_auto_retry",
+      "target": {
+        "base_target_id": "simops/target/slack",
+        "consistency": "eventual",
+        "settle_window_ms": 15000,
+        "max_reconcile_attempts": 3,
+        "idempotency_keys": {
+          "supported": false
+        },
+        "unverifiable": true
+      }
+    },
+    {
+      "tool_id": "simops/tool/slack/read-channel/v1",
+      "tool_definition_digest": "sha256:678b6acff4a3858c385d7766d525b85d2e0af138807d2230c6946dbd00bb02a3",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure."
+        }
+      },
+      "description": "Tool reads channel history and member session states (read-only).",
+      "source": {
+        "path": "app/tools/slack/read_channel/v1/tool.go",
+        "start_line": 10,
+        "start_column": 1,
+        "end_line": 13,
+        "end_column": 2,
+        "digest": "sha256:b5ecddaff5c26d4926fd72c555251fba5fd249bf44c2f75de661326957d66c9f"
+      },
+      "input_schema": "simops/contract/tool/slack/read-channel/input/v1",
+      "output_schema": "simops/contract/tool/slack/read-channel/output/v1",
+      "effects": [
+        "read"
+      ],
+      "resource_scopes": [
+        "slack:channel/{channel}"
+      ],
+      "approval_required": false,
+      "retry_policy": "safe_retry"
+    },
+    {
+      "tool_id": "simops/tool/slack/revoke-session/v1",
+      "tool_definition_digest": "sha256:352e92e15d3e67d666704491165d023b879ba55f1f2273b59779f477f43d815a",
+      "major_version": 1,
+      "public_contract": {
+        "major_version": 1,
+        "possible_outcomes": [
+          "ok",
+          "empty",
+          "partial",
+          "failed",
+          "unknown"
+        ],
+        "outcome_behavior": {
+          "empty": "The tool found no qualifying result and did not fail.",
+          "failed": "The tool returned a structured failure and no Output.",
+          "ok": "The tool returned contract-valid Output and confirmed completion.",
+          "partial": "The tool returned partial Output together with a structured failure.",
+          "unknown": "The runtime could not prove whether the external effect completed; the tool returned no ordinary success."
+        }
+      },
+      "source": {
+        "path": "app/tools/slack/revoke_session/v1/tool.go",
+        "start_line": 11,
+        "start_column": 1,
+        "end_line": 20,
+        "end_column": 2,
+        "digest": "sha256:acab91409b65d9e8d5578d167d901a2a30f0406b94c9fed8789f18edf66278e4"
+      },
+      "input_schema": "simops/contract/tool/slack/revoke-session/input/v1",
+      "output_schema": "simops/contract/tool/slack/revoke-session/output/v1",
+      "effects": [
+        "write",
+        "destroy"
+      ],
+      "resource_scopes": [
+        "slack:user/{user_id}"
+      ],
+      "approval_required": true,
+      "retry_policy": "reconcile",
+      "target": {
+        "base_target_id": "simops/target/slack",
+        "overrides": [
+          "consistency"
+        ],
+        "consistency": "strong",
+        "idempotency_keys": {
+          "supported": false
+        },
+        "reconcilable": true
+      }
+    }
+  ],
+  "targets": [
+    {
+      "target_id": "simops/target/cisco",
+      "description": "Target declares Cisco IOS SSH CLI's reliability profile: strongly consistent\nlive interface status reads without idempotency keys, verified via read-only\nreconciliation when SSH connections drop mid-command.",
+      "source": {
+        "path": "app/targets/cisco/target.go",
+        "start_line": 10,
+        "start_column": 1,
+        "end_line": 13,
+        "end_column": 2,
+        "digest": "sha256:ebe0ae56fac726c400751932723b678b7d1478223a6ca9b2e3fe48990eb41e40"
+      },
+      "consistency": "strong",
+      "idempotency_keys": {
+        "supported": false
+      }
+    },
+    {
+      "target_id": "simops/target/github",
+      "description": "Target declares GitHub's consistency contract: strongly consistent primary\nreads and no native idempotency keys on destructive token/collaborator calls,\nso mutating tools verify uncertain outcomes via read-only reconciliation.",
+      "source": {
+        "path": "app/targets/github/target.go",
+        "start_line": 10,
+        "start_column": 1,
+        "end_line": 13,
+        "end_column": 2,
+        "digest": "sha256:dd8a736c17ab27b2dae1eb1a6e411a3daa17e45bf785d79cabf22a693db1dcf4"
+      },
+      "consistency": "strong",
+      "idempotency_keys": {
+        "supported": false
+      }
+    },
+    {
+      "target_id": "simops/target/jira",
+      "description": "Target declares Jira's reliability profile: strongly consistent issue reads\nand idempotency-key support (24h retention) for safe retry under 429/5xx faults.",
+      "source": {
+        "path": "app/targets/jira/target.go",
+        "start_line": 13,
+        "start_column": 1,
+        "end_line": 16,
+        "end_column": 2,
+        "digest": "sha256:ebcf5bba8daabfe04799d107bf243b687694e7b927ccca28398be4eee946fa37"
+      },
+      "consistency": "strong",
+      "idempotency_keys": {
+        "supported": true,
+        "retention_ms": 86400000
+      }
+    },
+    {
+      "target_id": "simops/target/paloalto",
+      "description": "Target declares PAN-OS XML API's reliability profile: strongly consistent\nrunning security-policy reads after commit, without native idempotency keys,\nrequiring read-only reconciliation after mid-commit crashes or drops.",
+      "source": {
+        "path": "app/targets/paloalto/target.go",
+        "start_line": 10,
+        "start_column": 1,
+        "end_line": 13,
+        "end_column": 2,
+        "digest": "sha256:1226bd8cb84e560dce8b937fda7eaa4bdeec11b358e2282b055cc07ee221e1a7"
+      },
+      "consistency": "strong",
+      "idempotency_keys": {
+        "supported": false
+      }
+    },
+    {
+      "target_id": "simops/target/slack",
+      "description": "Target declares Slack's delivery profile: eventual consistency across\nchannel timelines and no idempotency keys on chat.postMessage, so alert tools\ndefault to non-duplicating delivery or bounded reconciliation.",
+      "source": {
+        "path": "app/targets/slack/target.go",
+        "start_line": 14,
+        "start_column": 1,
+        "end_line": 17,
+        "end_column": 2,
+        "digest": "sha256:62d2443b6a4f97366602670ea960b215343a994317fa70f557f7669f9c064498"
+      },
+      "consistency": "eventual",
+      "settle_window_ms": 15000,
+      "max_reconcile_attempts": 3,
+      "idempotency_keys": {
+        "supported": false
+      }
+    }
+  ],
+  "contracts": [
+    {
+      "contract_id": "simops/contract/context/investigate-incident/assess-incident/response/v1",
+      "kind": "model_response",
+      "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:assess-incident:response:v1",
+      "version": "1.0.0",
+      "digest": "sha256:e9eceaa5d33f46c03f99379342aac1c78532f600dde661f61d446cbe092ef9f0"
+    },
+    {
+      "contract_id": "simops/contract/context/investigate-incident/assess-incident/view/v1",
+      "kind": "model_view",
+      "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:assess-incident:view:v1",
+      "version": "1.0.0",
+      "digest": "sha256:bffbfe485b6861e66fc1e7bb29f35b0e9727e2ec9b0b5950705c5f5b86e0c2bf"
+    },
+    {
+      "contract_id": "simops/contract/context/investigate-incident/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:29c0c708d257da472ef3a819b4026f67f82a975fedf5d77b436a3c27223e249b"
+    },
+    {
+      "contract_id": "simops/contract/context/investigate-incident/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:7333cee3ab1745b881d1b6ea625d0bfabc0ed6b9dc4fd72b4c34e08e17d02594"
+    },
+    {
+      "contract_id": "simops/contract/context/investigate-incident/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:1bfe176ef5927d4e3fca380a0e1c17ef22470cc0529cb5271723b0b5d007723e"
+    },
+    {
+      "contract_id": "simops/contract/orchestrator/incident-response/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:orchestrator:incident-response:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:8735c6614a0c5a89079c8dd1340f54a9ccbaa58ed9772f487d654fff2134c8d0"
+    },
+    {
+      "contract_id": "simops/contract/orchestrator/incident-response/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:orchestrator:incident-response:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:f2293a8fc25f21c91a6d983ecb79b4f53bfd79409ad033f0967ea5ef89bd8fbb"
+    },
+    {
+      "contract_id": "simops/contract/orchestrator/incident-response/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:simops:orchestrator:incident-response:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:5a5829462be2eb39edfc68f41e707fdb5a0cb9f07aaf10571619124f44895b8f"
+    },
+    {
+      "contract_id": "simops/contract/task/contain-identities/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:contain-identities:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:6f7538a6f93a01b28be6a08ea5a024e6866f23b9a679e9bdec6ca15f2c203646"
+    },
+    {
+      "contract_id": "simops/contract/task/contain-identities/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:contain-identities:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:4841763fadf35c4ad21a13e698cf51974da680499e906bebf4567a6180cb28de"
+    },
+    {
+      "contract_id": "simops/contract/task/contain-identities/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:contain-identities:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:b37f41a9829c99ac801976f506ae633cbd04446ca815931d3158f53306c2ac54"
+    },
+    {
+      "contract_id": "simops/contract/task/contain-network/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:contain-network:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:42644a58cf7f8f732899e6aba74244a799d54dd3432c7c506d675edddb700ffb"
+    },
+    {
+      "contract_id": "simops/contract/task/contain-network/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:contain-network:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:cce78aaa057ae276102e3f24e4fc3cebffd63fed50900979e0ba3ad69f40d7f0"
+    },
+    {
+      "contract_id": "simops/contract/task/contain-network/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:contain-network:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:fdd62771ede54a6d5fcd73b9dc7776ce618a69eb1c7ee80fe9c3ee9d2517b5be"
+    },
+    {
+      "contract_id": "simops/contract/task/report-and-close/input/v1",
+      "kind": "graph_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:report-and-close:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:424374e087a095ace23c85ddac59316a8327f4e35848f21b0cd71c4b40014e17"
+    },
+    {
+      "contract_id": "simops/contract/task/report-and-close/output/v1",
+      "kind": "graph_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:report-and-close:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:4df52a61d010ee3b02ae1000f5a00c0ef2376ddd8a5721062eccdec94f036417"
+    },
+    {
+      "contract_id": "simops/contract/task/report-and-close/state/v1",
+      "kind": "graph_state",
+      "schema_ref": "urn:wayfoundry:contract:simops:task:report-and-close:state:v1",
+      "version": "1.0.0",
+      "digest": "sha256:6035f65761a56fcd6deac75555fe183b52432e92a4e06741f5f0df35cfd925b4"
+    },
+    {
+      "contract_id": "simops/contract/tool/cisco/read-interfaces/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:cisco:read-interfaces:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:9b79043cd355ff972c36eb68f0fa163c7b9311ee6be1f2d6e1175188e0065dfa"
+    },
+    {
+      "contract_id": "simops/contract/tool/cisco/read-interfaces/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:cisco:read-interfaces:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:ad7137efd46f392d72398befadbfffff8c16028dc12dbcab2971f2132df8c602"
+    },
+    {
+      "contract_id": "simops/contract/tool/cisco/shutdown-port/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:cisco:shutdown-port:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:783cddd4188d47ed15347378fa288f1caa04de0f525f708119040b80e7693d7c"
+    },
+    {
+      "contract_id": "simops/contract/tool/cisco/shutdown-port/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:cisco:shutdown-port:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:695faf0d6f917fd323b94274009966020e09a7e0a82edecfe5d5e07900af974f"
+    },
+    {
+      "contract_id": "simops/contract/tool/github/inspect-org/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:github:inspect-org:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:e43624d7aecfc7703e027164d0bd87dc61a516f5572a84d913a0cb3a6fbb98fb"
+    },
+    {
+      "contract_id": "simops/contract/tool/github/inspect-org/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:github:inspect-org:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:13d3552fd89324a8c3f6c9f8cde6dc012302a13f80255545f05beedf2b452452"
+    },
+    {
+      "contract_id": "simops/contract/tool/github/remove-collaborator/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:github:remove-collaborator:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:c44256687aca647f6f96b0d7987e1c60d50b5cffab2933c671e7273ede76df9f"
+    },
+    {
+      "contract_id": "simops/contract/tool/github/remove-collaborator/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:github:remove-collaborator:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:29028ca658876f1d3958734746dcdf6d6a88d7204da5333888b740cbc5281fe3"
+    },
+    {
+      "contract_id": "simops/contract/tool/github/revoke-token/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:github:revoke-token:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:37eebf75466e743d62e60622dd6f964ca6ed6cbee7eead7a2f596f6a9d79b2ea"
+    },
+    {
+      "contract_id": "simops/contract/tool/github/revoke-token/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:github:revoke-token:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:fe3dc1bf9a6b99475df3ac343c9f14c0fe097fe1a32161a65e0ff15d4e33a6c2"
+    },
+    {
+      "contract_id": "simops/contract/tool/intel/score-risk/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:intel:score-risk:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:882805d55b0175f4091c88dfdb4332fd46d532c0ca8d83a8d0174c939f07750c"
+    },
+    {
+      "contract_id": "simops/contract/tool/intel/score-risk/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:intel:score-risk:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:64374fdb7efc7e4b7a20bafdee272a54f0a4f7cb21658f1cf115c25a139ff958"
+    },
+    {
+      "contract_id": "simops/contract/tool/jira/read-issue/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:jira:read-issue:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:594301d0b9c17d26c275f785826ee9fff8962d8a0d7d818b92d2f6ee9fff720f"
+    },
+    {
+      "contract_id": "simops/contract/tool/jira/read-issue/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:jira:read-issue:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:f140c08370d2a4d4b533228e1d618fac2500bab49a9791d174ac3fc6cee9b09f"
+    },
+    {
+      "contract_id": "simops/contract/tool/jira/update-issue/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:jira:update-issue:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:303556856bbdd6235c61ad631bc72518e38e71b9881217cbfce0e32b2260b1fc"
+    },
+    {
+      "contract_id": "simops/contract/tool/jira/update-issue/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:jira:update-issue:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:72ee8e05a5d48f2211153de76726a5991d24cfa660befd7b0bab3f261ad78604"
+    },
+    {
+      "contract_id": "simops/contract/tool/paloalto/block-ip/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:paloalto:block-ip:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:68d7a3a6d1695123707789d1547d09c891be5eaef3f55ef99fd0ca50f3dae255"
+    },
+    {
+      "contract_id": "simops/contract/tool/paloalto/block-ip/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:paloalto:block-ip:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:0805aca0b7660905c02c021acff070e489d09e81a7656d95d489cecee604b426"
+    },
+    {
+      "contract_id": "simops/contract/tool/paloalto/read-policy/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:paloalto:read-policy:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:d72ca793444d9a52c7fc5931502e0b0b4dc914bb436ad47b83cf3fd0159b739d"
+    },
+    {
+      "contract_id": "simops/contract/tool/paloalto/read-policy/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:paloalto:read-policy:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:32e19400a4c21e3d8a58d83d7c0b3ea59b439d83616bf085b054cd7eff2ef9e9"
+    },
+    {
+      "contract_id": "simops/contract/tool/slack/post-alert/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:slack:post-alert:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:46d6ca2362611e0e7364f3cc967dfad16d5bf4c2c2324eca7c09b7d069c5565c"
+    },
+    {
+      "contract_id": "simops/contract/tool/slack/post-alert/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:slack:post-alert:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:b34071c549f9658f8c00a636b86ed386c65bc9f5a264bd3882628ec47296fac9"
+    },
+    {
+      "contract_id": "simops/contract/tool/slack/read-channel/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:slack:read-channel:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:6b0839511089ce447de037dcede23a0c896f3b9f8807a496b313664c153084cf"
+    },
+    {
+      "contract_id": "simops/contract/tool/slack/read-channel/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:slack:read-channel:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:f922c7721fd8b523f5660630ac0bc9a7c9c283da100af40b18deecd9cffbc308"
+    },
+    {
+      "contract_id": "simops/contract/tool/slack/revoke-session/input/v1",
+      "kind": "tool_input",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:slack:revoke-session:input:v1",
+      "version": "1.0.0",
+      "digest": "sha256:cd045478337138623fac77a61d12cf6e539d63e8a7d7c662959ad20e51e75622"
+    },
+    {
+      "contract_id": "simops/contract/tool/slack/revoke-session/output/v1",
+      "kind": "tool_output",
+      "schema_ref": "urn:wayfoundry:contract:simops:tool:slack:revoke-session:output:v1",
+      "version": "1.0.0",
+      "digest": "sha256:e53ad877d549f36524c62110c05420174c1f88f0640c3477c790816f9cae458b"
+    }
+  ]
+}

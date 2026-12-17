@@ -1,0 +1,7 @@
+{
+  "jira_key": "SEC-102",
+  "org": "acme",
+  "slack_channel": "secops",
+  "firewall_id": "fw01",
+  "switch_id": "sw01"
+}

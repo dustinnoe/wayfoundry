@@ -461,14 +461,19 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 			op.Failure = termFail
 		}
 	default:
-		op.Status = "unknown"
-		termOutcomeStatus = "unknown"
 		if fail == nil {
 			fail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome"}
 		}
-		termFail = fail
-		op.Failure = fail
 		compData["failure"] = fail
+		if e.cfg != nil && e.cfg.OutagePolicy == "suspend" && isRecoverableOutageFailure(fail) {
+			op.Status = "reconciling"
+			op.Failure = fail
+		} else {
+			op.Status = "unknown"
+			termOutcomeStatus = "unknown"
+			termFail = fail
+			op.Failure = fail
+		}
 	}
 
 	ev2 := store.EventEnvelope{
@@ -581,6 +586,10 @@ func (e *Engine) expireApproval(ap store.ApprovalRecord, now time.Time) (store.A
 	nowStr := canon.FormatTimestamp(now.UTC())
 	evID := e.uuids.NewUUIDv7()
 	cause := run.LastEventID
+	execToolID := ap.Proposal.ToolID
+	if ap.IsWorkflowGate || ap.MatchedRuleID == "workflow_approve_gate" {
+		execToolID = ""
+	}
 	ev := store.EventEnvelope{
 		SchemaVersion: wayfoundry.SpecVersion,
 		EventID:       evID,
@@ -589,7 +598,7 @@ func (e *Engine) expireApproval(ap store.ApprovalRecord, now time.Time) (store.A
 		OccurredAt:    nowStr,
 		Type:          "approval.decided",
 		Subject:       store.EventSubject{Kind: "approval", ID: ap.ApprovalID},
-		Execution:     store.EventExecution{GraphID: ap.RequestedBy.GraphID, NodeID: ap.RequestedBy.NodeID, ToolID: ap.Proposal.ToolID, OperationID: ap.Proposal.OperationID, Attempt: run.AttemptNumber},
+		Execution:     store.EventExecution{GraphID: ap.RequestedBy.GraphID, NodeID: ap.RequestedBy.NodeID, ToolID: execToolID, OperationID: ap.Proposal.OperationID, Attempt: run.AttemptNumber},
 		Data: map[string]any{
 			"status":                "expired",
 			"source":                "runtime",

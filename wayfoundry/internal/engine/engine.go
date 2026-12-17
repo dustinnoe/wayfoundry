@@ -692,6 +692,10 @@ func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) 
 
 	evID := e.uuids.NewUUIDv7()
 	cause := run.LastEventID
+	execToolID := ap.Proposal.ToolID
+	if isWorkflowGate {
+		execToolID = ""
+	}
 	ev := store.EventEnvelope{
 		SchemaVersion: wayfoundry.SpecVersion,
 		EventID:       evID,
@@ -703,7 +707,7 @@ func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) 
 		Execution: store.EventExecution{
 			GraphID:     ap.RequestedBy.GraphID,
 			NodeID:      ap.RequestedBy.NodeID,
-			ToolID:      ap.Proposal.ToolID,
+			ToolID:      execToolID,
 			OperationID: ap.Proposal.OperationID,
 			Attempt:     run.AttemptNumber,
 		},
@@ -843,6 +847,7 @@ func (e *Engine) ResumeRun(ctx context.Context, runID string) (store.RunRecord, 
 		evID := e.uuids.NewUUIDv7()
 		cause := run.LastEventID
 		run.Status = "queued"
+		run.Failure = nil
 		run.AttemptNumber++
 		run.AttemptID = e.uuids.NewUUIDv7()
 		run.OwnerEpoch = e.store.OwnerEpoch()

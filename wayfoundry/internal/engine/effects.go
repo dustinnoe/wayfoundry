@@ -25,14 +25,19 @@ func validateSchemaMap(sch map[string]any, raw []byte) error {
 	return schema.ValidateJSON(sch, raw)
 }
 
-// errApprovalPaused is an internal sentinel indicating execution cleanly paused for one or more durable approval gates.
+// errApprovalPaused is an internal sentinel indicating execution cleanly paused
+// either for one or more durable approval gates or for a recoverable dependency outage.
 type errApprovalPaused struct {
-	ApprovalID  string
-	OperationID string
-	ApprovalIDs []string
+	ApprovalID      string
+	OperationID     string
+	ApprovalIDs     []string
+	SuspendedOutage *cap.FailureData
 }
 
 func (e *errApprovalPaused) Error() string {
+	if e.SuspendedOutage != nil && e.ApprovalID == "" && len(e.ApprovalIDs) == 0 {
+		return "suspended on dependency outage: " + e.SuspendedOutage.Message
+	}
 	return "waiting for approval " + e.ApprovalID
 }
 
@@ -43,12 +48,17 @@ func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
 	seen := make(map[string]bool, len(list))
 	var ids []string
 	var firstOp string
+	var firstOutage *cap.FailureData
 	for _, p := range list {
 		if p == nil {
 			continue
 		}
-		if firstOp == "" {
+		if firstOp == "" && p.OperationID != "" {
 			firstOp = p.OperationID
+		}
+		if firstOutage == nil && p.SuspendedOutage != nil {
+			fCopy := *p.SuspendedOutage
+			firstOutage = &fCopy
 		}
 		if len(p.ApprovalIDs) > 0 {
 			for _, id := range p.ApprovalIDs {
@@ -62,14 +72,58 @@ func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
 			ids = append(ids, p.ApprovalID)
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && firstOutage == nil {
 		return list[0]
 	}
-	return &errApprovalPaused{
-		ApprovalID:  ids[0],
-		OperationID: firstOp,
-		ApprovalIDs: ids,
+	firstID := ""
+	if len(ids) > 0 {
+		firstID = ids[0]
 	}
+	return &errApprovalPaused{
+		ApprovalID:      firstID,
+		OperationID:     firstOp,
+		ApprovalIDs:     ids,
+		SuspendedOutage: firstOutage,
+	}
+}
+
+func isRecoverableOutageFailure(f *cap.FailureData) bool {
+	if f == nil {
+		return false
+	}
+	return f.Kind == "dependency" || f.Kind == "timeout" || f.Kind == "rate_limited"
+}
+
+func (n *nodeCtx) shouldSuspendOnOutage(toolRec manifest.ToolRecord, fail *cap.FailureData) bool {
+	if n.eng.cfg == nil || n.eng.cfg.OutagePolicy != "suspend" {
+		return false
+	}
+	if n.rs.run.Durability == "L1" {
+		return false
+	}
+	if toolRec.RetryPolicy == "never_auto_retry" {
+		return false
+	}
+	return isRecoverableOutageFailure(fail)
+}
+
+func (n *nodeCtx) suspendForOutage(op *store.OperationRecord, nextOpStatus string, fail *cap.FailureData) cap.ToolOutcomeData {
+	if fail != nil {
+		fCopy := *fail
+		fCopy.Message, _ = canon.RedactString(fCopy.Message)
+		fail = &fCopy
+	}
+	op.Status = nextOpStatus
+	op.Failure = fail
+	n.rs.mu.Lock()
+	runSnap := n.rs.run
+	_ = n.eng.store.UpsertOperation(*op, n.rs.ownerEpoch, nil, &runSnap, nil)
+	n.rs.mu.Unlock()
+	n.pausedApproval = &errApprovalPaused{
+		OperationID:     op.OperationID,
+		SuspendedOutage: fail,
+	}
+	return cap.ToolOutcomeData{Status: "failed", Failure: fail}
 }
 
 // concurrentScopeGuard proves pairwise disjoint resource scopes across concurrent mutating branches (WF-DSL-011).
@@ -1027,6 +1081,9 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			if recFail == nil {
 				recFail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome", Retryable: false}
 			}
+			if n.shouldSuspendOnOutage(toolRec, recFail) {
+				return n.suspendForOutage(&op, "reconciling", recFail)
+			}
 			return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, cap.ToolOutcomeData{Status: "unknown", Failure: recFail})
 		}
 	}
@@ -1202,6 +1259,9 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 					if recFail != nil {
 						outcome = cap.ToolOutcomeData{Status: "unknown", Failure: recFail}
 					}
+					if n.shouldSuspendOnOutage(toolRec, outcome.Failure) {
+						return n.suspendForOutage(&op, "reconciling", outcome.Failure)
+					}
 				}
 			case "idempotency_key", "safe_retry":
 				if toolRec.RetryPolicy == "idempotency_key" && isIdempotencyRetentionExpired(toolRec, bound.Spec, op, n.eng.clock.Now().UTC()) {
@@ -1265,6 +1325,16 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "cancelled", Code: "RETRY_CANCELLED", Message: "execution cancelled during retry backoff"}}
 			}
 			continue
+		}
+
+		// If outage_policy=suspend and retries exhausted on a recoverable external outage,
+		// suspend durably instead of terminating so ResumeRun picks up once the dependency recovers.
+		if (outcome.Status == "failed" || outcome.Status == "unknown") && n.shouldSuspendOnOutage(toolRec, outcome.Failure) {
+			nextOpStatus := "ready"
+			if toolRec.RetryPolicy == "reconcile" && outcome.Status == "unknown" {
+				nextOpStatus = "reconciling"
+			}
+			return n.suspendForOutage(&op, nextOpStatus, outcome.Failure)
 		}
 
 		// Persist terminal operation outcome & ToolOutcomeRecord

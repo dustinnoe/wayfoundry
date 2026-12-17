@@ -170,6 +170,7 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 	var startEvs []store.EventEnvelope
 	if prevStatus != "running" {
 		rs.run.Status = "running"
+		rs.run.Failure = nil
 		if rs.run.StartedAt == nil {
 			s := nowStr
 			rs.run.StartedAt = &s
@@ -2564,42 +2565,91 @@ func (e *Engine) ensureWaitingApprovalStatus(rs *runState, graphInstID string, p
 	}
 	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
 	rs.mu.Lock()
-	if len(paused.ApprovalIDs) > 0 {
-		for _, id := range paused.ApprovalIDs {
-			if id != "" {
-				rs.pendingApps[id] = true
+	hasApprovals := len(paused.ApprovalIDs) > 0 || paused.ApprovalID != ""
+	if hasApprovals {
+		if len(paused.ApprovalIDs) > 0 {
+			for _, id := range paused.ApprovalIDs {
+				if id != "" {
+					rs.pendingApps[id] = true
+				}
 			}
+		} else if paused.ApprovalID != "" {
+			rs.pendingApps[paused.ApprovalID] = true
 		}
-	} else if paused.ApprovalID != "" {
-		rs.pendingApps[paused.ApprovalID] = true
+		rs.graphStatuses[graphInstID] = "waiting_approval"
+		if paused.SuspendedOutage != nil {
+			fCopy := *paused.SuspendedOutage
+			rs.run.Failure = &fCopy
+		}
+		var evs []store.EventEnvelope
+		if rs.run.Status != "waiting_approval" {
+			prevStatus := rs.run.Status
+			rs.run.Status = "waiting_approval"
+			seq, cause := rs.nextSeqLocked()
+			evID := e.uuids.NewUUIDv7()
+			data := map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": rs.run.AttemptID}
+			if paused.SuspendedOutage != nil {
+				data["failure"] = paused.SuspendedOutage
+			}
+			evs = append(evs, store.EventEnvelope{
+				SchemaVersion:    wayfoundry.SpecVersion,
+				EventID:          evID,
+				RunID:            rs.run.RunID,
+				Sequence:         seq,
+				OccurredAt:       nowStr,
+				Type:             "run.status_changed",
+				Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
+				Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
+				Data:             data,
+				CausationEventID: cause,
+				CorrelationID:    rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			})
+			rs.run.LastEventID = evID
+			runSnap := rs.run
+			_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, evs, nil)
+		} else if paused.SuspendedOutage != nil {
+			runSnap := rs.run
+			_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, nil, nil)
+		}
+		rs.mu.Unlock()
+		_ = e.commitCheckpoint(rs)
+		return
 	}
-	rs.graphStatuses[graphInstID] = "waiting_approval"
-	var evs []store.EventEnvelope
-	if rs.run.Status != "waiting_approval" {
-		prevStatus := rs.run.Status
-		rs.run.Status = "waiting_approval"
-		seq, cause := rs.nextSeqLocked()
-		evID := e.uuids.NewUUIDv7()
-		evs = append(evs, store.EventEnvelope{
-			SchemaVersion:    wayfoundry.SpecVersion,
-			EventID:          evID,
-			RunID:            rs.run.RunID,
-			Sequence:         seq,
-			OccurredAt:       nowStr,
-			Type:             "run.status_changed",
-			Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
-			Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
-			Data:             map[string]any{"from": prevStatus, "to": "waiting_approval", "attempt_id": rs.run.AttemptID},
-			CausationEventID: cause,
-			CorrelationID:    rs.run.CorrelationID,
-			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
-		})
-		rs.run.LastEventID = evID
-		runSnap := rs.run
-		_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, evs, nil)
+
+	// Recoverable dependency outage suspension (outage_policy: suspend).
+	// Keep graph position status as "running" (per checkpoint schema) while marking the run "suspended".
+	if paused.SuspendedOutage != nil {
+		fCopy := *paused.SuspendedOutage
+		rs.run.Failure = &fCopy
+		if rs.run.Status != "suspended" {
+			prevStatus := rs.run.Status
+			rs.run.Status = "suspended"
+			seq, cause := rs.nextSeqLocked()
+			evID := e.uuids.NewUUIDv7()
+			ev := store.EventEnvelope{
+				SchemaVersion:    wayfoundry.SpecVersion,
+				EventID:          evID,
+				RunID:            rs.run.RunID,
+				Sequence:         seq,
+				OccurredAt:       nowStr,
+				Type:             "run.status_changed",
+				Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
+				Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
+				Data:             map[string]any{"from": prevStatus, "to": "suspended", "attempt_id": rs.run.AttemptID, "reason": "dependency_outage", "failure": paused.SuspendedOutage},
+				CausationEventID: cause,
+				CorrelationID:    rs.run.CorrelationID,
+				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+			}
+			rs.run.LastEventID = evID
+			runSnap := rs.run
+			_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
+		}
+		rs.mu.Unlock()
+		_ = e.commitCheckpoint(rs)
+		return
 	}
 	rs.mu.Unlock()
-	_ = e.commitCheckpoint(rs)
 }
 
 func (e *Engine) buildStateSnapshot(graphRec manifest.GraphRecord, stateJSON []byte) *store.StateSnapshot {

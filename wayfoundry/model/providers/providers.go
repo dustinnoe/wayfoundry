@@ -120,7 +120,19 @@ func Build(providerKey string, cfg Config) (model.Provider, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown model provider driver %q (for provider key %q)", driver, providerKey)
 	}
-	return ctor(cfg)
+	p, err := ctor(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if tracePath := strings.TrimSpace(os.Getenv("WAYFOUNDRY_TRACE_FILE")); tracePath != "" {
+		return &tracingProvider{
+			inner:    p,
+			driver:   driver,
+			endpoint: cfg.Endpoint,
+			filePath: tracePath,
+		}, nil
+	}
+	return p, nil
 }
 
 // BuildFromRepo loads the resolved Wayfoundry application configuration for repoRoot/environment

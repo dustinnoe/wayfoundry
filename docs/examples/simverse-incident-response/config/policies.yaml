@@ -1,0 +1,310 @@
+schema_version: "0.1.0-draft"
+authorization:
+  default: deny
+  grants:
+    # Read-only investigation tools (ContextGraph + Network Verification Loop)
+    - rule_id: invoke_investigation_reads
+      principal_class: operator
+      graphs:
+        - simops/context/investigate-incident/v1
+        - simops/task/contain-network/v1
+      tools:
+        - simops/tool/intel/score-risk/v1
+        - simops/tool/github/inspect-org/v1
+        - simops/tool/jira/read-issue/v1
+        - simops/tool/slack/read-channel/v1
+        - simops/tool/paloalto/read-policy/v1
+        - simops/tool/cisco/read-interfaces/v1
+      effects:
+        - pure
+        - read
+      scopes:
+        - intel:*
+        - github:org/*
+        - jira:issue/*
+        - slack:channel/*
+        - firewall:fw01/policy
+        - switch:sw01/interfaces
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - invoke
+
+    # Identity containment (Destroy) — exact non-wildcard scopes required by WF-TOOL-010
+    - rule_id: invoke_identity_destroy
+      principal_class: operator
+      graphs:
+        - simops/task/contain-identities/v1
+      tools:
+        - simops/tool/github/revoke-token/v1
+        - simops/tool/github/remove-collaborator/v1
+        - simops/tool/slack/revoke-session/v1
+      effects:
+        - write
+        - destroy
+      scopes:
+        - github:token/tok-ci-001
+        - github:token/tok-ci-002
+        - github:repo/acme/payments-api/svc-ci
+        - slack:user/U00000004
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - invoke
+
+    - rule_id: approve_identity_destroy
+      principal_class: approver
+      graphs:
+        - simops/task/contain-identities/v1
+      tools:
+        - simops/tool/github/revoke-token/v1
+        - simops/tool/github/remove-collaborator/v1
+        - simops/tool/slack/revoke-session/v1
+      effects:
+        - write
+        - destroy
+      scopes:
+        - github:token/tok-ci-001
+        - github:token/tok-ci-002
+        - github:repo/acme/payments-api/svc-ci
+        - slack:user/U00000004
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - approve
+
+    # Network containment (Write on firewall & switch) — invoke by operator, approve by approver
+    - rule_id: invoke_network_write
+      principal_class: operator
+      graphs:
+        - simops/task/contain-network/v1
+      tools:
+        - simops/tool/paloalto/block-ip/v1
+        - simops/tool/cisco/shutdown-port/v1
+      effects:
+        - write
+      scopes:
+        - firewall:fw01/rule/*
+        - switch:sw01/interface/GigabitEthernet1/0/*
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - invoke
+
+    - rule_id: approve_network_write
+      principal_class: approver
+      graphs:
+        - simops/task/contain-network/v1
+      tools:
+        - simops/tool/paloalto/block-ip/v1
+        - simops/tool/cisco/shutdown-port/v1
+      effects:
+        - write
+      scopes:
+        - firewall:fw01/rule/*
+        - switch:sw01/interface/GigabitEthernet1/0/*
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - approve
+
+    # Reporting & closure (Jira Write + Slack Communicate)
+    - rule_id: invoke_reporting
+      principal_class: operator
+      graphs:
+        - simops/task/report-and-close/v1
+      tools:
+        - simops/tool/jira/update-issue/v1
+        - simops/tool/slack/post-alert/v1
+      effects:
+        - write
+        - communicate
+      scopes:
+        - jira:issue/*
+        - slack:channel/secops
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - invoke
+
+    - rule_id: approve_reporting
+      principal_class: approver
+      graphs:
+        - simops/task/report-and-close/v1
+      tools:
+        - simops/tool/slack/post-alert/v1
+      effects:
+        - communicate
+      scopes:
+        - slack:channel/secops
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - approve
+
+approval:
+  default: required
+  rules:
+    # Low-risk Jira ticket updates and Slack #secops audit summaries are trusted-waived
+    - rule_id: waive_jira_updates_dev
+      requester_principal_class: operator
+      graph: simops/task/report-and-close/v1
+      tool: simops/tool/jira/update-issue/v1
+      effects:
+        - write
+      scope: jira:issue/*
+      environment: development
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 24h
+
+    - rule_id: waive_slack_alerts_dev
+      requester_principal_class: operator
+      graph: simops/task/report-and-close/v1
+      tool: simops/tool/slack/post-alert/v1
+      effects:
+        - communicate
+      scope: slack:channel/secops
+      environment: development
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 24h
+
+    # High-impact network writes require independent human approver (self_approval: false)
+    - rule_id: review_paloalto_block_dev
+      requester_principal_class: operator
+      decider_principal_classes:
+        - approver
+      graph: simops/task/contain-network/v1
+      tool: simops/tool/paloalto/block-ip/v1
+      effects:
+        - write
+      scope: firewall:fw01/rule/*
+      environment: development
+      action: invoke
+      definition: current
+      decision: authenticated_human
+      validity: 24h
+      self_approval: false
+
+    - rule_id: review_cisco_shutdown_dev
+      requester_principal_class: operator
+      decider_principal_classes:
+        - approver
+      graph: simops/task/contain-network/v1
+      tool: simops/tool/cisco/shutdown-port/v1
+      effects:
+        - write
+      scope: switch:sw01/interface/GigabitEthernet1/0/*
+      environment: development
+      action: invoke
+      definition: current
+      decision: authenticated_human
+      validity: 24h
+      self_approval: false
+
+    # Destroy actions require exact-scope human approval (wildcards forbidden on destroy)
+    - rule_id: review_revoke_tok_ci_001
+      requester_principal_class: operator
+      decider_principal_classes:
+        - approver
+      graph: simops/task/contain-identities/v1
+      tool: simops/tool/github/revoke-token/v1
+      effects:
+        - write
+        - destroy
+      scope: github:token/tok-ci-001
+      environment: development
+      action: invoke
+      definition: current
+      decision: authenticated_human
+      validity: 24h
+      self_approval: false
+
+    - rule_id: review_revoke_tok_ci_002
+      requester_principal_class: operator
+      decider_principal_classes:
+        - approver
+      graph: simops/task/contain-identities/v1
+      tool: simops/tool/github/revoke-token/v1
+      effects:
+        - write
+        - destroy
+      scope: github:token/tok-ci-002
+      environment: development
+      action: invoke
+      definition: current
+      decision: authenticated_human
+      validity: 24h
+      self_approval: false
+
+    - rule_id: review_remove_svc_ci_payments
+      requester_principal_class: operator
+      decider_principal_classes:
+        - approver
+      graph: simops/task/contain-identities/v1
+      tool: simops/tool/github/remove-collaborator/v1
+      effects:
+        - write
+        - destroy
+      scope: github:repo/acme/payments-api/svc-ci
+      environment: development
+      action: invoke
+      definition: current
+      decision: authenticated_human
+      validity: 24h
+      self_approval: false
+
+    - rule_id: review_revoke_slack_svc_ci
+      requester_principal_class: operator
+      decider_principal_classes:
+        - approver
+      graph: simops/task/contain-identities/v1
+      tool: simops/tool/slack/revoke-session/v1
+      effects:
+        - write
+        - destroy
+      scope: slack:user/U00000004
+      environment: development
+      action: invoke
+      definition: current
+      decision: authenticated_human
+      validity: 24h
+      self_approval: false

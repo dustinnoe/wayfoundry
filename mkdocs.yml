@@ -93,6 +93,7 @@ nav:
       - End-to-End Issue Triage: examples/issue-triage/README.md
       - Failure During External Side Effects: examples/side-effect-recovery/README.md
       - Rejecting Invalid Architecture: examples/invalid-architecture/README.md
+      - Autonomous Incident Response (Simverse): examples/simverse-incident-response/README.md
   - Reference:
       - Runtime specification: reference/specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md
       - Explicit graph execution: reference/specification/GRAPH_EXECUTION.md

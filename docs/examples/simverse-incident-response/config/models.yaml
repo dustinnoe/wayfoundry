@@ -1,0 +1,13 @@
+schema_version: "0.1.0-draft"
+profiles:
+  incident_analyst:
+    provider: analyst_llm
+    model: qwen3.5:122b-a10b-q4_K_M
+    parameters:
+      temperature: 0
+      max_output_tokens: 1024
+    timeout: 2m
+    retry_ceiling: 1
+    token_ceiling: 8192
+    cost_ceiling_microunits: 0
+    response_contract: required

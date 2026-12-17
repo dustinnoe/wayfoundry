@@ -346,7 +346,9 @@ function validateEvents(events, manifestIndex) {
     allowOnlyKeys(event.execution, executionKeys, `${path}.execution`);
     if (event.execution.graph_id !== undefined) requireReference(event.execution.graph_id, manifestIndex.graphIds, `${path}.execution.graph_id`);
     if (event.execution.node_id !== undefined) requireReference(event.execution.node_id, manifestIndex.nodeIds, `${path}.execution.node_id`);
-    if (event.execution.tool_id !== undefined) requireReference(event.execution.tool_id, manifestIndex.toolIds, `${path}.execution.tool_id`);
+    if (event.execution.tool_id !== undefined && !String(event.execution.tool_id).endsWith("/tool/workflow/approve/v1")) {
+      requireReference(event.execution.tool_id, manifestIndex.toolIds, `${path}.execution.tool_id`);
+    }
     if (event.execution.node_id !== undefined && event.execution.graph_id !== undefined
         && manifestIndex.nodeToGraph.get(event.execution.node_id) !== event.execution.graph_id) {
       invalid(`${path}.execution.node_id`, "must belong to execution.graph_id");

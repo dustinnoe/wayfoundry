@@ -55,6 +55,7 @@ type ApplicationConfig struct {
 	ApplicationID      string                   `yaml:"application_id" json:"application_id"`
 	RuntimeSpecVersion string                   `yaml:"runtime_spec_version" json:"runtime_spec_version"`
 	Durability         string                   `yaml:"durability,omitempty" json:"durability,omitempty"`
+	OutagePolicy       string                   `yaml:"outage_policy,omitempty" json:"outage_policy,omitempty"`
 	Limits             *LimitsConfig            `yaml:"limits,omitempty" json:"limits,omitempty"`
 	Storage            *StorageConfig           `yaml:"storage,omitempty" json:"storage,omitempty"`
 	Adapters           map[string]AdapterConfig `yaml:"adapters,omitempty" json:"adapters,omitempty"`
@@ -148,6 +149,7 @@ type AdapterConfig struct {
 type EnvironmentConfig struct {
 	SchemaVersion         string                   `yaml:"schema_version" json:"schema_version"`
 	Durability            string                   `yaml:"durability,omitempty" json:"durability,omitempty"`
+	OutagePolicy          string                   `yaml:"outage_policy,omitempty" json:"outage_policy,omitempty"`
 	Limits                *LimitsConfig            `yaml:"limits,omitempty" json:"limits,omitempty"`
 	Storage               *StorageConfig           `yaml:"storage,omitempty" json:"storage,omitempty"`
 	Adapters              map[string]AdapterConfig `yaml:"adapters,omitempty" json:"adapters,omitempty"`
@@ -232,6 +234,7 @@ type Resolved struct {
 	Application           ApplicationConfig
 	Limits                ResolvedLimits
 	Durability            string
+	OutagePolicy          string
 	Storage               *StorageConfig
 	Models                *ModelsConfig
 	Policies              *PoliciesConfig
@@ -424,6 +427,7 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		}
 	}
 
+	origDurability := app.Durability
 	if opts.Durability != "" {
 		if opts.Durability != "L1" && opts.Durability != "L2" && opts.Durability != "L3" {
 			return nil, fmt.Errorf("invalid durability flag %q", opts.Durability)
@@ -528,11 +532,25 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		}
 	}
 
+	outagePolicy := app.OutagePolicy
+	if outagePolicy == "" {
+		outagePolicy = "fail"
+	}
+	if outagePolicy == "suspend" && durability == "L1" {
+		if opts.Durability == "L1" && origDurability != "L1" {
+			// Explicit runtime L1 override on an L2/L3 app degrades outage_policy to fail.
+			outagePolicy = "fail"
+		} else {
+			return nil, errors.New("WF-CONFIG-008: outage_policy \"suspend\" requires durability L2 or L3")
+		}
+	}
+
 	resolved := &Resolved{
 		Environment:           env,
 		Application:           app,
 		Limits:                limits,
 		Durability:            durability,
+		OutagePolicy:          outagePolicy,
 		Storage:               storage,
 		Models:                models,
 		Policies:              policies,
@@ -633,6 +651,9 @@ func validateApplicationConfig(a *ApplicationConfig, isProduction bool) error {
 	if a.Durability != "" && a.Durability != "L1" && a.Durability != "L2" && a.Durability != "L3" {
 		return fmt.Errorf("durability must be L1, L2, or L3, got %q", a.Durability)
 	}
+	if a.OutagePolicy != "" && a.OutagePolicy != "fail" && a.OutagePolicy != "suspend" {
+		return fmt.Errorf("outage_policy must be \"fail\" or \"suspend\", got %q", a.OutagePolicy)
+	}
 	if a.Durability == "L1" && a.Storage != nil {
 		return errors.New("storage must be absent when durability is L1")
 	}
@@ -673,6 +694,9 @@ func validateEnvironmentConfig(e *EnvironmentConfig, isProduction bool) error {
 	}
 	if e.Durability != "" && e.Durability != "L1" && e.Durability != "L2" && e.Durability != "L3" {
 		return fmt.Errorf("invalid durability %q", e.Durability)
+	}
+	if e.OutagePolicy != "" && e.OutagePolicy != "fail" && e.OutagePolicy != "suspend" {
+		return fmt.Errorf("invalid outage_policy %q (must be \"fail\" or \"suspend\")", e.OutagePolicy)
 	}
 	if e.Durability == "L1" && e.Storage != nil {
 		return errors.New("storage must be absent when durability is L1")
@@ -820,6 +844,9 @@ func applyEnvironmentOverlay(app *ApplicationConfig, env *EnvironmentConfig) {
 		if env.Durability == "L1" {
 			app.Storage = nil
 		}
+	}
+	if env.OutagePolicy != "" {
+		app.OutagePolicy = env.OutagePolicy
 	}
 	if env.Storage != nil {
 		cp := *env.Storage

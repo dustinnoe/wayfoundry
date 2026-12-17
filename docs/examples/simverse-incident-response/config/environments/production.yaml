@@ -1,0 +1,18 @@
+schema_version: "0.1.0-draft"
+durability: L3
+storage:
+  metadata:
+    kind: postgres
+    dsn_secret: secret://env/WAYFOUNDRY_POSTGRES_DSN
+    schema: simops
+    max_open_conns: 16
+    lease_ttl: 30s
+    heartbeat_interval: 10s
+    poll_interval: 500ms
+  artifacts:
+    kind: postgres
+model_providers:
+  analyst_llm:
+    driver: openai
+    credential: secret://env/OPENAI_API_KEY
+    timeout: 60s

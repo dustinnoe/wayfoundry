@@ -5,6 +5,7 @@ site/
 node_modules/
 __pycache__/
 *.pyc
+.env
 
 # Compiled WayFoundry & WayFoundry-UI binaries and release bundles
 /wayfoundry.exe
@@ -13,6 +14,9 @@ __pycache__/
 /wayfoundry/wayfoundry.exe
 /wayfoundry-ui/wayfoundry-ui
 /wayfoundry-ui/wayfoundry-ui.exe
+docs/examples/simverse-incident-response/simops-web
+docs/examples/simverse-incident-response/simops-web.exe
+docs/examples/simverse-incident-response/simops-trace.jsonl
 /dist/
 
 # WayFoundry compiler staging and backups (internal/wayfoundrygen/ is committed per WF-CONFORMANCE-007)
