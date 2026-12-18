@@ -1,0 +1,452 @@
+name: Release WayFoundry & WayFoundry-UI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SemVer dry-run version (e.g. v0.1.0-alpha.1)"
+        required: true
+        default: "v0.1.0-alpha.1-dryrun"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Tag & Quality Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      commit: ${{ steps.meta.outputs.commit }}
+      build_date: ${{ steps.meta.outputs.build_date }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      make_latest: ${{ steps.meta.outputs.make_latest }}
+      is_dry_run: ${{ steps.meta.outputs.is_dry_run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate SemVer tag and release metadata
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION}"
+            IS_DRY_RUN="true"
+          else
+            VERSION="${GITHUB_REF_NAME}"
+            IS_DRY_RUN="false"
+          fi
+
+          SEMVER_RE='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$VERSION" =~ $SEMVER_RE ]]; then
+            echo "::error::Invalid SemVer 2.0.0 release version: '$VERSION' (expected e.g. v0.1.0-alpha.1 or v0.1.0)"
+            exit 1
+          fi
+
+          if [ "$IS_DRY_RUN" = "false" ]; then
+            git fetch origin main --depth=500
+            if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+              echo "::error::Tagged commit ${GITHUB_SHA} is not an ancestor of origin/main."
+              exit 1
+            fi
+          fi
+
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+            MAKE_LATEST="false"
+          else
+            IS_PRERELEASE="false"
+            MAKE_LATEST="true"
+          fi
+
+          BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          {
+            echo "version=${VERSION}"
+            echo "commit=${GITHUB_SHA}"
+            echo "build_date=${BUILD_DATE}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "make_latest=${MAKE_LATEST}"
+            echo "is_dry_run=${IS_DRY_RUN}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Validated release: version=${VERSION} prerelease=${IS_PRERELEASE} dry_run=${IS_DRY_RUN} commit=${GITHUB_SHA}"
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: |
+            wayfoundry/go.sum
+            wayfoundry-ui/go.sum
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Run WayFoundry release gates
+        working-directory: wayfoundry
+        run: |
+          test -z "$(gofmt -l .)"
+          go mod tidy -diff
+          go vet ./...
+          go test -race -count=1 ./...
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - name: Run WayFoundry-UI release gates
+        working-directory: wayfoundry-ui
+        run: |
+          if grep -E 'github\.com/dustinnoe/wayfoundry/wayfoundry([[:space:]]|$)' go.mod; then
+            echo "wayfoundry-ui/go.mod must not depend on wayfoundry"
+            exit 1
+          fi
+          test -z "$(gofmt -l .)"
+          go mod tidy -diff
+          go vet ./...
+          go test -race -count=1 ./...
+          node scripts/test_viewer.cjs
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  build:
+    name: Cross-Compile, Package & Generate SBOMs
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: |
+            wayfoundry/go.sum
+            wayfoundry-ui/go.sum
+
+      - name: Cross-compile and package WayFoundry & WayFoundry-UI (6 targets)
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          COMMIT: ${{ needs.validate.outputs.commit }}
+          BUILD_DATE: ${{ needs.validate.outputs.build_date }}
+        run: |
+          set -euo pipefail
+          DIST_DIR="${GITHUB_WORKSPACE}/dist"
+          STAGE_ROOT="${RUNNER_TEMP}/release-stage"
+          rm -rf "$DIST_DIR" "$STAGE_ROOT"
+          mkdir -p "$DIST_DIR" "$STAGE_ROOT"
+
+          LDFLAGS="-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildDate=${BUILD_DATE}"
+          TARGETS=(
+            "linux amd64"
+            "linux arm64"
+            "darwin amd64"
+            "darwin arm64"
+            "windows amd64"
+            "windows arm64"
+          )
+
+          build_component() {
+            local mod_dir="$1"
+            local bin_base="$2"
+            local cmd_pkg="$3"
+
+            for target in "${TARGETS[@]}"; do
+              set -- $target
+              local goos="$1"
+              local goarch="$2"
+              local ext=""
+              if [ "$goos" = "windows" ]; then ext=".exe"; fi
+
+              local pkg_name="${bin_base}_${VERSION}_${goos}_${goarch}"
+              local stage_dir="${STAGE_ROOT}/${pkg_name}"
+              mkdir -p "$stage_dir"
+
+              echo "Building ${pkg_name}..."
+              (
+                cd "${GITHUB_WORKSPACE}/${mod_dir}"
+                CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build \
+                  -trimpath \
+                  -buildvcs=false \
+                  -ldflags "$LDFLAGS" \
+                  -o "${stage_dir}/${bin_base}${ext}" \
+                  "$cmd_pkg"
+              )
+
+              cp "${GITHUB_WORKSPACE}/${mod_dir}/README.md" "${stage_dir}/README.md"
+              cp "${GITHUB_WORKSPACE}/LICENSE" "${stage_dir}/LICENSE"
+
+              if [ "$goos" = "windows" ]; then
+                (cd "$STAGE_ROOT" && zip -q -r "${DIST_DIR}/${pkg_name}.zip" "${pkg_name}")
+              else
+                chmod 0755 "${stage_dir}/${bin_base}${ext}"
+                tar -C "$STAGE_ROOT" -czf "${DIST_DIR}/${pkg_name}.tar.gz" "${pkg_name}"
+              fi
+            done
+          }
+
+          build_component "wayfoundry" "wayfoundry" "./cmd/wayfoundry"
+          build_component "wayfoundry-ui" "wayfoundry-ui" "./cmd/wayfoundry-ui"
+
+      - name: Generate SPDX SBOM for WayFoundry
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with:
+          path: ./wayfoundry
+          format: spdx-json
+          output-file: dist/wayfoundry_${{ needs.validate.outputs.version }}_sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Generate SPDX SBOM for WayFoundry-UI
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with:
+          path: ./wayfoundry-ui
+          format: spdx-json
+          output-file: dist/wayfoundry-ui_${{ needs.validate.outputs.version }}_sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Generate deterministic SHA-256 checksums
+        run: |
+          set -euo pipefail
+          CHECKSUM_TMP="${RUNNER_TEMP}/checksums.txt"
+          (
+            cd dist
+            LC_ALL=C ls -1 *.tar.gz *.zip *.spdx.json | xargs sha256sum > "$CHECKSUM_TMP"
+          )
+          mv "$CHECKSUM_TMP" dist/checksums.txt
+          cat dist/checksums.txt
+
+      - name: Upload release distribution artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  smoke-test:
+    name: Native Smoke Test (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: [validate, build]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            archive_ext: tar.gz
+            bin_ext: ""
+          - os: macos-latest
+            goos: darwin
+            goarch: arm64
+            archive_ext: tar.gz
+            bin_ext: ""
+          - os: windows-latest
+            goos: windows
+            goarch: amd64
+            archive_ext: zip
+            bin_ext: ".exe"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download release distribution artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-dist
+          path: dist
+
+      - name: Verify checksums, extract archives, and smoke-test binaries
+        shell: bash
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          GOOS_TARGET: ${{ matrix.goos }}
+          GOARCH_TARGET: ${{ matrix.goarch }}
+          ARCHIVE_EXT: ${{ matrix.archive_ext }}
+          BIN_EXT: ${{ matrix.bin_ext }}
+        run: |
+          set -euo pipefail
+          WF_PKG="wayfoundry_${VERSION}_${GOOS_TARGET}_${GOARCH_TARGET}"
+          UI_PKG="wayfoundry-ui_${VERSION}_${GOOS_TARGET}_${GOARCH_TARGET}"
+          WF_ARCHIVE="${WF_PKG}.${ARCHIVE_EXT}"
+          UI_ARCHIVE="${UI_PKG}.${ARCHIVE_EXT}"
+
+          # 1. Verify SHA-256 checksums
+          (
+            cd dist
+            if command -v sha256sum >/dev/null 2>&1; then
+              grep -E "  (${WF_ARCHIVE}|${UI_ARCHIVE})$" checksums.txt | sha256sum -c -
+            else
+              grep -E "  (${WF_ARCHIVE}|${UI_ARCHIVE})$" checksums.txt | shasum -a 256 -c -
+            fi
+          )
+
+          # 2. Extract archives
+          WORK="${RUNNER_TEMP}/smoke-extract"
+          rm -rf "$WORK" && mkdir -p "$WORK"
+          if [ "$ARCHIVE_EXT" = "zip" ]; then
+            if command -v unzip >/dev/null 2>&1; then
+              unzip -q "dist/${WF_ARCHIVE}" -d "$WORK"
+              unzip -q "dist/${UI_ARCHIVE}" -d "$WORK"
+            else
+              powershell -NoProfile -Command "Expand-Archive -Path 'dist/${WF_ARCHIVE}' -DestinationPath '${WORK}' -Force"
+              powershell -NoProfile -Command "Expand-Archive -Path 'dist/${UI_ARCHIVE}' -DestinationPath '${WORK}' -Force"
+            fi
+          else
+            tar -xzf "dist/${WF_ARCHIVE}" -C "$WORK"
+            tar -xzf "dist/${UI_ARCHIVE}" -C "$WORK"
+          fi
+
+          WF_BIN="${WORK}/${WF_PKG}/wayfoundry${BIN_EXT}"
+          UI_BIN="${WORK}/${UI_PKG}/wayfoundry-ui${BIN_EXT}"
+          test -f "${WORK}/${WF_PKG}/LICENSE"
+          test -f "${WORK}/${WF_PKG}/README.md"
+          test -f "${WORK}/${UI_PKG}/LICENSE"
+          test -f "${WORK}/${UI_PKG}/README.md"
+
+          # 3. Verify wayfoundry binary metadata, compile/check, and new scaffold pin
+          WF_VER_JSON="$("$WF_BIN" version)"
+          echo "$WF_VER_JSON"
+          echo "$WF_VER_JSON" | grep -F "\"version\": \"${VERSION}\""
+          echo "$WF_VER_JSON" | grep -F "\"runtime_spec_version\": \"0.1.0-alpha\""
+          echo "$WF_VER_JSON" | grep -F "\"profile_identity\": \"WAYFOUNDRY-RUNTIME 0.1.0-alpha\""
+
+          "$WF_BIN" compile --repo docs/examples/hello-world
+          "$WF_BIN" check --repo docs/examples/hello-world --release
+
+          "$WF_BIN" new smoke_app "${WORK}/smoke_app" --module example.com/smoke_app
+          grep -F "require github.com/dustinnoe/wayfoundry/wayfoundry ${VERSION}" "${WORK}/smoke_app/go.mod"
+
+          # 4. Verify wayfoundry-ui binary metadata and live HTTP endpoints
+          UI_VER_JSON="$("$UI_BIN" version)"
+          echo "$UI_VER_JSON"
+          echo "$UI_VER_JSON" | grep -F "\"version\": \"${VERSION}\""
+          echo "$UI_VER_JSON" | grep -F "\"contract_version\": \"0.1.0-alpha\""
+
+          "$UI_BIN" serve --demo --addr 127.0.0.1:18081 > "${WORK}/ui.log" 2>&1 &
+          UI_PID=$!
+          trap 'kill $UI_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18081/api/v1/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+
+          curl -sf http://127.0.0.1:18081/api/v1/health | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'
+          curl -sf http://127.0.0.1:18081/api/v1/manifest | grep -Eq '"schema_version"[[:space:]]*:[[:space:]]*"0\.1\.0-alpha"'
+
+  publish:
+    name: Attest, Sync Go Module Tags & Publish GitHub Release
+    needs: [validate, build, smoke-test]
+    if: needs.validate.outputs.is_dry_run == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Download release distribution artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-dist
+          path: dist
+
+      - name: Attest build provenance for all release assets
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.spdx.json
+            dist/checksums.txt
+
+      - name: Create and push synchronized Go subpath module tags
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for mod in wayfoundry wayfoundry-ui; do
+            tag="${mod}/${VERSION}"
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              existing="$(git rev-list -n 1 "refs/tags/${tag}")"
+              if [ "$existing" != "${GITHUB_SHA}" ]; then
+                echo "::error::Tag ${tag} already exists at ${existing}, expected ${GITHUB_SHA}"
+                exit 1
+              fi
+              echo "Tag ${tag} already points to ${GITHUB_SHA}."
+            else
+              git tag -a "$tag" "${GITHUB_SHA}" -m "Release ${mod} ${VERSION}"
+              git push origin "refs/tags/${tag}"
+              echo "Pushed Go module tag ${tag} -> ${GITHUB_SHA}"
+            fi
+          done
+
+      - name: Prepare GitHub Release body
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
+        run: |
+          cat <<EOF > "${RUNNER_TEMP}/release-body.md"
+          ## WayFoundry & WayFoundry-UI ${VERSION}
+
+          **Specification & wire contract:** \`WAYFOUNDRY-RUNTIME 0.1.0-alpha\` · **License:** Apache-2.0
+
+          $(if [ "$IS_PRERELEASE" = "true" ]; then echo "> **Pre-release notice:** This is an early alpha pre-release intended for testing and feedback. Binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may show a warning on first run)."; fi)
+
+          ### Pre-Compiled Downloads
+
+          Download the archive matching your OS and CPU architecture below (\`linux\`, \`darwin\`/macOS, \`windows\` for \`amd64\` and \`arm64\`), extract it, and run \`wayfoundry\` or \`wayfoundry-ui\` directly — zero runtime dependencies required.
+
+          ### Install via Go
+
+          \`\`\`bash
+          go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@${VERSION}
+          go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@${VERSION}
+          \`\`\`
+
+          Or depend on the Go SDK in \`go.mod\`:
+
+          \`\`\`bash
+          go get github.com/dustinnoe/wayfoundry/wayfoundry@${VERSION}
+          \`\`\`
+
+          ### Verify Integrity & Build Provenance
+
+          \`\`\`bash
+          # Verify SHA-256 checksum
+          sha256sum -c checksums.txt --ignore-missing
+
+          # Verify GitHub SLSA build provenance attestation
+          gh attestation verify wayfoundry_${VERSION}_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+          \`\`\`
+          EOF
+
+      - name: Publish unified GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          name: WayFoundry ${{ needs.validate.outputs.version }}
+          body_path: ${{ runner.temp }}/release-body.md
+          prerelease: ${{ needs.validate.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ needs.validate.outputs.make_latest }}
+          generate_release_notes: true
+          files: dist/*

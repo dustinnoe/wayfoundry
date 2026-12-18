@@ -1,11 +1,11 @@
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "demo",
-  "definition_digest": "sha256:55f0865d972721ba997afbb5fe7c11026bcaa1c1222ec21e946dd2334588114a",
-  "configuration_digest": "sha256:49ca8754facfbd813672d1e42abce2216f042b91d314a2e3974c4a0d03696c1f",
+  "definition_digest": "sha256:5abcdd6ab3bf8e642d927dc3c78590151a3db9991e98568f5d2d5505ecbd0ec5",
+  "configuration_digest": "sha256:ca6d5878d2986f41c7f57ef73a8ba71c76d8ce5d5665bfd528386effb197a86f",
   "graphs": [
     {
       "graph_id": "demo/context/ask-llm/v1",

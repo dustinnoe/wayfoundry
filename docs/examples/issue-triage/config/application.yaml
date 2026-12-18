@@ -1,6 +1,6 @@
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 application_id: acme
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 limits:
   wall_clock: 5m
   transitions: 64

@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0-draft",
-  "definition_digest": "sha256:7794d7eee5fb62ec4fa5a7ea8ed24179f9c0b0ae68e63fa3dea84678292dc0b1",
+  "schema_version": "0.1.0-alpha",
+  "definition_digest": "sha256:0693be872fafc532f445bdba69f1f74d16aa80eef22777b46f826e24c42bf64a",
   "entries": {
     "payco/target/ledger": {
       "path": "app/targets/ledger/target.go",

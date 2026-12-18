@@ -2,6 +2,8 @@ module github.com/dustinnoe/wayfoundry/wayfoundry-ui
 
 go 1.26.0
 
+toolchain go1.27.3
+
 require modernc.org/sqlite v1.64.0
 
 require (

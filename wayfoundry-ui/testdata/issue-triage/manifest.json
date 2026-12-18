@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "acme",

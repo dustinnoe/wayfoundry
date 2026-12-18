@@ -1,6 +1,6 @@
 ---
 title: Application conventions
-status: draft
+status: alpha
 audience: application and runtime implementer
 normative: true
 requirements:
@@ -132,15 +132,15 @@ Given `application_id: acme`:
 `config/application.yaml` is the single required configuration root:
 
 ```yaml
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 application_id: acme
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L2
 ```
 
 - <a id="wf-convention-009"></a> **WF-CONVENTION-009:** `schema_version`, `application_id`, and `runtime_spec_version` are required in `config/application.yaml`; `durability` defaults to `L2` when omitted. Unknown fields are errors.
 - <a id="wf-convention-010"></a> **WF-CONVENTION-010:** `application_id` is the sole configured definition-ID prefix. The Go module path in `go.mod` is not a Wayfoundry ID and is not repeated in Wayfoundry configuration.
-- <a id="wf-convention-011"></a> **WF-CONVENTION-011:** `runtime_spec_version` MUST be `0.1.0-draft`; `durability` is `L1` or `L2`.
+- <a id="wf-convention-011"></a> **WF-CONVENTION-011:** `runtime_spec_version` MUST be `0.1.0-alpha`; `durability` is `L1` or `L2`.
 - <a id="wf-convention-012"></a> **WF-CONVENTION-012:** Generated output is fixed at `internal/wayfoundrygen` in 0.1 and has no configuration key.
 - <a id="wf-convention-013"></a> **WF-CONVENTION-013:** YAML duplicate keys, anchors, aliases, merge keys, custom tags, and implicit non-string scalar coercion are forbidden in all Wayfoundry configuration files.
 
@@ -398,9 +398,9 @@ Trusted bootstrap in `cmd/<service>/main.go` simply constructs the concrete adap
 A minimal `config/application.yaml` needs only four lines (with `limits` and local `storage` inheriting omakase defaults):
 
 ```yaml
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 application_id: acme
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L2
 ```
 

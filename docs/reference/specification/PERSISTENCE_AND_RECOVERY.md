@@ -1,6 +1,6 @@
 ---
 title: Persistence and recovery
-status: draft
+status: alpha
 audience: runtime, store, and adapter implementer
 normative: true
 requirements:

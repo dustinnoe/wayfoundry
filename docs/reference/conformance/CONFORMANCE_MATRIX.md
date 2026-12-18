@@ -1,6 +1,6 @@
 ---
 title: Conformance scenario matrix
-status: draft
+status: alpha
 normative: true
 ---
 

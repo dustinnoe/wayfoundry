@@ -359,7 +359,7 @@ func (s *SQLiteSource) queryArtifactMeta(runID string) ([]json.RawMessage, error
 	return out, rows.Err()
 }
 
-// Local mirror of the canonical persisted JSON shapes (0.1.0-draft) so
+// Local mirror of the canonical persisted JSON shapes (0.1.0-alpha) so
 // wayfoundry-ui never imports wayfoundry internal packages.
 type storedRunRecord struct {
 	WorkflowID       string          `json:"workflow_id"`
@@ -377,9 +377,9 @@ type storedRunRecord struct {
 }
 
 type storedEventEnvelope struct {
-	Sequence   int64          `json:"sequence"`
-	OccurredAt string         `json:"occurred_at"`
-	Type       string         `json:"type"`
+	Sequence   int64  `json:"sequence"`
+	OccurredAt string `json:"occurred_at"`
+	Type       string `json:"type"`
 	Subject    struct {
 		Kind string `json:"kind"`
 		ID   string `json:"id"`

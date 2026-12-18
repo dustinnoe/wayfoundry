@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "family": "WF-SPEC",
   "public_page": "docs/learn/what-is-wayfoundry.md",
   "records": [
@@ -59,7 +59,7 @@
       "id": "WF-SPEC-003",
       "title": "WF-SPEC-003 \u2014 The draft runtime and generated schemas share",
       "explanation_text": "The draft runtime and generated schemas share one explicit version, and every manifest and persisted run records it. Readers can reject or migrate data without guessing which rules created it.",
-      "worked_example": "The golden manifest records runtime specification version 0.1.0-draft, and an accepted durable run stores the same value in its run record. Omitting it makes that run record incompatible.",
+      "worked_example": "The golden manifest records runtime specification version 0.1.0-alpha, and an accepted durable run stores the same value in its run record. Omitting it makes that run record incompatible.",
       "evidence": [
         {
           "kind": "artifact",
@@ -68,7 +68,7 @@
         {
           "kind": "proposed_input_output",
           "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-spec-003-2",
-          "text": "accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record contains runtime_spec_version=0.1.0-draft"
+          "text": "accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-alpha -> persisted run record contains runtime_spec_version=0.1.0-alpha"
         }
       ],
       "scenario": {
@@ -130,7 +130,7 @@
       "id": "WF-SPEC-006",
       "title": "WF-SPEC-006 \u2014 Every machine-readable place that names this profile",
       "explanation_text": "Every machine-readable place that names this profile uses one exact header. Marketing names, repository tags, and package versions cannot substitute for the runtime identity used in compatibility decisions.",
-      "worked_example": "A capability response and conformance report both state WAYFOUNDRY-RUNTIME 0.1.0-draft. A response containing only Wayfoundry v0.1 is incomplete.",
+      "worked_example": "A capability response and conformance report both state WAYFOUNDRY-RUNTIME 0.1.0-alpha. A response containing only Wayfoundry v0.1 is incomplete.",
       "evidence": [
         {
           "kind": "planned_fixture",

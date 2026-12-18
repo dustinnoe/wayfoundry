@@ -6,9 +6,9 @@
   "additionalProperties": false,
   "required": ["schema_version", "application_id", "runtime_spec_version"],
   "properties": {
-    "schema_version": { "const": "0.1.0-draft" },
+    "schema_version": { "const": "0.1.0-alpha" },
     "application_id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "maxLength": 63 },
-    "runtime_spec_version": { "const": "0.1.0-draft" },
+    "runtime_spec_version": { "const": "0.1.0-alpha" },
     "durability": { "enum": ["L1", "L2", "L3"] },
     "limits": { "$ref": "#/$defs/limits" },
     "storage": { "$ref": "#/$defs/storage" },

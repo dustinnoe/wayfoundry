@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "fixtures": [
     { "path": "docs/examples/issue-triage/fixtures/manifest.json", "schema": "graph-manifest.schema.json", "mode": "document" },
     { "path": "docs/examples/issue-triage/fixtures/events.json", "schema": "event-envelope.schema.json", "mode": "array-items" },

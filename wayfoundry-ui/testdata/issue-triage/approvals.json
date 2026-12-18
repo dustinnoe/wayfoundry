@@ -1,6 +1,6 @@
 [
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "approval_id": "01a23ee8-d237-7000-8ad9-e4bbd634e1d6",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "request_event_id": "01a23ee8-d237-7001-899e-b57db0d45fd1",

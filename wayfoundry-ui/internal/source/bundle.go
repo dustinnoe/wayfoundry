@@ -3,6 +3,7 @@ package source
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"errors"
@@ -40,6 +41,16 @@ type BundleSource struct {
 func isBundleArchivePath(p string) bool {
 	lower := strings.ToLower(strings.TrimSpace(p))
 	return strings.HasSuffix(lower, ".zip") || strings.HasSuffix(lower, ".tar.gz") || strings.HasSuffix(lower, ".tgz")
+}
+
+// IsBundleArchiveName reports whether filename has a supported bundle archive extension (.zip, .tar.gz, .tgz).
+func IsBundleArchiveName(name string) bool {
+	return isBundleArchivePath(name)
+}
+
+// IsKnownBundleFile reports whether basename is one of the canonical WayFoundry bundle JSON files.
+func IsKnownBundleFile(name string) bool {
+	return knownBundleFiles[path.Base(strings.ReplaceAll(strings.TrimSpace(name), "\\", "/"))]
 }
 
 // NewBundleSource validates that path exists (as a directory or supported archive)
@@ -115,28 +126,104 @@ func newArchiveBundleSource(absArchive string) (*BundleSource, error) {
 		return nil, err
 	}
 
-	for _, req := range []string{"manifest.json", "events.json", "run-projection.json"} {
-		data, ok := files[req]
-		if !ok {
-			return nil, fmt.Errorf("required bundle file %s missing from archive", req)
-		}
-		if !json.Valid(data) {
-			return nil, fmt.Errorf("required bundle file %s does not contain valid JSON", req)
-		}
-	}
-	for _, opt := range []string{"approvals.json", "operations.json", "tool-outcomes.json", "failure.json"} {
-		if data, ok := files[opt]; ok && !json.Valid(data) {
-			return nil, fmt.Errorf("optional bundle file %s does not contain valid JSON", opt)
-		}
+	cleaned, hasFailure, err := validateAndCopyBundleFiles(files)
+	if err != nil {
+		return nil, err
 	}
 
-	_, hasFailure := files["failure.json"]
 	return &BundleSource{
 		sourcePath: absArchive,
 		name:       filepath.Base(absArchive),
 		hasFailure: hasFailure,
-		files:      files,
+		files:      cleaned,
 	}, nil
+}
+
+// NewBundleSourceFromFiles constructs an in-memory BundleSource from a map of
+// canonical bundle JSON files (manifest.json, events.json, run-projection.json,
+// plus optional approvals.json, operations.json, tool-outcomes.json, failure.json).
+func NewBundleSourceFromFiles(name string, rawFiles map[string][]byte) (*BundleSource, error) {
+	cleaned, hasFailure, err := validateAndCopyBundleFiles(rawFiles)
+	if err != nil {
+		return nil, err
+	}
+	displayName := strings.TrimSpace(name)
+	if displayName == "" {
+		displayName = "uploaded-bundle"
+	}
+	return &BundleSource{
+		name:       displayName,
+		hasFailure: hasFailure,
+		files:      cleaned,
+	}, nil
+}
+
+// NewBundleSourceFromArchiveBytes constructs an in-memory BundleSource from raw
+// .zip, .tar.gz, or .tgz archive bytes (detected by filename extension or magic bytes).
+func NewBundleSourceFromArchiveBytes(name string, data []byte) (*BundleSource, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("uploaded archive %q is empty", name)
+	}
+	label := strings.TrimSpace(name)
+	if label == "" {
+		label = "uploaded-bundle"
+	}
+	lower := strings.ToLower(label)
+
+	var (
+		files map[string][]byte
+		err   error
+	)
+	switch {
+	case strings.HasSuffix(lower, ".zip") || isZipMagic(data):
+		files, err = readZipBundleFilesFromReader(bytes.NewReader(data), int64(len(data)), label)
+	case strings.HasSuffix(lower, ".tar.gz") || strings.HasSuffix(lower, ".tgz") || isGzipMagic(data):
+		files, err = readTarGzBundleFilesFromReader(bytes.NewReader(data), label)
+	default:
+		return nil, fmt.Errorf("unsupported bundle archive %q (expected .zip, .tar.gz, or .tgz)", label)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return NewBundleSourceFromFiles(label, files)
+}
+
+func isZipMagic(data []byte) bool {
+	return len(data) >= 4 && data[0] == 'P' && data[1] == 'K' && (data[2] == 3 || data[2] == 5 || data[2] == 7)
+}
+
+func isGzipMagic(data []byte) bool {
+	return len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b
+}
+
+func validateAndCopyBundleFiles(raw map[string][]byte) (map[string][]byte, bool, error) {
+	cleaned := make(map[string][]byte, len(knownBundleFiles))
+	for _, req := range []string{"manifest.json", "events.json", "run-projection.json"} {
+		data, ok := raw[req]
+		if !ok {
+			return nil, false, fmt.Errorf("required bundle file %s missing from bundle", req)
+		}
+		if !json.Valid(data) {
+			return nil, false, fmt.Errorf("required bundle file %s does not contain valid JSON", req)
+		}
+		cp := make([]byte, len(data))
+		copy(cp, data)
+		cleaned[req] = cp
+	}
+	for _, opt := range []string{"approvals.json", "operations.json", "tool-outcomes.json", "failure.json"} {
+		data, ok := raw[opt]
+		if !ok {
+			continue
+		}
+		if !json.Valid(data) {
+			return nil, false, fmt.Errorf("optional bundle file %s does not contain valid JSON", opt)
+		}
+		cp := make([]byte, len(data))
+		copy(cp, data)
+		cleaned[opt] = cp
+	}
+	_, hasFailure := cleaned["failure.json"]
+	return cleaned, hasFailure, nil
 }
 
 func normalizeArchiveEntryName(raw string) (string, bool) {
@@ -146,12 +233,16 @@ func normalizeArchiveEntryName(raw string) (string, bool) {
 		return "", false
 	}
 	parts := strings.Split(cleaned, "/")
-	// Accept either top-level files ("manifest.json") or files nested one directory deep ("run-123/manifest.json").
-	if len(parts) == 1 && knownBundleFiles[parts[0]] {
-		return parts[0], true
+	if parts[0] == "__MACOSX" {
+		return "", false
 	}
-	if len(parts) == 2 && knownBundleFiles[parts[1]] {
-		return parts[1], true
+	// Accept top-level files ("manifest.json") or files nested up to two directories deep
+	// (e.g. "run-123/manifest.json" or "export/run-123/manifest.json").
+	if len(parts) >= 1 && len(parts) <= 3 {
+		base := parts[len(parts)-1]
+		if knownBundleFiles[base] {
+			return base, true
+		}
 	}
 	return "", false
 }
@@ -174,9 +265,20 @@ func readZipBundleFiles(zipPath string) (map[string][]byte, error) {
 		return nil, fmt.Errorf("open zip bundle %q: %w", zipPath, err)
 	}
 	defer zr.Close()
+	return extractZipBundleFiles(zr.File)
+}
 
+func readZipBundleFilesFromReader(r io.ReaderAt, size int64, label string) (map[string][]byte, error) {
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return nil, fmt.Errorf("open zip bundle %q: %w", label, err)
+	}
+	return extractZipBundleFiles(zr.File)
+}
+
+func extractZipBundleFiles(entries []*zip.File) (map[string][]byte, error) {
 	files := make(map[string][]byte)
-	for _, f := range zr.File {
+	for _, f := range entries {
 		if f.FileInfo().IsDir() {
 			continue
 		}
@@ -204,10 +306,13 @@ func readTarGzBundleFiles(tarPath string) (map[string][]byte, error) {
 		return nil, fmt.Errorf("open tar.gz bundle %q: %w", tarPath, err)
 	}
 	defer f.Close()
+	return readTarGzBundleFilesFromReader(f, tarPath)
+}
 
-	gz, err := gzip.NewReader(f)
+func readTarGzBundleFilesFromReader(r io.Reader, label string) (map[string][]byte, error) {
+	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return nil, fmt.Errorf("read gzip stream %q: %w", tarPath, err)
+		return nil, fmt.Errorf("read gzip stream %q: %w", label, err)
 	}
 	defer gz.Close()
 
@@ -263,9 +368,13 @@ func (b *BundleSource) readOptionalArray(name string) ([]byte, error) {
 
 func (b *BundleSource) Info() Info {
 	runs, _ := b.ListRuns()
-	manifestPath := filepath.Join(b.sourcePath, "manifest.json")
-	if b.files != nil {
-		manifestPath = b.sourcePath + "#manifest.json"
+	manifestPath := ""
+	if b.sourcePath != "" {
+		if b.files != nil {
+			manifestPath = b.sourcePath + "#manifest.json"
+		} else {
+			manifestPath = filepath.Join(b.sourcePath, "manifest.json")
+		}
 	}
 	return Info{
 		Mode:            "bundle",

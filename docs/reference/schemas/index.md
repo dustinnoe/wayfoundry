@@ -1,12 +1,12 @@
 ---
 title: Contract schemas
-status: draft
+status: alpha
 normative: true
 ---
 
 # Contract schemas
 
-These JSON Schema 2020-12 documents define the machine-readable Wayfoundry `0.1.0-draft` record surface. Their canonical `$id` base is `https://wayfoundry.dev/schemas/v0.1/`. Implementations must validate public and reconstructed persisted values before use.
+These JSON Schema 2020-12 documents define the machine-readable Wayfoundry `0.1.0-alpha` record surface. Their canonical `$id` base is `https://wayfoundry.dev/schemas/v0.1/`. Implementations must validate public and reconstructed persisted values before use.
 
 | Schema | Purpose |
 | --- | --- |

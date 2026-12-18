@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "catalog_id": "WF-CONFORMANCE-SCENARIOS-001",
   "scenarios": [
     {
@@ -1454,7 +1454,7 @@
       "level": "L2",
       "title": "0.1 makes no distributed stale-lease claim",
       "given": {
-        "profile": "WAYFOUNDRY-RUNTIME 0.1.0-draft",
+        "profile": "WAYFOUNDRY-RUNTIME 0.1.0-alpha",
         "requested_claim": "distributed multi-worker stale-lease recovery"
       },
       "when": "A deployment capability statement is validated.",
@@ -2096,7 +2096,7 @@
       "level": "L2",
       "title": "The 0.1 profile rejects multi-active distributed-scheduler claims",
       "given": {
-        "profile": "WAYFOUNDRY-RUNTIME 0.1.0-draft",
+        "profile": "WAYFOUNDRY-RUNTIME 0.1.0-alpha",
         "claim": "distributed multi-worker recovery"
       },
       "when": "The capability statement is validated.",

@@ -40,7 +40,7 @@ const GRAPH_ZOOM_MAX = 4.0;
 const GRAPH_ZOOM_STEP = 1.25;
 let suppressNextNodeClick = false;
 
-const FIXTURE_VERSION = "0.1.0-draft";
+const FIXTURE_VERSION = "0.1.0-alpha";
 const CORE_VERSION = "1.0.0";
 const CORE_COMMIT = "66aeb8342ca2aa459479de80969793dfd946c2e0";
 
@@ -94,7 +94,7 @@ function requireKeys(object, keys, path) {
 function allowOnlyKeys(object, keys, path) {
   const allowed = new Set(keys);
   for (const key of Object.keys(object)) {
-    if (!allowed.has(key)) invalid(`${path}.${key}`, "is not part of the 0.1.0-draft fixture contract");
+    if (!allowed.has(key)) invalid(`${path}.${key}`, "is not part of the 0.1.0-alpha fixture contract");
   }
 }
 
@@ -328,7 +328,7 @@ function validateEvents(events, manifestIndex) {
     previousSequence = event.sequence;
     bySequence.set(event.sequence, event);
     requireTimestamp(event.occurred_at, `${path}.occurred_at`);
-    if (!EVENT_TYPES.has(event.type)) invalid(`${path}.type`, "is not a 0.1.0-draft event type");
+    if (!EVENT_TYPES.has(event.type)) invalid(`${path}.type`, "is not a 0.1.0-alpha event type");
 
     requireObject(event.subject, `${path}.subject`);
     requireKeys(event.subject, ["kind", "id"], `${path}.subject`);
@@ -814,7 +814,7 @@ function validateFailure(failure, path = "failure", depth = 0) {
   const allowed = [...required, "details", "cause"];
   requireKeys(failure, required, path);
   allowOnlyKeys(failure, allowed, path);
-  if (!FAILURE_KINDS.has(failure.kind)) invalid(`${path}.kind`, "is not a 0.1.0-draft failure kind");
+  if (!FAILURE_KINDS.has(failure.kind)) invalid(`${path}.kind`, "is not a 0.1.0-alpha failure kind");
   requireString(failure.code, `${path}.code`);
   if (!/^[A-Z][A-Z0-9_]{2,63}$/.test(failure.code)) invalid(`${path}.code`, "must be a stable uppercase code");
   requireString(failure.message, `${path}.message`);
@@ -2105,7 +2105,9 @@ function renderSourceControls(info) {
     if (info.source_mode === "sqlite") {
       meta.textContent = `SQLite (read-only): ${info.db_path}  ·  Manifest: ${info.manifest_path}`;
     } else if (info.source_mode === "bundle") {
-      meta.textContent = `JSON bundle: ${info.source_path}`;
+      meta.textContent = info.source_path
+        ? `JSON bundle: ${info.source_path}`
+        : `Uploaded JSON bundle: ${info.source_name} (loaded in memory)`;
     } else {
       meta.textContent = `Embedded demo bundle (contract ${info.contract_version})`;
     }
@@ -2195,6 +2197,300 @@ async function selectRun(runId) {
   } catch (error) {
     setSourceFeedback(error instanceof Error ? error.message : "Could not select run.", true);
   }
+}
+
+const KNOWN_BUNDLE_FILES = new Set([
+  "manifest.json",
+  "events.json",
+  "run-projection.json",
+  "approvals.json",
+  "operations.json",
+  "tool-outcomes.json",
+  "failure.json",
+]);
+
+const REQUIRED_BUNDLE_FILES = ["manifest.json", "events.json", "run-projection.json"];
+
+function baseFileName(raw) {
+  const norm = String(raw || "").trim().replaceAll("\\", "/");
+  const idx = norm.lastIndexOf("/");
+  return idx >= 0 ? norm.slice(idx + 1) : norm;
+}
+
+function isArchiveFileName(name) {
+  const lower = baseFileName(name).toLowerCase();
+  return lower.endsWith(".zip") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz");
+}
+
+function isKnownBundleJsonName(name) {
+  return KNOWN_BUNDLE_FILES.has(baseFileName(name));
+}
+
+function inferBundleNameFromFiles(files) {
+  for (const file of files) {
+    const rel = String(file?.webkitRelativePath || "").replaceAll("\\", "/").replace(/^\/+/, "");
+    const parts = rel.split("/").filter(Boolean);
+    if (parts.length >= 2) return parts[0];
+  }
+  return "dropped-bundle";
+}
+
+function classifyBundleUploadFiles(files, suggestedName = "") {
+  const list = Array.isArray(files) ? files.filter(Boolean) : [];
+  if (!list.length) {
+    return {
+      kind: "error",
+      message: "No readable files were found. Drop a .zip / .tar.gz bundle archive, a bundle folder, or canonical JSON files.",
+    };
+  }
+
+  const trimmedName = String(suggestedName || "").trim();
+  const archives = list.filter((f) => isArchiveFileName(f.name));
+  const knownJson = list.filter((f) => isKnownBundleJsonName(f.name));
+
+  if (list.length === 1 && archives.length === 1) {
+    return {
+      kind: "archive",
+      file: archives[0],
+      name: trimmedName || baseFileName(archives[0].name),
+    };
+  }
+
+  if (knownJson.length > 0) {
+    const byName = new Map();
+    for (const file of knownJson) {
+      byName.set(baseFileName(file.name), file);
+    }
+    const missing = REQUIRED_BUNDLE_FILES.filter((req) => !byName.has(req));
+    if (missing.length > 0) {
+      return {
+        kind: "error",
+        message: `Incomplete bundle: missing ${missing.join(", ")}. Drop a .zip / .tar.gz archive, a bundle folder, or manifest.json + events.json + run-projection.json.`,
+      };
+    }
+    return {
+      kind: "files",
+      files: [...byName.values()],
+      name: trimmedName || inferBundleNameFromFiles(list),
+    };
+  }
+
+  if (archives.length === 1) {
+    return {
+      kind: "archive",
+      file: archives[0],
+      name: trimmedName || baseFileName(archives[0].name),
+    };
+  }
+
+  if (archives.length > 1) {
+    return {
+      kind: "error",
+      message: "Drop one bundle archive (.zip, .tar.gz, or .tgz) at a time.",
+    };
+  }
+
+  return {
+    kind: "error",
+    message: "Unsupported file dropped. Drop a WayFoundry run bundle (.zip, .tar.gz, .tgz), a bundle folder, or canonical JSON files (manifest.json, events.json, run-projection.json).",
+  };
+}
+
+function isFileDragEvent(event) {
+  const types = event?.dataTransfer?.types;
+  if (!types) return false;
+  return Array.from(types).includes("Files");
+}
+
+function readEntryFile(fileEntry) {
+  return new Promise((resolve, reject) => {
+    fileEntry.file(resolve, reject);
+  });
+}
+
+function readAllDirectoryEntries(dirEntry) {
+  return new Promise((resolve, reject) => {
+    const reader = dirEntry.createReader();
+    const collected = [];
+    const readBatch = () => {
+      reader.readEntries((batch) => {
+        if (!batch || batch.length === 0) {
+          resolve(collected);
+          return;
+        }
+        collected.push(...batch);
+        readBatch();
+      }, reject);
+    };
+    readBatch();
+  });
+}
+
+async function collectFilesFromEntries(entries, depth = 0) {
+  if (depth > 3) return [];
+  const results = [];
+  for (const entry of entries) {
+    if (!entry) continue;
+    const entryName = String(entry.name || "");
+    if (entryName === "__MACOSX" || entryName.startsWith("._")) continue;
+    if (entry.isFile) {
+      if (depth === 0 || isKnownBundleJsonName(entryName) || isArchiveFileName(entryName)) {
+        try {
+          results.push(await readEntryFile(entry));
+        } catch {
+          // Ignore unreadable individual entries; validation reports missing required files.
+        }
+      }
+    } else if (entry.isDirectory) {
+      try {
+        const children = await readAllDirectoryEntries(entry);
+        const nested = await collectFilesFromEntries(children, depth + 1);
+        results.push(...nested);
+      } catch {
+        // Ignore unreadable nested directories.
+      }
+    }
+  }
+  return results;
+}
+
+async function extractDroppedBundlePayload(entries, fallbackFiles) {
+  const hasDirectory = entries.some((entry) => entry?.isDirectory);
+  if (hasDirectory) {
+    const suggestedName = entries.length === 1 && entries[0]?.isDirectory ? entries[0].name : "";
+    const files = await collectFilesFromEntries(entries, 0);
+    return { files, suggestedName };
+  }
+  return { files: fallbackFiles, suggestedName: "" };
+}
+
+async function uploadBundleFiles(files, suggestedName = "") {
+  const plan = classifyBundleUploadFiles(files, suggestedName);
+  if (plan.kind === "error") {
+    setSourceFeedback(plan.message, true);
+    return;
+  }
+
+  const formData = new FormData();
+  if (plan.name) formData.append("name", plan.name);
+  if (plan.kind === "archive") {
+    formData.append("bundle", plan.file, baseFileName(plan.file.name) || plan.name);
+  } else {
+    for (const file of plan.files) {
+      formData.append("files", file, baseFileName(file.name));
+    }
+  }
+
+  setSourceFeedback(`Loading bundle "${plan.name}"…`, false);
+  try {
+    const url = new URL("source/upload", apiRoot);
+    const response = await fetch(url, { method: "POST", body: formData });
+    let info = null;
+    try {
+      info = await response.json();
+    } catch {
+      // ignore parse error
+    }
+    if (!response.ok) {
+      throw new Error(info?.error || `Bundle upload failed with HTTP ${response.status}.`);
+    }
+    const modal = byId("dir-modal");
+    if (modal?.open) modal.close();
+    await load();
+    if (byId("error-panel")?.hidden) {
+      const runLabel = info?.active_run_id ? ` · run ${shortId(info.active_run_id)}` : "";
+      setSourceFeedback(`Loaded bundle "${info?.source_name || plan.name}"${runLabel}.`, false);
+    } else {
+      setSourceFeedback("", false);
+    }
+  } catch (error) {
+    setSourceFeedback(error instanceof Error ? error.message : "Could not load dropped bundle.", true);
+  }
+}
+
+function bindBundleDropInteractions() {
+  const overlay = byId("drop-overlay");
+  const dropHint = byId("bundle-drop-hint");
+  const fileInput = byId("bundle-file-input");
+  const openFilePicker = () => {
+    if (!fileInput) return;
+    fileInput.value = "";
+    fileInput.click();
+  };
+
+  byId("upload-bundle-btn")?.addEventListener("click", openFilePicker);
+  dropHint?.addEventListener("click", openFilePicker);
+  dropHint?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openFilePicker();
+    }
+  });
+  fileInput?.addEventListener("change", () => {
+    const picked = [...(fileInput.files || [])];
+    fileInput.value = "";
+    if (picked.length > 0) {
+      uploadBundleFiles(picked);
+    }
+  });
+
+  let dragDepth = 0;
+  const setOverlayVisible = (visible) => {
+    if (overlay) {
+      overlay.hidden = !visible;
+      overlay.setAttribute("aria-hidden", String(!visible));
+    }
+    dropHint?.classList.toggle("is-drag-over", visible);
+    document.body?.classList.toggle("is-file-dragging", visible);
+  };
+
+  const clearDragState = () => {
+    dragDepth = 0;
+    setOverlayVisible(false);
+  };
+
+  window.addEventListener("dragenter", (event) => {
+    if (!isFileDragEvent(event)) return;
+    event.preventDefault();
+    dragDepth += 1;
+    setOverlayVisible(true);
+  });
+
+  window.addEventListener("dragover", (event) => {
+    if (!isFileDragEvent(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    setOverlayVisible(true);
+  });
+
+  window.addEventListener("dragleave", (event) => {
+    if (dragDepth <= 0) return;
+    dragDepth -= 1;
+    if (dragDepth <= 0 || event.relatedTarget === null) {
+      clearDragState();
+    }
+  });
+
+  window.addEventListener("drop", (event) => {
+    if (!isFileDragEvent(event) && dragDepth <= 0) return;
+    event.preventDefault();
+    clearDragState();
+
+    // Capture entries & files synchronously before the browser clears dataTransfer.
+    const entries = [...(event.dataTransfer?.items || [])]
+      .map((item) => (typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null))
+      .filter(Boolean);
+    const fallbackFiles = [...(event.dataTransfer?.files || [])];
+
+    extractDroppedBundlePayload(entries, fallbackFiles)
+      .then(({ files, suggestedName }) => uploadBundleFiles(files, suggestedName))
+      .catch((error) => {
+        setSourceFeedback(error instanceof Error ? error.message : "Could not read dropped bundle.", true);
+      });
+  });
+
+  window.addEventListener("dragend", clearDragState);
+  window.addEventListener("blur", clearDragState);
 }
 
 async function browseDirectory(targetPath) {
@@ -2516,6 +2812,7 @@ function bindControlsOnce() {
   state.controlsBound = true;
 
   bindGraphInteractions();
+  bindBundleDropInteractions();
 
   byId("graph-select")?.addEventListener("change", (event) => {
     state.graphTrail = [];

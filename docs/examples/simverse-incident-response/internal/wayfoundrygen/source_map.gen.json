@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0-draft",
-  "definition_digest": "sha256:de3a1a8abb38938f89abb001505c9a0977e37cbcac913f00a2ea87b8d812dc62",
+  "schema_version": "0.1.0-alpha",
+  "definition_digest": "sha256:71ad2b6038a1db335edad77da393165dea307a57b26dccb5d23462c5e2e9ae09",
   "entries": {
     "simops/context/investigate-incident/v1": {
       "path": "app/contexts/investigate_incident/v1/graph.go",

@@ -1,11 +1,11 @@
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "payco",
-  "definition_digest": "sha256:7794d7eee5fb62ec4fa5a7ea8ed24179f9c0b0ae68e63fa3dea84678292dc0b1",
-  "configuration_digest": "sha256:ec6c122585567cb9e4dda877a716d0978a71c45a061dc70ca61eec925450fb72",
+  "definition_digest": "sha256:0693be872fafc532f445bdba69f1f74d16aa80eef22777b46f826e24c42bf64a",
+  "configuration_digest": "sha256:20e439ebd08aad4701e36bf6b813d5c4f777e505392b1e4470db46b407d848ab",
   "graphs": [
     {
       "graph_id": "payco/task/dispatch-payout/v1",

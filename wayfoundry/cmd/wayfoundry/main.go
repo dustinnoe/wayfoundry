@@ -22,6 +22,13 @@ import (
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
 )
 
+// Build metadata injected at release build time via -ldflags.
+var (
+	Version   = "dev"
+	Commit    = "none"
+	BuildDate = "unknown"
+)
+
 // Exit codes per WF-CLI-002.
 const (
 	ExitSuccess       = 0
@@ -48,6 +55,10 @@ func run(args []string) int {
 	switch cmd {
 	case "version":
 		return writeJSON(map[string]any{
+			"name":                 "wayfoundry",
+			"version":              Version,
+			"commit":               Commit,
+			"build_date":           BuildDate,
 			"profile_identity":     wayfoundry.ProfileIdentity,
 			"runtime_spec_version": wayfoundry.SpecVersion,
 			"core_spec_version":    wayfoundry.CoreSpecVersion,
@@ -94,7 +105,7 @@ func run(args []string) int {
 }
 
 func printHelp() {
-	fmt.Printf(`wayfoundry (%s)
+	fmt.Printf(`wayfoundry %s (%s)
 
 Usage:
   wayfoundry <command> [flags]
@@ -118,7 +129,7 @@ Commands:
   doctor [--repo PATH] [--environment ENV]
   conformance [--repo PATH]
   version
-`, wayfoundry.ProfileIdentity)
+`, Version, wayfoundry.ProfileIdentity)
 }
 
 func cmdNew(args []string) int {
@@ -132,7 +143,7 @@ func cmdNew(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: wayfoundry new APP_ID PATH [--pretend] [--module PATH]")
 		return ExitValidation
 	}
-	plan, err := compiler.ScaffoldNewApp(fs.Arg(0), fs.Arg(1), *mod, *pretend)
+	plan, err := compiler.ScaffoldNewAppWithVersion(fs.Arg(0), fs.Arg(1), *mod, Version, *pretend)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation

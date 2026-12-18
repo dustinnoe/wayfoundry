@@ -21,8 +21,12 @@ import (
 	"github.com/dustinnoe/wayfoundry/wayfoundry-ui/internal/source"
 )
 
-// Version is the WayFoundry-UI release version (overridable via -ldflags).
-var Version = "0.1.0-draft"
+// Build metadata injected at release build time via -ldflags.
+var (
+	Version   = "dev"
+	Commit    = "none"
+	BuildDate = "unknown"
+)
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -77,6 +81,8 @@ func cmdVersion() int {
 	if err := enc.Encode(map[string]string{
 		"name":             "wayfoundry-ui",
 		"version":          Version,
+		"commit":           Commit,
+		"build_date":       BuildDate,
 		"contract_version": source.ContractVersion,
 		"go_version":       runtime.Version(),
 	}); err != nil {

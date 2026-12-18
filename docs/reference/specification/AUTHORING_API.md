@@ -1,6 +1,6 @@
 ---
 title: Authoring API
-status: draft
+status: alpha
 audience: application, compiler, and runtime implementer
 normative: true
 requirements:

@@ -7,7 +7,7 @@ normative: false
 requirements: []
 ---
 
-# Wayfoundry Guides (`0.1.0-draft`)
+# Wayfoundry Guides (`0.1.0-alpha`)
 
 <div class="wf-prologue" markdown="1">
 

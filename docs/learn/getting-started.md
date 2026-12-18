@@ -74,7 +74,7 @@ Verify that the CLI works by checking its version metadata:
 .\wayfoundry version
 ```
 
-You will see JSON output listing the Wayfoundry profile identity, runtime specification version (`0.1.0-draft`), pinned core architecture version and commit, and your Go version.
+You will see JSON output listing the Wayfoundry profile identity, runtime specification version (`0.1.0-alpha`), pinned core architecture version and commit, and your Go version.
 
 !!! tip "Explore Built-In Help Anytime"
     Every command documents itself. Run `.\wayfoundry --help` to see all subcommands, or `.\wayfoundry run --help` for the exact flags of any specific command.
@@ -238,7 +238,7 @@ You will see JSON output summarizing the build:
 
 ```json
 {
-  "profile_identity": "WAYFOUNDRY-RUNTIME 0.1.0-draft",
+  "profile_identity": "WAYFOUNDRY-RUNTIME 0.1.0-alpha",
   "definition_digest": "sha256:...",
   "configuration_digest": "sha256:...",
   "graphs": 1,

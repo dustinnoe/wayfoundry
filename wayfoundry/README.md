@@ -3,7 +3,7 @@
 WayFoundry is a convention-first Go framework, static compiler, durable runtime (`L1`/`L2`), and CLI for building **durable, inspectable workflow graphs**.
 
 - **Go module:** `github.com/dustinnoe/wayfoundry/wayfoundry`
-- **Specification version:** `WAYFOUNDRY-RUNTIME 0.1.0-draft`
+- **Specification version:** `WAYFOUNDRY-RUNTIME 0.1.0-alpha`
 - **Target Go version:** Go 1.26+ (specification minimum Go 1.24+)
 - **Documentation & specification:** [`../docs/`](../docs/index.md)
 - **Visual inspection interface:** [`../wayfoundry-ui/`](../wayfoundry-ui/README.md)
@@ -34,7 +34,7 @@ Running `wayfoundry compile` automatically generates `internal/wayfoundrygen/` i
 
 ## Package Layout
 
-- `wayfoundry.go` — Profile constants (`0.1.0-draft`) and semantic contract wrapper types (`Option`, `URI`, `UUID`, `Decimal`).
+- `wayfoundry.go` — Profile constants (`0.1.0-alpha`) and semantic contract wrapper types (`Option`, `URI`, `UUID`, `Decimal`).
 - `flow/` — Explicit workflow graph authoring DSL (`Orchestrator`, `Task`, `ContextGraph`, `Chain`, `Edges`, `Parallel`, `Loop`, `Finish`).
 - `tool/` — Governed tool declaration API (`Pure`, `Read`, `Write`, `Communicate`, `Destroy`, resource scopes, retry policies).
 - `model/` — Logical model call contracts and providers (including Ollama).
@@ -55,6 +55,12 @@ mkdir bundle
 .\wayfoundry.exe inspect <RUN_ID> --repo ..\docs\examples\issue-triage > bundle\run-projection.json
 ```
 
-## Independent Versioning & Releases
+## Pre-Compiled Downloads & Synchronized Releases
 
-Tag releases as `wayfoundry/vX.Y.Z` to publish the `github.com/dustinnoe/wayfoundry/wayfoundry` Go module and trigger `.github/workflows/release-wayfoundry.yml`.
+Download pre-compiled binaries for Linux, macOS, and Windows (`amd64` / `arm64`) from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases), or install via Go:
+
+```bash
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.1
+```
+
+Releases are cut on a synchronized SemVer 2.0.0 cadence by pushing root tag `vX.Y.Z[-prerelease]`, which triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish both `wayfoundry` and `wayfoundry-ui` binaries together and sync the `wayfoundry/vX.Y.Z[-prerelease]` Go module tag. See [`../RELEASING.md`](../RELEASING.md) for details.

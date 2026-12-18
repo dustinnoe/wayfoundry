@@ -95,6 +95,12 @@ func (m *Manager) SwitchToPath(dirOrDB, manifestPath string) (ManagerInfo, error
 	return m.swap(next), nil
 }
 
+// SwitchToBundle activates an already-validated in-memory or local BundleSource,
+// closing the previous source cleanly.
+func (m *Manager) SwitchToBundle(bundle *BundleSource) ManagerInfo {
+	return m.swap(bundle)
+}
+
 // SelectRun sets the active run ID for the current source.
 func (m *Manager) SelectRun(runID string) (ManagerInfo, error) {
 	m.mu.Lock()
@@ -131,7 +137,7 @@ func (m *Manager) swap(next DataSource) ManagerInfo {
 }
 
 func (m *Manager) recordRecentLocked(info Info) {
-	if info.Mode == "demo" {
+	if info.Mode == "demo" || info.Path == "" {
 		return
 	}
 	entry := RecentSource{

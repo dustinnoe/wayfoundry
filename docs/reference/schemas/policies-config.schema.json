@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "authorization", "approval"],
   "properties": {
-    "schema_version": { "const": "0.1.0-draft" },
+    "schema_version": { "const": "0.1.0-alpha" },
     "authorization": {
       "type": "object",
       "additionalProperties": false,

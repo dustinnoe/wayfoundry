@@ -9,7 +9,7 @@ package source
 import "errors"
 
 // ContractVersion is the WayFoundry JSON contract version supported by this UI.
-const ContractVersion = "0.1.0-draft"
+const ContractVersion = "0.1.0-alpha"
 
 // SupportedStoreSchemaVersion is the highest WayFoundry L2 SQLite store_meta
 // schema_version this inspector understands.

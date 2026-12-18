@@ -41,9 +41,9 @@ After reading this guide, you will know:
 Credentials must always use an opaque `secret://env/<VAR>` reference (`WF-CONFIG-004`). Plaintext PostgreSQL connection strings in YAML are rejected at load time.
 
 ```yaml
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 application_id: acme
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L3
 storage:
   metadata:

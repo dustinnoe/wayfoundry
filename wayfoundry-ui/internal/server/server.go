@@ -4,14 +4,22 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry-ui/internal/source"
 	"github.com/dustinnoe/wayfoundry/wayfoundry-ui/web"
 )
 
-const cspHeader = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+const (
+	cspHeader       = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+	maxUploadBytes  = 64 << 20 // 64 MiB cap for drag-and-drop bundle uploads
+	maxUploadMemory = 16 << 20 // 16 MiB multipart memory buffer
+)
 
 // InfoResponse is returned by GET /api/v1/info and POST /api/v1/source.
 type InfoResponse struct {
@@ -218,6 +226,21 @@ func NewWithManager(mgr *source.Manager, uiVersion string) http.Handler {
 		writeJSON(w, http.StatusOK, toInfoResponse(info, uiVersion))
 	})
 
+	mux.HandleFunc("/api/v1/source/upload", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use POST to upload a run bundle"})
+			return
+		}
+		bundleSrc, status, err := parseUploadedBundle(w, r)
+		if err != nil {
+			writeJSON(w, status, map[string]string{"error": err.Error()})
+			return
+		}
+		info := mgr.SwitchToBundle(bundleSrc)
+		writeJSON(w, http.StatusOK, toInfoResponse(info, uiVersion))
+	})
+
 	mux.HandleFunc("/api/v1/run", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -327,4 +350,121 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(payload)
+}
+
+func parseUploadedBundle(w http.ResponseWriter, r *http.Request) (*source.BundleSource, int, error) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return nil, http.StatusRequestEntityTooLarge, fmt.Errorf("uploaded bundle exceeds the %d MiB size limit", maxUploadBytes>>20)
+		}
+		return nil, http.StatusBadRequest, fmt.Errorf("invalid multipart upload: %w", err)
+	}
+	if r.MultipartForm != nil {
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
+	}
+
+	var headers []*multipart.FileHeader
+	if r.MultipartForm != nil {
+		headers = append(headers, r.MultipartForm.File["bundle"]...)
+		headers = append(headers, r.MultipartForm.File["files"]...)
+	}
+	if len(headers) == 0 {
+		return nil, http.StatusBadRequest, errors.New("no bundle archive or JSON files were uploaded")
+	}
+
+	bundleName := strings.TrimSpace(r.FormValue("name"))
+
+	// Single non-JSON file: treat as a .zip / .tar.gz / .tgz bundle archive.
+	if len(headers) == 1 && !strings.HasSuffix(strings.ToLower(strings.TrimSpace(headers[0].Filename)), ".json") {
+		fh := headers[0]
+		data, err := readUploadedFile(fh)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		name := bundleName
+		if name == "" {
+			name = cleanUploadBaseName(fh.Filename)
+		}
+		src, err := source.NewBundleSourceFromArchiveBytes(name, data)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		return src, http.StatusOK, nil
+	}
+
+	// Multiple files (e.g. dropped bundle folder or selected JSON files).
+	collected := make(map[string][]byte)
+	var archiveCandidates []*multipart.FileHeader
+	for _, fh := range headers {
+		base := cleanUploadBaseName(fh.Filename)
+		if source.IsBundleArchiveName(base) {
+			archiveCandidates = append(archiveCandidates, fh)
+			continue
+		}
+		if !source.IsKnownBundleFile(base) {
+			continue
+		}
+		data, err := readUploadedFile(fh)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		collected[base] = data
+	}
+
+	if len(collected) == 0 && len(archiveCandidates) == 1 {
+		fh := archiveCandidates[0]
+		data, err := readUploadedFile(fh)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		name := bundleName
+		if name == "" {
+			name = cleanUploadBaseName(fh.Filename)
+		}
+		src, err := source.NewBundleSourceFromArchiveBytes(name, data)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		return src, http.StatusOK, nil
+	}
+
+	if len(collected) == 0 {
+		return nil, http.StatusBadRequest, errors.New("no canonical bundle files (manifest.json, events.json, run-projection.json) or .zip/.tar.gz archive found in upload")
+	}
+
+	if bundleName == "" {
+		bundleName = "dropped-bundle"
+	}
+	src, err := source.NewBundleSourceFromFiles(bundleName, collected)
+	if err != nil {
+		return nil, http.StatusBadRequest, err
+	}
+	return src, http.StatusOK, nil
+}
+
+func cleanUploadBaseName(raw string) string {
+	norm := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
+	base := path.Base(norm)
+	if base == "." || base == "/" {
+		return ""
+	}
+	return base
+}
+
+func readUploadedFile(fh *multipart.FileHeader) ([]byte, error) {
+	f, err := fh.Open()
+	if err != nil {
+		return nil, fmt.Errorf("open uploaded file %q: %w", fh.Filename, err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxUploadBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read uploaded file %q: %w", fh.Filename, err)
+	}
+	if int64(len(data)) > maxUploadBytes {
+		return nil, fmt.Errorf("uploaded file %q exceeds size limit", fh.Filename)
+	}
+	return data, nil
 }

@@ -2,10 +2,10 @@
 
 **WayFoundry-UI** is the standalone, read-only web interface and CLI server for visually inspecting WayFoundry graphs and graph runs.
 
-It compiles to a **single self-contained Go binary** with all HTML, CSS, and JavaScript embedded via `go:embed`, makes **zero external network calls**, and shares **zero Go imports** with `wayfoundry/`. It supports both canonical JSON bundles (`0.1.0-draft`) and direct, strictly read-only ingestion of WayFoundry `L2` SQLite databases (`var/wayfoundry/runtime.db`, opened with `?mode=ro` and `PRAGMA query_only = ON`), including **live runtime switching between databases and directories right from the browser UI**.
+It compiles to a **single self-contained Go binary** with all HTML, CSS, and JavaScript embedded via `go:embed`, makes **zero external network calls**, and shares **zero Go imports** with `wayfoundry/`. It supports both canonical JSON bundles (`0.1.0-alpha`) and direct, strictly read-only ingestion of WayFoundry `L2` SQLite databases (`var/wayfoundry/runtime.db`, opened with `?mode=ro` and `PRAGMA query_only = ON`), including **live runtime switching between databases and directories right from the browser UI**.
 
 - **Go module:** `github.com/dustinnoe/wayfoundry/wayfoundry-ui`
-- **Supported contract version:** `0.1.0-draft` (`manifest.json`, `events.json`, `run-projection.json`, optional `failure.json`, and `L2` SQLite `store_meta.schema_version <= 1`)
+- **Supported contract version:** `0.1.0-alpha` (`manifest.json`, `events.json`, `run-projection.json`, optional `failure.json`, and `L2` SQLite `store_meta.schema_version <= 1`)
 - **Runtime dependencies:** Pure Go (`modernc.org/sqlite`, zero CGO); 100% offline web assets
 
 ## Quick Start
@@ -35,10 +35,11 @@ go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
 
 Open `http://127.0.0.1:8080` in your browser.
 
-### Switching Databases at Runtime
+### Switching Databases & Dropping Bundles at Runtime
 
-While `wayfoundry-ui` is running, use the **Database or app directory** bar at the top of the page to:
+While `wayfoundry-ui` is running, use the **Database or app directory** bar at the top of the page (or drop a bundle anywhere on the page) to:
 
+- **Drag and drop** a downloaded run bundle (`.zip`, `.tar.gz`, `.tgz`, an unzipped bundle folder, or canonical JSON files) anywhere onto the UI window to load the recorded run automatically, or click **Open bundle…** to choose bundle files from your file picker.
 - Type or paste any WayFoundry app directory, `var/wayfoundry/` directory, `.db` file, or JSON bundle path and click **Load**.
 - Click **Browse…** to open the in-app directory browser, which navigates local folders and automatically highlights detected **SQLite DB** and **JSON Bundle** directories with one-click **Load** buttons.
 - Use the **Recorded run** dropdown to switch between runs recorded in the active SQLite database.
@@ -54,7 +55,7 @@ wayfoundry-ui help
 
 ## HTTP API
 
-All database access is strictly read-only (`?mode=ro`, `PRAGMA query_only = ON`). Only `/api/v1/source` and `/api/v1/run` accept `POST` (to switch the UI's active inspection target in memory); all other write methods return `405 Method Not Allowed`.
+All database access is strictly read-only (`?mode=ro`, `PRAGMA query_only = ON`). Only `/api/v1/source`, `/api/v1/source/upload`, and `/api/v1/run` accept `POST` (to switch the UI's active inspection target in memory); all other write methods return `405 Method Not Allowed`.
 
 | Endpoint | Description |
 | --- | --- |
@@ -68,6 +69,7 @@ All database access is strictly read-only (`?mode=ro`, `PRAGMA query_only = ON`)
 | `GET /api/v1/failure` | Optional redacted structured failure JSON (`404` when absent) |
 | `GET /api/v1/fs/browse[?path=...]` | Browse local subdirectories with automatic SQLite/bundle detection |
 | `POST /api/v1/source` | Switch active source at runtime (`{"mode":"demo"}` or `{"mode":"directory","path":"..."}`) |
+| `POST /api/v1/source/upload` | Load a dropped/uploaded bundle archive (`.zip`, `.tar.gz`, `.tgz`) or canonical JSON files into memory |
 | `POST /api/v1/run` | Switch active run ID within the current source (`{"run_id":"..."}`) |
 
 Strict `Content-Security-Policy` headers block all remote scripts, styles, fonts, and network requests.
@@ -85,6 +87,12 @@ node scripts/test_viewer.cjs
 node scripts/browser_smoke.cjs "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 ```
 
-## Independent Versioning & Releases
+## Pre-Compiled Downloads & Synchronized Releases
 
-Tag releases as `wayfoundry-ui/vX.Y.Z` to publish `github.com/dustinnoe/wayfoundry/wayfoundry-ui` and trigger `.github/workflows/release-wayfoundry-ui.yml`.
+Download standalone, zero-dependency binaries for Linux, macOS, and Windows (`amd64` / `arm64`) from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases), or install via Go:
+
+```bash
+go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.1
+```
+
+Releases are cut on a synchronized SemVer 2.0.0 cadence by pushing root tag `vX.Y.Z[-prerelease]`, which triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish both `wayfoundry` and `wayfoundry-ui` binaries together and sync the `wayfoundry-ui/vX.Y.Z[-prerelease]` Go module tag. See [`../RELEASING.md`](../RELEASING.md) for details.

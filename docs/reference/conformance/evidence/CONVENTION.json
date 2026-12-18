@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "family": "WF-CONVENTION",
   "public_page": "docs/build/application-layout.md",
   "records": [
@@ -286,8 +286,8 @@
     {
       "id": "WF-CONVENTION-011",
       "title": "WF-CONVENTION-011 — This draft's application configuration accepts exactly runtime",
-      "explanation_text": "This draft's application configuration accepts exactly runtime specification version 0.1.0-draft and the durability values L1 or L2.",
-      "worked_example": "Validate configurations using an unsupported version, an unknown durability profile, and the accepted 0.1.0-draft/L2 pair; only the accepted pair reaches compilation.",
+      "explanation_text": "This draft's application configuration accepts exactly runtime specification version 0.1.0-alpha and the durability values L1 or L2.",
+      "worked_example": "Validate configurations using an unsupported version, an unknown durability profile, and the accepted 0.1.0-alpha/L2 pair; only the accepted pair reaches compilation.",
       "evidence": [
         {
           "kind": "artifact",

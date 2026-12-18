@@ -1,6 +1,6 @@
 ---
 title: Conformance reference
-status: draft
+status: alpha
 normative: true
 ---
 

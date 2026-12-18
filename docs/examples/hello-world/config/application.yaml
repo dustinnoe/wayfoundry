@@ -1,6 +1,6 @@
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 application_id: hello
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L1
 limits:
   wall_clock: 1m

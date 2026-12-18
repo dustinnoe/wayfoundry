@@ -1,0 +1,33 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - dependabot
+  categories:
+    - title: Breaking Changes
+      labels:
+        - breaking
+        - breaking-change
+    - title: New Features
+      labels:
+        - feat
+        - feature
+        - enhancement
+    - title: Bug Fixes
+      labels:
+        - fix
+        - bug
+        - bugfix
+    - title: Documentation & Specification
+      labels:
+        - docs
+        - documentation
+        - spec
+    - title: CI/CD & Dependencies
+      labels:
+        - ci
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"

@@ -4,20 +4,20 @@ This repository is a monorepo containing two independently buildable and shippab
 
 | Directory | What It Is | Go Module / Tech | Ships As |
 | --- | --- | --- | --- |
-| **[`wayfoundry/`](wayfoundry/README.md)** | **WayFoundry** — the convention-first Go graph language/SDK, static compiler, durable runtime (`L1`/`L2`), and CLI (`wayfoundry`). | `github.com/dustinnoe/wayfoundry/wayfoundry` (Go 1.26+) | Go library + `wayfoundry` CLI binary (tags: `wayfoundry/v*`) |
-| **[`wayfoundry-ui/`](wayfoundry-ui/README.md)** | **WayFoundry-UI** — the standalone read-only interface for visually inspecting compiled graphs, run overlays, timelines, approvals, and failures. | `github.com/dustinnoe/wayfoundry/wayfoundry-ui` (Go stdlib + embedded web UI) | Single self-contained `wayfoundry-ui` binary (tags: `wayfoundry-ui/v*`) |
+| **[`wayfoundry/`](wayfoundry/README.md)** | **WayFoundry** — the convention-first Go graph language/SDK, static compiler, durable runtime (`L1`/`L2`/`L3`), and CLI (`wayfoundry`). | `github.com/dustinnoe/wayfoundry/wayfoundry` (Go 1.26+) | Pre-compiled `wayfoundry` binary + Go module (`wayfoundry/v*`) |
+| **[`wayfoundry-ui/`](wayfoundry-ui/README.md)** | **WayFoundry-UI** — the standalone read-only interface for visually inspecting compiled graphs, run overlays, timelines, approvals, and failures. | `github.com/dustinnoe/wayfoundry/wayfoundry-ui` (Go stdlib + embedded web UI) | Single self-contained `wayfoundry-ui` binary + Go module (`wayfoundry-ui/v*`) |
 | **[`landing/`](landing/index.html)** | **WayFoundry Landing Page** — interactive dark-theme splash page with mouse-reactive background, live visual graph runner, and direct links into the compiled guides. | Vanilla HTML/CSS/JS (zero external runtime assets) | Combined into `site/` with `site/docs/` |
-| **[`docs/`](docs/index.md)** | **Specification, Schemas & Guides** — normative `WAYFOUNDRY-RUNTIME 0.1.0-draft` specification, JSON Schema 2020-12 contracts, conformance suite, ADRs, and runnable tutorials. | Zensical + Python validation (`mkdocs.yml`) | Static documentation site (`site/docs/`) |
+| **[`docs/`](docs/index.md)** | **Specification, Schemas & Guides** — normative `WAYFOUNDRY-RUNTIME 0.1.0-alpha` specification, JSON Schema 2020-12 contracts, conformance suite, ADRs, and runnable tutorials. | Zensical + Python validation (`mkdocs.yml`) | Static documentation site (`site/docs/`) |
 
 ---
 
 ## How They Fit Together
 
-Per WayFoundry's specification (`WF-INSPECT-001`, `WF-MANIFEST-018`), `wayfoundry` and `wayfoundry-ui` share **zero Go code or internal imports**. They communicate solely across versioned canonical JSON contracts (`0.1.0-draft`):
+Per WayFoundry's specification (`WF-INSPECT-001`, `WF-MANIFEST-018`), `wayfoundry` and `wayfoundry-ui` share **zero Go code or internal imports**. They communicate solely across versioned canonical JSON contracts (`0.1.0-alpha`):
 
 ```mermaid
 flowchart TB
-    DOCS["docs/\nNormative Spec & JSON Schemas (0.1.0-draft)"]
+    DOCS["docs/\nNormative Spec & JSON Schemas (0.1.0-alpha)"]
     WF["wayfoundry/\nGraph Language, Compiler, Runtime & CLI"]
     JSON["Canonical JSON Artifacts\nmanifest.json · events.json · run-projection.json · failure.json"]
     UI["wayfoundry-ui/\nStandalone Go Server/CLI + Embedded Web UI"]
@@ -30,7 +30,28 @@ flowchart TB
 
 ---
 
-## Quick Start
+## Download Pre-Compiled Binaries
+
+Pre-compiled, zero-dependency executables for **Linux**, **macOS**, and **Windows** (`amd64` and `arm64`) are published together on the [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) page alongside SHA-256 `checksums.txt`, SPDX SBOMs, and GitHub SLSA build provenance attestations.
+
+```bash
+# Verify downloaded archive integrity (example: v0.1.0-alpha.1)
+sha256sum -c checksums.txt --ignore-missing
+gh attestation verify wayfoundry_v0.1.0-alpha.1_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+```
+
+Or install directly via Go (Go 1.26+):
+
+```bash
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.1
+go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.1
+```
+
+> **Alpha notice:** Pre-release binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may prompt on first run).
+
+---
+
+## Quick Start (From Source)
 
 ### 1. Build & Run WayFoundry (Graph Language, Compiler & Runtime)
 
@@ -79,21 +100,22 @@ Then open `http://127.0.0.1:8080/` for the interactive landing page and `http://
 
 ---
 
-## Independent Releases & CI
+## Releases & CI/CD
 
-Each top-level area has its own path-filtered GitHub Actions workflow under `.github/workflows/`:
+GitHub Actions workflows under `.github/workflows/`:
 
-- `wayfoundry.yml` — runs Go tests, CLI builds, and example checks when `wayfoundry/**` or `docs/examples/**` changes.
-- `wayfoundry-ui.yml` — runs Go tests, single-binary builds, and viewer JS validation when `wayfoundry-ui/**` changes.
-- `docs.yml` — runs coverage generation, schema/docs validation, and strict Zensical builds when `docs/**` changes.
-- `release-wayfoundry.yml` — triggered by Git tag `wayfoundry/vX.Y.Z` to publish `wayfoundry` CLI binaries and tag the Go module `github.com/dustinnoe/wayfoundry/wayfoundry@vX.Y.Z`.
-- `release-wayfoundry-ui.yml` — triggered by Git tag `wayfoundry-ui/vX.Y.Z` to publish standalone `wayfoundry-ui` binaries and tag the Go module `github.com/dustinnoe/wayfoundry/wayfoundry-ui@vX.Y.Z`.
+- `wayfoundry.yml` — runs `gofmt`, `go mod tidy -diff`, `go vet`, `govulncheck`, cross-OS tests (`ubuntu`/`macos`/`windows`), live PostgreSQL L3 conformance, and all tutorial example checks.
+- `wayfoundry-ui.yml` — runs zero-import isolation checks, `gofmt`, `go vet`, `govulncheck`, cross-OS Go + viewer JS tests, and headless Chromium E2E smoke tests.
+- `integration.yml` — runs cross-module contract integration (`wayfoundry` L2 run + bundle export ingested live by `wayfoundry-ui`).
+- `docs.yml` — runs requirement coverage checks, graph contract tests, schema/docs validation, and strict Zensical static site builds.
+- `release.yml` — triggered by SemVer tag `vX.Y.Z[-prerelease]` (or `workflow_dispatch` dry-run) to gate, cross-compile 6 targets for both `wayfoundry` and `wayfoundry-ui`, run native Linux/macOS/Windows smoke tests, generate SBOMs + SLSA attestations, sync Go subpath tags (`wayfoundry/v*` & `wayfoundry-ui/v*`), and publish a unified GitHub Release. See [`RELEASING.md`](RELEASING.md) for the release runbook.
 
 ---
 
 ## Project Status
 
-- **Specification version:** `WAYFOUNDRY-RUNTIME 0.1.0-draft`
+- **Release status:** Alpha (`v0.1.0-alpha.*` SemVer 2.0.0 pre-releases)
+- **Specification & wire-contract version:** `WAYFOUNDRY-RUNTIME 0.1.0-alpha`
 - **Core architecture:** [`AI-HARNESS-ARCH 1.0.0` at commit `66aeb8342ca2aa459479de80969793dfd946c2e0`](https://github.com/dustinnoe/workflow-harness-architecture/blob/66aeb8342ca2aa459479de80969793dfd946c2e0/docs/architecture/AI_HARNESS_ARCHITECTURE.md)
-- **Target Go version:** Go 1.26+ (specification minimum Go 1.24+)
-- **License:** not yet selected (standard copyright rules apply until one is chosen).
+- **Target Go version:** Go 1.26+ (toolchain pinned to Go 1.27.3; specification minimum Go 1.24+)
+- **License:** [Apache-2.0](LICENSE)

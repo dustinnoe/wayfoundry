@@ -38,12 +38,12 @@ func createGoldenSampleRepo(t *testing.T) string {
 	wfRoot := filepath.ToSlash(repoRootDir(t))
 
 	writeTestFile(t, dir, "go.mod", "module example.com/sampleapp\n\ngo 1.26.0\n\nrequire github.com/dustinnoe/wayfoundry/wayfoundry v0.0.0\n\nreplace github.com/dustinnoe/wayfoundry/wayfoundry => "+wfRoot+"\n")
-	writeTestFile(t, dir, "config/application.yaml", `schema_version: "0.1.0-draft"
+	writeTestFile(t, dir, "config/application.yaml", `schema_version: "0.1.0-alpha"
 application_id: acme
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L2
 `)
-	writeTestFile(t, dir, "config/models.yaml", `schema_version: "0.1.0-draft"
+	writeTestFile(t, dir, "config/models.yaml", `schema_version: "0.1.0-alpha"
 profiles:
   ranker:
     provider: local_llm
@@ -57,7 +57,7 @@ profiles:
     cost_ceiling_microunits: 10000
     response_contract: required
 `)
-	writeTestFile(t, dir, "config/policies.yaml", `schema_version: "0.1.0-draft"
+	writeTestFile(t, dir, "config/policies.yaml", `schema_version: "0.1.0-alpha"
 authorization:
   default: deny
   grants:
@@ -384,7 +384,7 @@ func NormalizeQuery(q string) string { _ = flow.Route("x"); return q }
 	// 5. Strict YAML rejects duplicate keys and anchors (WF-CONFIG-003)
 	t.Run("strict_yaml_rejects_dup_and_anchor", func(t *testing.T) {
 		var app config.ApplicationConfig
-		if err := config.DecodeStrictYAML([]byte("schema_version: \"0.1.0-draft\"\nschema_version: \"0.1.0-draft\"\n"), &app); err == nil {
+		if err := config.DecodeStrictYAML([]byte("schema_version: \"0.1.0-alpha\"\nschema_version: \"0.1.0-alpha\"\n"), &app); err == nil {
 			t.Fatalf("expected duplicate YAML key error")
 		}
 		if err := config.DecodeStrictYAML([]byte("a: &x 1\nb: *x\n"), &app); err == nil {
@@ -450,6 +450,32 @@ func NormalizeQuery(q string) string { _ = flow.Route("x"); return q }
 		}
 		if _, err := os.Stat(filepath.Join(dir, "var/wayfoundry/quarantine/app/tasks/sync_data/v1")); err != nil {
 			t.Fatalf("expected quarantined directory: %v", err)
+		}
+	})
+
+	t.Run("scaffolder_semver_pinning", func(t *testing.T) {
+		dirRel := t.TempDir()
+		if _, err := compiler.ScaffoldNewAppWithVersion("alpha_app", dirRel, "example.com/alpha", "v0.1.0-alpha.1", false); err != nil {
+			t.Fatalf("ScaffoldNewAppWithVersion release: %v", err)
+		}
+		gotRel, err := os.ReadFile(filepath.Join(dirRel, "go.mod"))
+		if err != nil {
+			t.Fatalf("read go.mod: %v", err)
+		}
+		if !strings.Contains(string(gotRel), "require github.com/dustinnoe/wayfoundry/wayfoundry v0.1.0-alpha.1") {
+			t.Fatalf("expected SemVer pin in go.mod, got:\n%s", string(gotRel))
+		}
+
+		dirDev := t.TempDir()
+		if _, err := compiler.ScaffoldNewAppWithVersion("dev_app", dirDev, "example.com/dev", "dev", false); err != nil {
+			t.Fatalf("ScaffoldNewAppWithVersion dev: %v", err)
+		}
+		gotDev, err := os.ReadFile(filepath.Join(dirDev, "go.mod"))
+		if err != nil {
+			t.Fatalf("read dev go.mod: %v", err)
+		}
+		if !strings.Contains(string(gotDev), "require github.com/dustinnoe/wayfoundry/wayfoundry v0.0.0") {
+			t.Fatalf("expected v0.0.0 fallback for dev build, got:\n%s", string(gotDev))
 		}
 	})
 }

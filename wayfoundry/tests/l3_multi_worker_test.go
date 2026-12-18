@@ -30,9 +30,9 @@ func TestPhase3_3_L3ConfigValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	validYAML := `schema_version: "0.1.0-draft"
+	validYAML := `schema_version: "0.1.0-alpha"
 application_id: dist_app
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L3
 storage:
   metadata:
@@ -62,9 +62,9 @@ storage:
 	}
 
 	// Plaintext DSN must be rejected (WF-CONFIG-004).
-	badDSN := `schema_version: "0.1.0-draft"
+	badDSN := `schema_version: "0.1.0-alpha"
 application_id: dist_app
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L3
 storage:
   metadata:
@@ -79,9 +79,9 @@ storage:
 	}
 
 	// heartbeat_interval >= lease_ttl must be rejected.
-	badHB := `schema_version: "0.1.0-draft"
+	badHB := `schema_version: "0.1.0-alpha"
 application_id: dist_app
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L3
 storage:
   metadata:

@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0-draft",
-  "definition_digest": "sha256:55f0865d972721ba997afbb5fe7c11026bcaa1c1222ec21e946dd2334588114a",
+  "schema_version": "0.1.0-alpha",
+  "definition_digest": "sha256:5abcdd6ab3bf8e642d927dc3c78590151a3db9991e98568f5d2d5505ecbd0ec5",
   "entries": {
     "demo/context/ask-llm/v1": {
       "path": "app/contexts/ask_llm/v1/graph.go",

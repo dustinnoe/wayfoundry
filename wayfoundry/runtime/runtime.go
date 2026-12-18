@@ -42,8 +42,8 @@ type (
 type OpenOptions struct {
 	RepoRoot              string
 	Environment           string
-	Durability            string // optional override: "L1", "L2", or "L3"
-	WorkerID              string // optional L3 worker identity
+	Durability            string      // optional override: "L1", "L2", or "L3"
+	WorkerID              string      // optional L3 worker identity
 	Store                 store.Store // optional pre-opened Store (primarily for testing or custom pools)
 	Registry              generated.Registry
 	ContractSchemas       map[string][]byte // from wayfoundrygen.ContractSchemas

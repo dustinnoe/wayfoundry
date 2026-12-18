@@ -1,6 +1,6 @@
 [
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "outcome_id": "01a23ee8-ac10-7002-99c8-745b403c3055",
     "operation_id": "01a23ee8-ac0f-7000-956c-1f3817c3382e",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
@@ -20,7 +20,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "outcome_id": "01a23ee8-ac11-7001-9667-73dd5f457247",
     "operation_id": "01a23ee8-ac0f-7004-8566-06d78957f0de",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",

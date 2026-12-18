@@ -28,9 +28,9 @@ func createTargetTestRepo(t *testing.T, targetGo, payoutToolGo, reportToolGo str
 	wfRoot := filepath.ToSlash(repoRootDir(t))
 
 	writeTestFile(t, dir, "go.mod", "module example.com/targetapp\n\ngo 1.26.0\n\nrequire github.com/dustinnoe/wayfoundry/wayfoundry v0.0.0\n\nreplace github.com/dustinnoe/wayfoundry/wayfoundry => "+wfRoot+"\n")
-	writeTestFile(t, dir, "config/application.yaml", `schema_version: "0.1.0-draft"
+	writeTestFile(t, dir, "config/application.yaml", `schema_version: "0.1.0-alpha"
 application_id: payco
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L2
 `)
 	writeTestFile(t, dir, "app/targets/stripe/target.go", targetGo)

@@ -170,17 +170,17 @@ type runState struct {
 	mu              sync.Mutex
 	run             store.RunRecord
 	ownerEpoch      int64
-	graphStates    map[string][]byte                // graphInstanceID -> canonical state JSON
-	graphStatuses  map[string]string                // graphInstanceID -> status
-	graphParents   map[string]*string
-	graphIDs       map[string]string                // graphInstanceID -> graphID
-	graphCallPaths map[string][]store.CallPathFrame // graphInstanceID -> call path frames
-	activeNodes    map[string]map[string]bool
-	doneNodes      map[string]map[string]bool
-	nodeAttempts   map[string]store.NodeAttemptSnap // nodeAttemptID -> latest snapshot
-	readyWork      map[string]store.ReadyWorkItem   // graphInstanceID|nodeID -> ready item
-	attemptCounts  map[string]int64                 // graphInstanceID|nodeID -> attempt counter
-	loopVisits     map[string]int64                 // graphInstanceID|loopID -> count
+	graphStates     map[string][]byte // graphInstanceID -> canonical state JSON
+	graphStatuses   map[string]string // graphInstanceID -> status
+	graphParents    map[string]*string
+	graphIDs        map[string]string                // graphInstanceID -> graphID
+	graphCallPaths  map[string][]store.CallPathFrame // graphInstanceID -> call path frames
+	activeNodes     map[string]map[string]bool
+	doneNodes       map[string]map[string]bool
+	nodeAttempts    map[string]store.NodeAttemptSnap // nodeAttemptID -> latest snapshot
+	readyWork       map[string]store.ReadyWorkItem   // graphInstanceID|nodeID -> ready item
+	attemptCounts   map[string]int64                 // graphInstanceID|nodeID -> attempt counter
+	loopVisits      map[string]int64                 // graphInstanceID|loopID -> count
 	opIDsByRun      []string
 	pendingApps     map[string]bool
 	modelTokensUsed map[string]int64 // profileName -> cumulative input+output tokens

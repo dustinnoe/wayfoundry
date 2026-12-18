@@ -1,6 +1,6 @@
 ---
 title: Core compatibility matrix
-status: draft
+status: alpha
 audience: runtime implementer and conformance reviewer
 normative: true
 requirements:
@@ -9,7 +9,7 @@ requirements:
 
 # Core compatibility matrix
 
-This matrix is the checked-in traceability record between **AI-HARNESS-ARCH 1.0.0** at commit `66aeb8342ca2aa459479de80969793dfd946c2e0` and **WAYFOUNDRY-RUNTIME 0.1.0-draft**. It maps each architectural invariant and each additional section-level `MUST` or `MUST NOT` in the pinned core. If a mapping conflicts with the pinned core, the core controls under `WF-CORE-002`.
+This matrix is the checked-in traceability record between **AI-HARNESS-ARCH 1.0.0** at commit `66aeb8342ca2aa459479de80969793dfd946c2e0` and **WAYFOUNDRY-RUNTIME 0.1.0-alpha**. It maps each architectural invariant and each additional section-level `MUST` or `MUST NOT` in the pinned core. If a mapping conflicts with the pinned core, the core controls under `WF-CORE-002`.
 
 Dispositions:
 - `mapped`: Wayfoundry preserves the core obligation directly;

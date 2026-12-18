@@ -37,7 +37,7 @@ EXPLANATORY_ROOTS = ("learn", "build", "operate", "decisions", "examples")
 PUBLIC_CONCEPT_ROOTS = ("learn", "build", "operate")
 GUIDE_PROLOGUE_MARKER = "After reading this guide, you will know:"
 NUMBERED_CHAPTER_RE = re.compile(r"^(\d+)\.\s+\S")
-ALLOWED_STATUSES = {"draft", "explained", "validated"}
+ALLOWED_STATUSES = {"draft", "alpha", "explained", "validated"}
 PINNED_CORE_COMMIT = "66aeb8342ca2aa459479de80969793dfd946c2e0"
 SOURCE_FIXTURE = DOCS / "examples" / "issue-triage" / "source"
 FIXTURES = DOCS / "examples" / "issue-triage" / "fixtures"
@@ -806,7 +806,7 @@ def check_schema_guards(
         )
     inherited_l1_storage = merge_configuration(
         application,
-        {"schema_version": "0.1.0-draft", "durability": "L1"},
+        {"schema_version": "0.1.0-alpha", "durability": "L1"},
     )
     expect_invalid(
         "application-config.schema.json",
@@ -853,7 +853,7 @@ def check_schema_guards(
         "unsupported remote storage backends",
     )
     partial_storage_overlay = {
-        "schema_version": "0.1.0-draft",
+        "schema_version": "0.1.0-alpha",
         "storage": {"metadata": {"kind": "sqlite", "path": "var/runtime.db"}},
     }
     expect_invalid(
@@ -862,7 +862,7 @@ def check_schema_guards(
         "partial storage overlay that omits the artifact backend",
     )
     l1_storage_overlay = {
-        "schema_version": "0.1.0-draft",
+        "schema_version": "0.1.0-alpha",
         "durability": "L1",
         "storage": deepcopy(application["storage"]),
     }
@@ -890,7 +890,7 @@ def check_schema_guards(
         "model provider endpoint carrying a query credential",
     )
     provider_overlay = {
-        "schema_version": "0.1.0-draft",
+        "schema_version": "0.1.0-alpha",
         "model_providers": {
             "configured_provider": {
                 "endpoint": "https://models.production.example/v1",
@@ -2321,8 +2321,8 @@ def check_graph_topology(graph, graph_node_ids, tool_by_id, errors):
 
 
 def check_manifest_semantics(manifest: dict[str, Any], errors: list[str]) -> dict[str, set[str]]:
-    if manifest.get("runtime_spec_version") != "0.1.0-draft":
-        errors.append("manifest: runtime_spec_version must be 0.1.0-draft")
+    if manifest.get("runtime_spec_version") != "0.1.0-alpha":
+        errors.append("manifest: runtime_spec_version must be 0.1.0-alpha")
     if manifest.get("core_spec_version") != "1.0.0":
         errors.append("manifest: core_spec_version must be 1.0.0")
     if manifest.get("core_source_commit") != PINNED_CORE_COMMIT:

@@ -94,7 +94,7 @@ func TestGovernance_DestroyApprovalSelfApprovalRejectCancelAndExpiry(t *testing.
 
 	// Verify wildcard scope on destroy is rejected by policy validation (WF-TOOL-010)
 	var badPol config.PoliciesConfig
-	badPolYAML := `schema_version: "0.1.0-draft"
+	badPolYAML := `schema_version: "0.1.0-alpha"
 authorization:
   default: deny
   grants:
@@ -114,7 +114,7 @@ approval:
 		t.Fatalf("unexpected yaml parse err: %v", err)
 	}
 	tmpCfgDir := t.TempDir()
-	writeTestFile(t, tmpCfgDir, "config/application.yaml", "schema_version: \"0.1.0-draft\"\napplication_id: demo\nruntime_spec_version: \"0.1.0-draft\"\ndurability: L1\n")
+	writeTestFile(t, tmpCfgDir, "config/application.yaml", "schema_version: \"0.1.0-alpha\"\napplication_id: demo\nruntime_spec_version: \"0.1.0-alpha\"\ndurability: L1\n")
 	writeTestFile(t, tmpCfgDir, "config/policies.yaml", badPolYAML)
 	if _, err := config.Load(config.LoadOptions{RepoRoot: tmpCfgDir, Environment: "test"}); err == nil || !strings.Contains(err.Error(), "WF-TOOL-010") {
 		t.Fatalf("expected WF-TOOL-010 wildcard destroy policy error, got %v", err)
@@ -350,9 +350,9 @@ func TestCLI_RunDeterministicPureApp(t *testing.T) {
 	appDir := t.TempDir()
 	wfRoot := filepath.ToSlash(repoRootDir(t))
 	writeTestFile(t, appDir, "go.mod", "module example.com/hellocli\n\ngo 1.26.0\n\nrequire github.com/dustinnoe/wayfoundry/wayfoundry v0.0.0\n\nreplace github.com/dustinnoe/wayfoundry/wayfoundry => "+wfRoot+"\n")
-	writeTestFile(t, appDir, "config/application.yaml", `schema_version: "0.1.0-draft"
+	writeTestFile(t, appDir, "config/application.yaml", `schema_version: "0.1.0-alpha"
 application_id: hello
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L1
 `)
 	writeTestFile(t, appDir, "input.json", `{"name":"  World  "}`+"\n")

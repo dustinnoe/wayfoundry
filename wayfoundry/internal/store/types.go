@@ -71,63 +71,63 @@ type BudgetUsage struct {
 
 // RunRecord persists the authoritative run metadata and pins (WF-GRAPH-009, WF-PERSIST-003).
 type RunRecord struct {
-	WorkflowID          string               `json:"workflow_id"`
-	RunID               string               `json:"run_id"`
-	GraphID             string               `json:"graph_id"`
-	Environment         string               `json:"environment"`
-	Durability          string               `json:"durability"`
-	ApplicationID       string               `json:"application_id"`
-	RuntimeSpecVersion  string               `json:"runtime_spec_version"`
-	CoreSourceCommit    string               `json:"core_source_commit"`
+	WorkflowID               string               `json:"workflow_id"`
+	RunID                    string               `json:"run_id"`
+	GraphID                  string               `json:"graph_id"`
+	Environment              string               `json:"environment"`
+	Durability               string               `json:"durability"`
+	ApplicationID            string               `json:"application_id"`
+	RuntimeSpecVersion       string               `json:"runtime_spec_version"`
+	CoreSourceCommit         string               `json:"core_source_commit"`
 	DefinitionDigest         string               `json:"definition_digest"`
 	GraphDefinitionDigest    string               `json:"graph_definition_digest,omitempty"`
 	ConfigurationDigest      string               `json:"configuration_digest"`
 	GraphConfigurationDigest string               `json:"graph_configuration_digest,omitempty"`
-	BuildID             string               `json:"build_id,omitempty"`
-	Status              string               `json:"status"`
-	Principal           config.Principal     `json:"principal"`
-	CorrelationID       *string              `json:"correlation_id"`
-	InputJSON           []byte               `json:"input_json"`
-	OutputJSON          []byte               `json:"output_json,omitempty"`
-	Failure             *cap.FailureData     `json:"failure,omitempty"`
-	Limits              manifest.GraphLimits `json:"limits"`
-	BudgetUsed          BudgetUsage          `json:"budget_used"`
-	AttemptNumber       int64                `json:"attempt_number"`
-	AttemptID           string               `json:"attempt_id"`
-	OwnerEpoch          int64                `json:"owner_epoch"`
-	LeaseOwner          string               `json:"lease_owner,omitempty"`
-	LeaseExpiresAt      *string              `json:"lease_expires_at,omitempty"`
-	LastSequence        int64                `json:"last_sequence"`
-	LastEventID         string               `json:"last_event_id"`
-	CreatedAt           string               `json:"created_at"`
-	StartedAt           *string              `json:"started_at"`
-	CompletedAt         *string              `json:"completed_at"`
-	DeadlineAt          string               `json:"deadline_at"`
+	BuildID                  string               `json:"build_id,omitempty"`
+	Status                   string               `json:"status"`
+	Principal                config.Principal     `json:"principal"`
+	CorrelationID            *string              `json:"correlation_id"`
+	InputJSON                []byte               `json:"input_json"`
+	OutputJSON               []byte               `json:"output_json,omitempty"`
+	Failure                  *cap.FailureData     `json:"failure,omitempty"`
+	Limits                   manifest.GraphLimits `json:"limits"`
+	BudgetUsed               BudgetUsage          `json:"budget_used"`
+	AttemptNumber            int64                `json:"attempt_number"`
+	AttemptID                string               `json:"attempt_id"`
+	OwnerEpoch               int64                `json:"owner_epoch"`
+	LeaseOwner               string               `json:"lease_owner,omitempty"`
+	LeaseExpiresAt           *string              `json:"lease_expires_at,omitempty"`
+	LastSequence             int64                `json:"last_sequence"`
+	LastEventID              string               `json:"last_event_id"`
+	CreatedAt                string               `json:"created_at"`
+	StartedAt                *string              `json:"started_at"`
+	CompletedAt              *string              `json:"completed_at"`
+	DeadlineAt               string               `json:"deadline_at"`
 }
 
 // Checkpoint matches docs/reference/schemas/checkpoint.schema.json (WF-PERSIST-031..036).
 type Checkpoint struct {
-	SchemaVersion       string               `json:"schema_version"`
-	CheckpointID        string               `json:"checkpoint_id"`
-	RunID               string               `json:"run_id"`
-	AttemptID           string               `json:"attempt_id"`
-	AfterSequence       int64                `json:"after_sequence"`
-	LastEventID         string               `json:"last_event_id"`
-	CommittedAt         string               `json:"committed_at"`
-	RunStatus           string               `json:"run_status"`
+	SchemaVersion            string               `json:"schema_version"`
+	CheckpointID             string               `json:"checkpoint_id"`
+	RunID                    string               `json:"run_id"`
+	AttemptID                string               `json:"attempt_id"`
+	AfterSequence            int64                `json:"after_sequence"`
+	LastEventID              string               `json:"last_event_id"`
+	CommittedAt              string               `json:"committed_at"`
+	RunStatus                string               `json:"run_status"`
 	DefinitionDigest         string               `json:"definition_digest"`
 	GraphDefinitionDigest    string               `json:"graph_definition_digest,omitempty"`
 	ConfigurationDigest      string               `json:"configuration_digest"`
 	GraphConfigurationDigest string               `json:"graph_configuration_digest,omitempty"`
-	BuildID             string               `json:"build_id,omitempty"`
-	DefinitionPins      []DefinitionPin      `json:"definition_pins"`
-	Positions           []GraphPosition      `json:"positions"`
-	GraphStates         []GraphStateEntry    `json:"graph_states"`
-	Scheduler           SchedulerSnapshot    `json:"scheduler"`
-	SnapshotDigest      string               `json:"snapshot_digest"`
-	PendingApprovalIDs  []string             `json:"pending_approval_ids"`
-	EffectJournal       []EffectJournalEntry `json:"effect_journal"`
-	Budget              BudgetUsage          `json:"budget"`
+	BuildID                  string               `json:"build_id,omitempty"`
+	DefinitionPins           []DefinitionPin      `json:"definition_pins"`
+	Positions                []GraphPosition      `json:"positions"`
+	GraphStates              []GraphStateEntry    `json:"graph_states"`
+	Scheduler                SchedulerSnapshot    `json:"scheduler"`
+	SnapshotDigest           string               `json:"snapshot_digest"`
+	PendingApprovalIDs       []string             `json:"pending_approval_ids"`
+	EffectJournal            []EffectJournalEntry `json:"effect_journal"`
+	Budget                   BudgetUsage          `json:"budget"`
 }
 
 type DefinitionPin struct {

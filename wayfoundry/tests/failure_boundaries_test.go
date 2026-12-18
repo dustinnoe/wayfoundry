@@ -173,7 +173,7 @@ func fbL2Config(gid, tid string, waiveApproval bool) *config.Resolved {
 				RequesterPrincipalClass: "operator",
 				DeciderPrincipalClasses: []string{"approver"},
 				Graph:                   gid, Tool: tid,
-				Effects:                 []string{"write"}, Scope: "account:*",
+				Effects: []string{"write"}, Scope: "account:*",
 				Environment: "test", Action: "invoke", Definition: "current",
 				Decision: decision, Validity: "10m", SelfApproval: false,
 			}},
@@ -1154,9 +1154,9 @@ func TestFailureBoundary_ExportBundleCLIRoundTrip(t *testing.T) {
 
 	repoDir := t.TempDir()
 	// Write minimal config/application.yaml and manifest.gen.json so `wayfoundry export` can inspect repoDir.
-	writeTestFile(t, repoDir, "config/application.yaml", `schema_version: "0.1.0-draft"
+	writeTestFile(t, repoDir, "config/application.yaml", `schema_version: "0.1.0-alpha"
 application_id: demo
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L2
 storage:
   metadata:

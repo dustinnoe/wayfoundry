@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0-draft",
-  "definition_digest": "sha256:06540be172a22effa7c202b2f4066c704fb0b6c4459df3d34c8dc20fbd1519f6",
+  "schema_version": "0.1.0-alpha",
+  "definition_digest": "sha256:96fc20438762eceef78e5ce52e387f248d639d5d88fcf96e9271782effa1317d",
   "entries": {
     "acme/context/evidence-search/v1": {
       "path": "app/contexts/evidence_search/v1/graph.go",

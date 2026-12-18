@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://wayfoundry.dev/schemas/v0.1/common.schema.json",
   "title": "Wayfoundry Common Contract Types",
-  "description": "Shared primitive and enum definitions for Wayfoundry 0.1 draft contracts.",
+  "description": "Shared primitive and enum definitions for Wayfoundry 0.1 alpha contracts.",
   "$defs": {
     "schema_version": {
-      "const": "0.1.0-draft"
+      "const": "0.1.0-alpha"
     },
     "uuid_v7": {
       "type": "string",

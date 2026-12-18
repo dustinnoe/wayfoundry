@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+
+  - package-ecosystem: "gomod"
+    directory: "/wayfoundry"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "deps(wayfoundry)"
+
+  - package-ecosystem: "gomod"
+    directory: "/wayfoundry-ui"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "deps(wayfoundry-ui)"
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "deps(docs)"

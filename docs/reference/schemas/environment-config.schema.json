@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["schema_version"],
   "properties": {
-    "schema_version": { "const": "0.1.0-draft" },
+    "schema_version": { "const": "0.1.0-alpha" },
     "durability": { "enum": ["L1", "L2", "L3"] },
     "limits": { "$ref": "application-config.schema.json#/$defs/limits" },
     "storage": { "$ref": "application-config.schema.json#/$defs/storage" },

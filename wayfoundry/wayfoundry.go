@@ -1,5 +1,5 @@
 // Package wayfoundry defines profile constants and semantic contract wrapper types
-// for the WAYFOUNDRY-RUNTIME 0.1.0-draft specification.
+// for the WAYFOUNDRY-RUNTIME 0.1.0-alpha specification.
 package wayfoundry
 
 import (
@@ -14,9 +14,9 @@ import (
 
 const (
 	// ProfileIdentity is the exact normative profile identifier (WF-SPEC-006).
-	ProfileIdentity = "WAYFOUNDRY-RUNTIME 0.1.0-draft"
+	ProfileIdentity = "WAYFOUNDRY-RUNTIME 0.1.0-alpha"
 	// SpecVersion is the runtime specification and generated schema version (WF-SPEC-003).
-	SpecVersion = "0.1.0-draft"
+	SpecVersion = "0.1.0-alpha"
 	// CoreSpecVersion is the pinned AI-HARNESS-ARCH version (WF-CORE-001).
 	CoreSpecVersion = "1.0.0"
 	// CoreSourceCommit is the pinned AI-HARNESS-ARCH commit (WF-CORE-001).

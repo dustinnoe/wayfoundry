@@ -1,11 +1,11 @@
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "hello",
-  "definition_digest": "sha256:4d095fb22483d454065989e694397b60af223b809c4de965171797eff286609e",
-  "configuration_digest": "sha256:4aec0b395d01609900631fd784dd64641c7a76cae8649bb2ae0e480e72abb168",
+  "definition_digest": "sha256:a99fde37a0e65105f79b443ecfd0a5d9551dc5319b0bba67bb72161500faa71e",
+  "configuration_digest": "sha256:d9df64a3f56726d8a11e19b8e102eb3fa4eb718739c696fc9e923517f57a65aa",
   "graphs": [
     {
       "graph_id": "hello/task/greet/v1",

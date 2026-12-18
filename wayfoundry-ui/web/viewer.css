@@ -1164,3 +1164,105 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
     margin-left: 1rem;
   }
 }
+
+/* Drag-and-drop bundle loader */
+.bundle-drop-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px dashed #a9c2d1;
+  border-radius: 0.55rem;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.bundle-drop-hint strong {
+  color: var(--ocean-dark);
+}
+
+.bundle-drop-hint code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.25rem;
+  background: rgba(16, 42, 67, 0.06);
+  color: var(--ink);
+  font-size: 0.78rem;
+}
+
+.bundle-drop-hint:hover,
+.bundle-drop-hint:focus-visible,
+.bundle-drop-hint.is-drag-over {
+  border-color: var(--ocean);
+  background: var(--mint);
+  color: var(--ocean-dark);
+}
+
+.bundle-drop-hint:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: 2px;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(13, 37, 56, 0.62);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.drop-overlay-card {
+  width: min(34rem, 100%);
+  padding: 2rem 2.25rem;
+  border: 2.5px dashed var(--ocean);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 28px 70px rgba(13, 37, 56, 0.36);
+}
+
+.drop-overlay-icon {
+  display: block;
+  margin: 0 auto 0.75rem;
+  color: var(--ocean);
+}
+
+.drop-overlay-card h2 {
+  margin: 0.2rem 0 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.drop-overlay-card p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.drop-overlay-card code {
+  padding: 0.06rem 0.32rem;
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+body.is-file-dragging .graph-modal[open],
+body.is-file-dragging .dir-modal[open] {
+  outline: 3px dashed var(--ocean);
+  outline-offset: -6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bundle-drop-hint {
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+}

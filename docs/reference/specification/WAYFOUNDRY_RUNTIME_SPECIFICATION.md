@@ -1,6 +1,6 @@
 ---
 title: Wayfoundry runtime specification
-status: draft
+status: alpha
 audience: runtime implementer
 normative: true
 requirements:
@@ -14,18 +14,18 @@ requirements:
 
 ## 1. Status and interpretation
 
-This document specifies **Wayfoundry 0.1 draft**, an opinionated, Rails-spirited Go runtime and compiler for durable AI workflow graphs. It is a pre-implementation contract focused on a crisp, single-binary core that makes basic graphs effortless to write, read, run, and inspect.
+This document specifies **Wayfoundry 0.1 alpha**, an opinionated, Rails-spirited Go runtime and compiler for durable AI workflow graphs. It is a crisp, single-binary core contract that makes basic graphs effortless to write, read, run, and inspect.
 
-Profile identity: **`WAYFOUNDRY-RUNTIME 0.1.0-draft`**
+Profile identity: **`WAYFOUNDRY-RUNTIME 0.1.0-alpha`**
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHOULD**, **SHOULD NOT**, and **MAY** are to be interpreted as described by RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
 
 - <a id="wf-spec-001"></a> **WF-SPEC-001:** An implementation claiming Wayfoundry 0.1 conformance MUST satisfy every requirement in this document and its normative companions, except requirements explicitly marked for an optional capability it does not claim.
 - <a id="wf-spec-002"></a> **WF-SPEC-002:** Public behavior not specified here is unspecified. An implementation MUST NOT infer guarantees from examples or explanatory documentation.
-- <a id="wf-spec-003"></a> **WF-SPEC-003:** The runtime specification and generated schema version is `0.1.0-draft`. Each generated manifest and persisted run MUST record this version.
+- <a id="wf-spec-003"></a> **WF-SPEC-003:** The runtime specification and generated schema version is `0.1.0-alpha`. Each generated manifest and persisted run MUST record this version.
 - <a id="wf-spec-004"></a> **WF-SPEC-004:** An implementation extension MUST use a namespaced manifest field or separately versioned capability and MUST be ignored only where the enclosing schema explicitly permits extensions.
 - <a id="wf-spec-005"></a> **WF-SPEC-005:** An extension MUST NOT weaken category, authorization, approval, redaction, finite-limit, operation-intent, or compatibility requirements while claiming Wayfoundry 0.1 conformance.
-- <a id="wf-spec-006"></a> **WF-SPEC-006:** Every compatibility header, capability statement, generated artifact, conformance result, and public build-info response that identifies this profile MUST use the exact identity `WAYFOUNDRY-RUNTIME 0.1.0-draft`. A display name or package version is not a substitute.
+- <a id="wf-spec-006"></a> **WF-SPEC-006:** Every compatibility header, capability statement, generated artifact, conformance result, and public build-info response that identifies this profile MUST use the exact identity `WAYFOUNDRY-RUNTIME 0.1.0-alpha`. A display name or package version is not a substitute.
 
 Normative companions:
 

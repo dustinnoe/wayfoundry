@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "family": "WF-MANIFEST",
   "public_page": "docs/operate/observability-and-visualization.md",
   "records": [
@@ -176,7 +176,7 @@
       "id": "WF-MANIFEST-007",
       "title": "WF-MANIFEST-007 \u2014 Every schema-governed record names its schema version",
       "explanation_text": "Every schema-governed record names its schema version. Readers fail closed on a major version they do not understand and on undeclared fields outside an explicit extension point.",
-      "worked_example": "Changing the golden manifest schema_version to 1.0.0 causes an unsupported-major error, while adding an undeclared field to 0.1.0-draft fails unless that schema names its location as an extension point.",
+      "worked_example": "Changing the golden manifest schema_version to 1.0.0 causes an unsupported-major error, while adding an undeclared field to 0.1.0-alpha fails unless that schema names its location as an extension point.",
       "evidence": [
         {
           "kind": "planned_fixture",

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/mod/semver"
+
 	"github.com/dustinnoe/wayfoundry/wayfoundry"
 )
 
@@ -26,14 +28,25 @@ type ScaffoldPlan struct {
 
 // ScaffoldNewApp plans or creates a new Wayfoundry application skeleton (WF-GENERATOR-009..012).
 func ScaffoldNewApp(appID, targetDir, modulePath string, pretend bool) (*ScaffoldPlan, error) {
+	return ScaffoldNewAppWithVersion(appID, targetDir, modulePath, "v0.0.0", pretend)
+}
+
+// ScaffoldNewAppWithVersion plans or creates a new Wayfoundry application skeleton,
+// pinning the generated go.mod dependency on wayfoundry to wfVersion when it is a
+// valid SemVer version (falling back to "v0.0.0" for local dev builds).
+func ScaffoldNewAppWithVersion(appID, targetDir, modulePath, wfVersion string, pretend bool) (*ScaffoldPlan, error) {
 	if err := validateSegmentName(appID); err != nil {
 		return nil, fmt.Errorf("WF-NAME-001: %w", err)
 	}
 	if modulePath == "" {
 		modulePath = appID
 	}
+	modVer := "v0.0.0"
+	if semver.IsValid(wfVersion) {
+		modVer = wfVersion
+	}
 	files := map[string]string{
-		"go.mod": fmt.Sprintf("module %s\n\ngo 1.26.0\n\nrequire %s v0.0.0\n", modulePath, wayfoundryModPath),
+		"go.mod": fmt.Sprintf("module %s\n\ngo 1.26.0\n\nrequire %s %s\n", modulePath, wayfoundryModPath, modVer),
 		"config/application.yaml": fmt.Sprintf(
 			"schema_version: %q\napplication_id: %s\nruntime_spec_version: %q\ndurability: L2\n",
 			wayfoundry.SpecVersion, appID, wayfoundry.SpecVersion,

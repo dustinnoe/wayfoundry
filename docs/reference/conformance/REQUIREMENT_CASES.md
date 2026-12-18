@@ -1,6 +1,6 @@
 ---
 title: Requirement assertion catalog
-status: draft
+status: alpha
 normative: false
 ---
 

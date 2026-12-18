@@ -3,6 +3,7 @@ package source
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"database/sql"
 	"encoding/json"
@@ -57,9 +58,9 @@ func TestDemoSource(t *testing.T) {
 func TestBundleSourceValidAndOptionalFailure(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
-		"manifest.json":       `{"schema_version":"0.1.0-draft"}`,
+		"manifest.json":       `{"schema_version":"0.1.0-alpha"}`,
 		"events.json":         `[]`,
-		"run-projection.json": `{"schema_version":"0.1.0-draft","run_id":"r1","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
+		"run-projection.json": `{"schema_version":"0.1.0-alpha","run_id":"r1","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -138,7 +139,7 @@ func createTestSQLiteApp(t *testing.T, rootDir, appID, runID, status string) str
 		t.Fatal(err)
 	}
 
-	manifestJSON := `{"schema_version":"0.1.0-draft","application_id":"` + appID + `","definition_digest":"sha256:abc"}`
+	manifestJSON := `{"schema_version":"0.1.0-alpha","application_id":"` + appID + `","definition_digest":"sha256:abc"}`
 	if err := os.WriteFile(filepath.Join(genDir, "manifest.gen.json"), []byte(manifestJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -170,8 +171,8 @@ CREATE TABLE artifacts (artifact_id TEXT NOT NULL, version INTEGER NOT NULL, run
 	if _, err := db.Exec(`INSERT INTO runs VALUES(?, 'wf-1', ?, '2026-01-01T00:00:00Z', 1, 2, 'ev-2', ?)`, runID, status, []byte(runPayload)); err != nil {
 		t.Fatal(err)
 	}
-	ev1 := `{"schema_version":"0.1.0-draft","event_id":"ev-1","run_id":"` + runID + `","sequence":1,"occurred_at":"2026-01-01T00:00:00Z","type":"run.created","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"workflow_id":"wf-1","status":"queued","definition_digest":"sha256:abc"},"causation_event_id":null,"correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
-	ev2 := `{"schema_version":"0.1.0-draft","event_id":"ev-2","run_id":"` + runID + `","sequence":2,"occurred_at":"2026-01-01T00:00:01Z","type":"run.started","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"attempt_id":"att-1","status":"running"},"causation_event_id":"ev-1","correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
+	ev1 := `{"schema_version":"0.1.0-alpha","event_id":"ev-1","run_id":"` + runID + `","sequence":1,"occurred_at":"2026-01-01T00:00:00Z","type":"run.created","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"workflow_id":"wf-1","status":"queued","definition_digest":"sha256:abc"},"causation_event_id":null,"correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
+	ev2 := `{"schema_version":"0.1.0-alpha","event_id":"ev-2","run_id":"` + runID + `","sequence":2,"occurred_at":"2026-01-01T00:00:01Z","type":"run.started","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"attempt_id":"att-1","status":"running"},"causation_event_id":"ev-1","correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
 	if _, err := db.Exec(`INSERT INTO events VALUES(?, 1, 'ev-1', 'run.created', ?)`, runID, []byte(ev1)); err != nil {
 		t.Fatal(err)
 	}
@@ -270,9 +271,9 @@ func TestOpenPathAndRuntimeSwitching(t *testing.T) {
 
 func TestBundleSourceArchivesZipAndTarGz(t *testing.T) {
 	files := map[string]string{
-		"manifest.json":       `{"schema_version":"0.1.0-draft"}`,
+		"manifest.json":       `{"schema_version":"0.1.0-alpha"}`,
 		"events.json":         `[]`,
-		"run-projection.json": `{"schema_version":"0.1.0-draft","run_id":"r-arch","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
+		"run-projection.json": `{"schema_version":"0.1.0-alpha","run_id":"r-arch","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
 		"approvals.json":      `[{"approval_id":"ap-arch","status":"approved"}]`,
 		"operations.json":     `[{"operation_id":"op-arch","status":"succeeded"}]`,
 		"tool-outcomes.json":  `[{"outcome_id":"out-arch","status":"ok"}]`,
@@ -336,5 +337,100 @@ func TestBundleSourceArchivesZipAndTarGz(t *testing.T) {
 			t.Fatalf("tool-outcomes(%q): got %q err=%v", archivePath, string(outs), err)
 		}
 		_ = src.Close()
+	}
+}
+
+func TestBundleSourceFromArchiveBytesAndFiles(t *testing.T) {
+	files := map[string]string{
+		"manifest.json":       `{"schema_version":"0.1.0-alpha"}`,
+		"events.json":         `[]`,
+		"run-projection.json": `{"schema_version":"0.1.0-alpha","run_id":"r-upload","workflow_id":"w1","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
+		"approvals.json":      `[{"approval_id":"ap-up","status":"approved"}]`,
+		"operations.json":     `[{"operation_id":"op-up","status":"succeeded"}]`,
+		"tool-outcomes.json":  `[{"outcome_id":"out-up","status":"ok"}]`,
+		"failure.json":        `{"kind":"dependency"}`,
+	}
+
+	// Build zip bytes with __MACOSX junk and two-level nested bundle entries.
+	var zipBuf bytes.Buffer
+	zw := zip.NewWriter(&zipBuf)
+	if w, err := zw.Create("__MACOSX/manifest.json"); err == nil {
+		_, _ = w.Write([]byte("{not valid json"))
+	}
+	for name, body := range files {
+		w, err := zw.Create("export/run-1/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Build tar.gz bytes.
+	var tarBuf bytes.Buffer
+	gz := gzip.NewWriter(&tarBuf)
+	tw := tar.NewWriter(gz)
+	for name, body := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = tw.Close()
+	_ = gz.Close()
+
+	// Test zip by extension, zip by magic-byte sniffing, and tar.gz by magic-byte sniffing.
+	for _, tc := range []struct {
+		name string
+		data []byte
+	}{
+		{"downloaded.zip", zipBuf.Bytes()},
+		{"bundle-no-ext", zipBuf.Bytes()},
+		{"bundle-gzip-no-ext", tarBuf.Bytes()},
+	} {
+		src, err := NewBundleSourceFromArchiveBytes(tc.name, tc.data)
+		if err != nil {
+			t.Fatalf("NewBundleSourceFromArchiveBytes(%q): %v", tc.name, err)
+		}
+		info := src.Info()
+		if info.Mode != "bundle" || info.Name != tc.name || info.Path != "" || info.ManifestPath != "" {
+			t.Fatalf("unexpected in-memory bundle info for %q: %+v", tc.name, info)
+		}
+		if !info.HasFailure || len(info.Runs) != 1 || info.Runs[0].RunID != "r-upload" {
+			t.Fatalf("unexpected runs/failure for %q: %+v", tc.name, info)
+		}
+	}
+
+	// Test raw file map + Manager.SwitchToBundle (must not pollute path-based RecentSources).
+	rawMap := make(map[string][]byte, len(files))
+	for k, v := range files {
+		rawMap[k] = []byte(v)
+	}
+	src, err := NewBundleSourceFromFiles("dropped-folder", rawMap)
+	if err != nil {
+		t.Fatalf("NewBundleSourceFromFiles: %v", err)
+	}
+	mgr := NewManager(NewDemoSource())
+	defer func() { _ = mgr.Close() }()
+	mgrInfo := mgr.SwitchToBundle(src)
+	if mgrInfo.Mode != "bundle" || mgrInfo.Name != "dropped-folder" || mgrInfo.ActiveRunID != "r-upload" {
+		t.Fatalf("unexpected manager info after SwitchToBundle: %+v", mgrInfo)
+	}
+	if len(mgrInfo.RecentSources) != 0 {
+		t.Fatalf("expected in-memory uploaded bundle not to be recorded in path-based RecentSources, got %+v", mgrInfo.RecentSources)
+	}
+
+	// Error cases.
+	if _, err := NewBundleSourceFromArchiveBytes("bad.txt", []byte("plain text")); err == nil {
+		t.Fatalf("expected error for unsupported archive bytes")
+	}
+	if _, err := NewBundleSourceFromFiles("incomplete", map[string][]byte{"manifest.json": []byte(`{}`)}); err == nil {
+		t.Fatalf("expected error when required files are missing")
 	}
 }

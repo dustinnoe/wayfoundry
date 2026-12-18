@@ -1,11 +1,11 @@
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "simops",
-  "definition_digest": "sha256:de3a1a8abb38938f89abb001505c9a0977e37cbcac913f00a2ea87b8d812dc62",
-  "configuration_digest": "sha256:6266965df22261b54e7d6dbf61e1fc124a39e0c48d65146799ce2091b0b898dd",
+  "definition_digest": "sha256:71ad2b6038a1db335edad77da393165dea307a57b26dccb5d23462c5e2e9ae09",
+  "configuration_digest": "sha256:314c2d9369f769ad9ad1bd223e67a1ffe4b02aa00d4e3ba0a5cd6783a1625ed3",
   "graphs": [
     {
       "graph_id": "simops/context/investigate-incident/v1",
@@ -1908,14 +1908,14 @@
       "kind": "graph_output",
       "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:output:v1",
       "version": "1.0.0",
-      "digest": "sha256:7333cee3ab1745b881d1b6ea625d0bfabc0ed6b9dc4fd72b4c34e08e17d02594"
+      "digest": "sha256:b5ef4f114e4df856b3a6ccbdf8da69109e37329e75acf116faae20b688e2b360"
     },
     {
       "contract_id": "simops/contract/context/investigate-incident/state/v1",
       "kind": "graph_state",
       "schema_ref": "urn:wayfoundry:contract:simops:context:investigate-incident:state:v1",
       "version": "1.0.0",
-      "digest": "sha256:1bfe176ef5927d4e3fca380a0e1c17ef22470cc0529cb5271723b0b5d007723e"
+      "digest": "sha256:099d560b33b91ec13b8f6192437274eb151d9b666342be4dab4feabe91966123"
     },
     {
       "contract_id": "simops/contract/orchestrator/incident-response/input/v1",
@@ -1929,14 +1929,14 @@
       "kind": "graph_output",
       "schema_ref": "urn:wayfoundry:contract:simops:orchestrator:incident-response:output:v1",
       "version": "1.0.0",
-      "digest": "sha256:f2293a8fc25f21c91a6d983ecb79b4f53bfd79409ad033f0967ea5ef89bd8fbb"
+      "digest": "sha256:ea6afba71f389787240cc2420dbc2209704663450e2003024bc97d3a530647dc"
     },
     {
       "contract_id": "simops/contract/orchestrator/incident-response/state/v1",
       "kind": "graph_state",
       "schema_ref": "urn:wayfoundry:contract:simops:orchestrator:incident-response:state:v1",
       "version": "1.0.0",
-      "digest": "sha256:5a5829462be2eb39edfc68f41e707fdb5a0cb9f07aaf10571619124f44895b8f"
+      "digest": "sha256:bd15a23cd520a267009a67b5d60cbfaaf8ef7fed454105eaf72a535236edf9a7"
     },
     {
       "contract_id": "simops/contract/task/contain-identities/input/v1",
@@ -1985,21 +1985,21 @@
       "kind": "graph_input",
       "schema_ref": "urn:wayfoundry:contract:simops:task:report-and-close:input:v1",
       "version": "1.0.0",
-      "digest": "sha256:424374e087a095ace23c85ddac59316a8327f4e35848f21b0cd71c4b40014e17"
+      "digest": "sha256:563eaa4fcbe64f5b200882ffdcfe41c9ef06c76549ec350bde4f87d009b5d182"
     },
     {
       "contract_id": "simops/contract/task/report-and-close/output/v1",
       "kind": "graph_output",
       "schema_ref": "urn:wayfoundry:contract:simops:task:report-and-close:output:v1",
       "version": "1.0.0",
-      "digest": "sha256:4df52a61d010ee3b02ae1000f5a00c0ef2376ddd8a5721062eccdec94f036417"
+      "digest": "sha256:31c27ce8ab3ad2ff3ad9a5bea3e6f2af46ee68e45b70cec788420d2f92783121"
     },
     {
       "contract_id": "simops/contract/task/report-and-close/state/v1",
       "kind": "graph_state",
       "schema_ref": "urn:wayfoundry:contract:simops:task:report-and-close:state:v1",
       "version": "1.0.0",
-      "digest": "sha256:6035f65761a56fcd6deac75555fe183b52432e92a4e06741f5f0df35cfd925b4"
+      "digest": "sha256:a7730d05195e0c442f0e56d6059dbbb4a62648642299cc58b4d9b478d5cf77ea"
     },
     {
       "contract_id": "simops/contract/tool/cisco/read-interfaces/input/v1",

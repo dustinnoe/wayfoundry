@@ -47,7 +47,7 @@ To inspect a live Wayfoundry `L2` SQLite database directly (opened strictly read
 .\wayfoundry-ui.exe serve --repo ..\docs\examples\issue-triage
 ```
 
-While the UI is running, you can also use the **Database or app directory** bar (or the **Browse…** directory picker) in the browser to dynamically switch between different Wayfoundry SQLite databases, JSON bundles, and recorded runs at runtime without restarting the server.
+While the UI is running, you can **drag and drop** any downloaded run bundle (`.zip`, `.tar.gz`, `.tgz`, unzipped bundle folder, or canonical JSON files) directly onto the browser window — or click **Open bundle…** — to load and inspect the recorded run automatically. You can also use the **Database or app directory** bar (or the **Browse…** directory picker) in the browser to dynamically switch between different Wayfoundry SQLite databases, JSON bundles, and recorded runs at runtime without restarting the server.
 
 To inspect a static directory or archive (`.zip` / `.tar.gz`) of exported canonical JSON files (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, plus optional `failure.json`), pass `--bundle`:
 
@@ -77,7 +77,7 @@ Inside the browser UI you can:
 
 ## 2. What Powers the Viewer?
 
-WayFoundry-UI embeds its web assets directly in the Go binary (`go:embed`), listens on loopback (`127.0.0.1`) by default, and makes **zero external network calls**. Its read-only HTTP API (`/api/v1/*`) serves canonical JSON documents conforming to Wayfoundry's `0.1.0-draft` schemas:
+WayFoundry-UI embeds its web assets directly in the Go binary (`go:embed`), listens on loopback (`127.0.0.1`) by default, and makes **zero external network calls**. Its read-only HTTP API (`/api/v1/*`) serves canonical JSON documents conforming to Wayfoundry's `0.1.0-alpha` schemas:
 
 | File | Endpoint | Role in WayFoundry-UI |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ WayFoundry-UI embeds its web assets directly in the Go binary (`go:embed`), list
 
 A trustworthy viewer never blindly trusts a cached summary. Before rendering a single shape, WayFoundry-UI performs strict client-side verification:
 
-- Confirms schema versions (`0.1.0-draft`), pinned core commit (`66aeb8342ca2aa459479de80969793dfd946c2e0`), unique IDs, valid graph/node/edge references, and gap-free event sequence numbers (`1, 2, 3, ...`).
+- Confirms schema versions (`0.1.0-alpha`), pinned core commit (`66aeb8342ca2aa459479de80969793dfd946c2e0`), unique IDs, valid graph/node/edge references, and gap-free event sequence numbers (`1, 2, 3, ...`).
 - **Independently recalculates** node visit counts, node statuses, edge traversal counts, pending approvals, active graph instances, and run status straight from `events.json`, confirming they agree 100% with `run-projection.json`.
 - Renders every node kind and status using both explicit text badges and color (accessible without relying on color alone), draws loop return arrows cleanly, and links every step back to its compiled Go source file and line numbers.
 

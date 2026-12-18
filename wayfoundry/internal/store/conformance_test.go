@@ -27,7 +27,7 @@ func runStoreConformance(t *testing.T, st Store) {
 		Environment:        "test",
 		Durability:         st.Profile(),
 		ApplicationID:      "demo",
-		RuntimeSpecVersion: "0.1.0-draft",
+		RuntimeSpecVersion: "0.1.0-alpha",
 		DefinitionDigest:   "sha256:1111111111111111111111111111111111111111111111111111111111111111",
 		Status:             "queued",
 		Principal:          config.Principal{PrincipalID: "user:op", PrincipalClass: "operator"},
@@ -41,7 +41,7 @@ func runStoreConformance(t *testing.T, st Store) {
 		DeadlineAt:         "2026-12-10T01:00:00Z",
 	}
 	ev1 := EventEnvelope{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		EventID:       rec.LastEventID,
 		RunID:         runID,
 		Sequence:      1,
@@ -76,7 +76,7 @@ func runStoreConformance(t *testing.T, st Store) {
 
 	// Update + checkpoint
 	ev2 := EventEnvelope{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		EventID:       "01950000-0000-7000-8000-000000000011",
 		RunID:         runID,
 		Sequence:      2,
@@ -88,14 +88,14 @@ func runStoreConformance(t *testing.T, st Store) {
 	}
 	rec.Status = "running"
 	cp := &Checkpoint{
-		SchemaVersion: "0.1.0-draft",
-		CheckpointID:  "01950000-0000-7000-8000-000000000020",
-		RunID:         runID,
-		AttemptID:     rec.AttemptID,
-		AfterSequence: 2,
-		LastEventID:   ev2.EventID,
-		CommittedAt:   now,
-		RunStatus:     "running",
+		SchemaVersion:  "0.1.0-alpha",
+		CheckpointID:   "01950000-0000-7000-8000-000000000020",
+		RunID:          runID,
+		AttemptID:      rec.AttemptID,
+		AfterSequence:  2,
+		LastEventID:    ev2.EventID,
+		CommittedAt:    now,
+		RunStatus:      "running",
 		SnapshotDigest: "sha256:2222222222222222222222222222222222222222222222222222222222222222",
 	}
 	if err := st.UpdateRunAndAppendEvents(rec, epoch, []EventEnvelope{ev2}, cp); err != nil {
@@ -110,7 +110,7 @@ func runStoreConformance(t *testing.T, st Store) {
 	// Approval creation + CAS decision + idempotency
 	apID := "01950000-0000-7000-8000-000000000030"
 	ap := ApprovalRecord{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		ApprovalID:    apID,
 		RunID:         runID,
 		RequestedAt:   now,
@@ -119,7 +119,7 @@ func runStoreConformance(t *testing.T, st Store) {
 		Status:        "pending",
 	}
 	ev3 := EventEnvelope{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		EventID:       "01950000-0000-7000-8000-000000000012",
 		RunID:         runID,
 		Sequence:      3,
@@ -133,7 +133,7 @@ func runStoreConformance(t *testing.T, st Store) {
 		t.Fatalf("CreateApproval: %v", err)
 	}
 	ev4 := EventEnvelope{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		EventID:       "01950000-0000-7000-8000-000000000013",
 		RunID:         runID,
 		Sequence:      4,
@@ -155,7 +155,7 @@ func runStoreConformance(t *testing.T, st Store) {
 
 	// Recorded node value
 	ev5 := EventEnvelope{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		EventID:       "01950000-0000-7000-8000-000000000014",
 		RunID:         runID,
 		Sequence:      5,
@@ -177,7 +177,7 @@ func runStoreConformance(t *testing.T, st Store) {
 	// Content-addressed artifact commit + read
 	artData := []byte(`{"report":"ok"}`)
 	ev6 := EventEnvelope{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		EventID:       "01950000-0000-7000-8000-000000000015",
 		RunID:         runID,
 		Sequence:      6,
@@ -188,7 +188,7 @@ func runStoreConformance(t *testing.T, st Store) {
 		Redaction:     EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
 	meta, err := st.CommitArtifact(cap.ArtifactRefData{
-		SchemaVersion: "0.1.0-draft",
+		SchemaVersion: "0.1.0-alpha",
 		ArtifactID:    "art-1",
 		Version:       1,
 		MediaType:     "application/json",

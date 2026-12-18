@@ -85,6 +85,7 @@ async function main() {
       "--headless=new",
       "--disable-gpu",
       "--no-first-run",
+      ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
       "--remote-debugging-port=0",
       `--user-data-dir=${path.join(artifacts, "profile")}`,
     ],
@@ -376,6 +377,86 @@ async function main() {
     assert.equal(collapsed.modalOpen, false, "Expected graph modal to be closed");
     assert.equal(collapsed.inWorkspaceHost, true, "Expected graph content restored to inline host");
     console.log(`1b. Graph pan/zoom & expanded modal (${expanded.modalWidth}x${expanded.modalHeight}) verified`);
+
+    // 1c. Verify drag-and-drop bundle loading with a real zip archive built from testdata/issue-triage.
+    const fixtureDir = path.join(uiRoot, "testdata", "issue-triage");
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c >>> 0;
+    }
+    const crc32 = (buf) => {
+      let c = 0xffffffff;
+      for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const fname of fs.readdirSync(fixtureDir).filter((n) => n.endsWith(".json")).sort()) {
+      const nameBuf = Buffer.from(fname, "utf8");
+      const dataBuf = fs.readFileSync(path.join(fixtureDir, fname));
+      const sum = crc32(dataBuf);
+      const localHdr = Buffer.alloc(30);
+      localHdr.writeUInt32LE(0x04034b50, 0);
+      localHdr.writeUInt16LE(20, 4);
+      localHdr.writeUInt32LE(sum, 14);
+      localHdr.writeUInt32LE(dataBuf.length, 18);
+      localHdr.writeUInt32LE(dataBuf.length, 22);
+      localHdr.writeUInt16LE(nameBuf.length, 26);
+      localParts.push(localHdr, nameBuf, dataBuf);
+
+      const centralHdr = Buffer.alloc(46);
+      centralHdr.writeUInt32LE(0x02014b50, 0);
+      centralHdr.writeUInt16LE(20, 4);
+      centralHdr.writeUInt16LE(20, 6);
+      centralHdr.writeUInt32LE(sum, 16);
+      centralHdr.writeUInt32LE(dataBuf.length, 20);
+      centralHdr.writeUInt32LE(dataBuf.length, 24);
+      centralHdr.writeUInt16LE(nameBuf.length, 28);
+      centralHdr.writeUInt32LE(offset, 42);
+      centralParts.push(centralHdr, nameBuf);
+      offset += localHdr.length + nameBuf.length + dataBuf.length;
+    }
+    const centralSize = centralParts.reduce((n, b) => n + b.length, 0);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    const entryCount = centralParts.length / 2;
+    eocd.writeUInt16LE(entryCount, 8);
+    eocd.writeUInt16LE(entryCount, 10);
+    eocd.writeUInt32LE(centralSize, 12);
+    eocd.writeUInt32LE(offset, 16);
+    const dropZipBase64 = Buffer.concat([...localParts, ...centralParts, eocd]).toString("base64");
+    const dragOverlayShown = (
+      await send("Runtime.evaluate", {
+        expression: `(() => {
+          const b64 = ${JSON.stringify(dropZipBase64)};
+          const raw = atob(b64);
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          const file = new File([bytes], "dropped-issue-triage.zip", { type: "application/zip" });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          window.dispatchEvent(new DragEvent("dragenter", { dataTransfer: dt, bubbles: true, cancelable: true }));
+          const overlayVisible = document.getElementById("drop-overlay")?.hidden === false;
+          window.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+          const overlayHiddenAfterDrop = document.getElementById("drop-overlay")?.hidden === true;
+          return JSON.stringify({ overlayVisible, overlayHiddenAfterDrop });
+        })()`,
+        returnByValue: true,
+      })
+    ).result.value;
+    const dropUi = JSON.parse(dragOverlayShown);
+    assert.equal(dropUi.overlayVisible, true, "Expected drop overlay to show during dragenter");
+    assert.equal(dropUi.overlayHiddenAfterDrop, true, "Expected drop overlay to hide after drop");
+
+    const droppedState = await waitForState(
+      send,
+      (s) => s.nodes > 0 && s.badge.includes("dropped-issue-triage.zip") && s.badge.includes("(bundle)"),
+      "drag-and-drop bundle",
+    );
+    console.log(`1c. Drag-and-drop bundle loaded: ${droppedState.badge}, ${droppedState.nodes} nodes, ${droppedState.events} events`);
 
     // 2. Dynamically switch at runtime to live SQLite databases when present in monorepo.
     const issueTriageDir = path.join(repoRoot, "docs", "examples", "issue-triage");

@@ -12,19 +12,25 @@ on:
       - ".github/workflows/wayfoundry-ui.yml"
   workflow_dispatch:
 
-jobs:
-  test-and-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - uses: actions/setup-go@v5
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint-and-security:
+    name: Lint, Isolation Guard & Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: wayfoundry-ui/go.mod
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
+          cache-dependency-path: wayfoundry-ui/go.sum
 
       - name: Verify zero Go dependency on wayfoundry module
         working-directory: wayfoundry-ui
@@ -34,9 +40,57 @@ jobs:
             exit 1
           fi
 
-      - name: Run Go tests (source, server, CLI, offline asset check)
+      - name: Check gofmt
         working-directory: wayfoundry-ui
-        run: go test -race -v ./...
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "The following Go files are not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Check go.mod tidiness
+        working-directory: wayfoundry-ui
+        run: go mod tidy -diff
+
+      - name: Run go vet
+        working-directory: wayfoundry-ui
+        run: go vet ./...
+
+      - name: Run govulncheck
+        working-directory: wayfoundry-ui
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  test-and-build:
+    name: Test & Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry-ui/go.mod
+          cache-dependency-path: wayfoundry-ui/go.sum
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Run Go tests (Linux/macOS with -race)
+        if: runner.os != 'Windows'
+        working-directory: wayfoundry-ui
+        run: go test -race -count=1 -v ./...
+
+      - name: Run Go tests (Windows)
+        if: runner.os == 'Windows'
+        working-directory: wayfoundry-ui
+        run: go test -count=1 -v ./...
 
       - name: Run client-side viewer fixture and cycle-layout tests
         working-directory: wayfoundry-ui
@@ -44,6 +98,36 @@ jobs:
 
       - name: Build standalone wayfoundry-ui binary
         working-directory: wayfoundry-ui
+        shell: bash
         run: |
-          go build -o wayfoundry-ui ./cmd/wayfoundry-ui
-          ./wayfoundry-ui version
+          EXT=""
+          if [ "${RUNNER_OS}" = "Windows" ]; then EXT=".exe"; fi
+          go build -trimpath -o "wayfoundry-ui${EXT}" ./cmd/wayfoundry-ui
+          "./wayfoundry-ui${EXT}" version
+
+  browser-e2e:
+    name: Headless Chromium E2E Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry-ui/go.mod
+          cache-dependency-path: wayfoundry-ui/go.sum
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Run headless Chromium E2E test against standalone binary
+        working-directory: wayfoundry-ui
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME" ]; then
+            echo "No Chromium browser found on runner"
+            exit 1
+          fi
+          echo "Using browser: $CHROME"
+          node scripts/browser_smoke.cjs "$CHROME"

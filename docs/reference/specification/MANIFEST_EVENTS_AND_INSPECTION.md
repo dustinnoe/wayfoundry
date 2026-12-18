@@ -1,6 +1,6 @@
 ---
 title: Manifest, events, and inspection
-status: draft
+status: alpha
 audience: runtime, tooling, and visualization implementer
 normative: true
 requirements:
@@ -38,8 +38,8 @@ The generated file `internal/wayfoundrygen/manifest.gen.json` has these root fie
 
 ```json
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "acme",
@@ -52,7 +52,7 @@ The generated file `internal/wayfoundrygen/manifest.gen.json` has these root fie
 }
 ```
 
-- <a id="wf-manifest-008"></a> **WF-MANIFEST-008:** Every root field shown above is required (`build_id` is optional for local builds) and no unknown root field is allowed in schema `0.1.0-draft`.
+- <a id="wf-manifest-008"></a> **WF-MANIFEST-008:** Every root field shown above is required (`build_id` is optional for local builds) and no unknown root field is allowed in schema `0.1.0-alpha`.
 - <a id="wf-manifest-009"></a> **WF-MANIFEST-009:** `graphs` is sorted by `graph_id`, `tools` by `tool_id`, and `contracts` by `contract_id` using ascending Unicode code-point order.
 - <a id="wf-manifest-010"></a> **WF-MANIFEST-010:** When present, `build_id` is a stable 3-to-128-character build-pipeline identifier matching `^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$` for release traceability; it is excluded from `definition_digest` and does not block compatible run resume.
 - <a id="wf-manifest-011"></a> **WF-MANIFEST-011:** The manifest MUST contain no secret, credential, absolute source path, hostname, username, generation timestamp, or environment-specific volatile value.
@@ -151,7 +151,7 @@ Every persisted event has this envelope:
 
 ```json
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "event_id": "019abf2b-8b51-7abc-8def-0123456789ab",
   "run_id": "019abf2a-e40a-7abc-8def-0123456789ab",
   "sequence": 17,

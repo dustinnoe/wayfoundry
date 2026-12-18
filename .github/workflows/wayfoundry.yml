@@ -14,29 +14,147 @@ on:
       - ".github/workflows/wayfoundry.yml"
   workflow_dispatch:
 
-jobs:
-  test-and-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - uses: actions/setup-go@v5
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint-and-security:
+    name: Lint, Vet & Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: wayfoundry/go.mod
           cache-dependency-path: wayfoundry/go.sum
 
-      - name: Run Go unit and integration tests
+      - name: Check gofmt
         working-directory: wayfoundry
-        run: go test -race ./...
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "The following Go files are not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Check go.mod tidiness
+        working-directory: wayfoundry
+        run: go mod tidy -diff
+
+      - name: Run go vet
+        working-directory: wayfoundry
+        run: go vet ./...
+
+      - name: Run govulncheck
+        working-directory: wayfoundry
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  test-and-build:
+    name: Test & Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: wayfoundry/go.sum
+
+      - name: Run Go unit and integration tests (Linux/macOS with -race)
+        if: runner.os != 'Windows'
+        working-directory: wayfoundry
+        run: go test -race -count=1 ./...
+
+      - name: Run Go unit and integration tests (Windows)
+        if: runner.os == 'Windows'
+        working-directory: wayfoundry
+        run: go test -count=1 ./...
 
       - name: Build wayfoundry CLI
         working-directory: wayfoundry
-        run: go build -o wayfoundry ./cmd/wayfoundry
-
-      - name: Compile and check tutorial examples
+        shell: bash
         run: |
-          for ex in hello-world llm-call issue-triage; do
+          EXT=""
+          if [ "${RUNNER_OS}" = "Windows" ]; then EXT=".exe"; fi
+          go build -trimpath -o "wayfoundry${EXT}" ./cmd/wayfoundry
+          "./wayfoundry${EXT}" version
+
+  l3-postgres-conformance:
+    name: L3 PostgreSQL Conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wayfoundry
+          POSTGRES_PASSWORD: wayfoundry
+          POSTGRES_DB: wayfoundry
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: wayfoundry/go.sum
+
+      - name: Run live PostgreSQL L3 store conformance tests
+        working-directory: wayfoundry
+        env:
+          WAYFOUNDRY_TEST_POSTGRES_DSN: postgres://wayfoundry:wayfoundry@127.0.0.1:5432/wayfoundry?sslmode=disable
+        run: go test -race -v -run TestStoreConformance/L3_PostgresStore_Live ./internal/store/...
+
+  examples-conformance:
+    name: Compile & Check Tutorial Examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: wayfoundry/go.sum
+
+      - name: Build wayfoundry CLI
+        working-directory: wayfoundry
+        run: go build -trimpath -o wayfoundry ./cmd/wayfoundry
+
+      - name: Compile and verify all valid tutorial examples
+        run: |
+          for ex in hello-world llm-call issue-triage side-effect-recovery simverse-incident-response; do
+            echo "=== Checking $ex ==="
             ./wayfoundry/wayfoundry compile --repo "docs/examples/$ex"
             ./wayfoundry/wayfoundry check --repo "docs/examples/$ex"
           done
           ./wayfoundry/wayfoundry check --repo docs/examples/hello-world --release
+
+      - name: Verify invalid-architecture example fails validation (exit 2)
+        run: |
+          set +e
+          ./wayfoundry/wayfoundry check --repo docs/examples/invalid-architecture
+          status=$?
+          set -e
+          if [ "$status" -ne 2 ]; then
+            echo "Expected exit code 2 for invalid-architecture, got $status"
+            exit 1
+          fi

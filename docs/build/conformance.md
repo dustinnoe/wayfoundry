@@ -41,7 +41,7 @@ Reliability is a property of the **whole deployed system** — a bug-free schedu
 
 ## 2. Two Claimable Durability Levels (`L1` and `L2`)
 
-Version `0.1.0-draft` defines two single-node conformance levels:
+Version `0.1.0-alpha` defines two single-node conformance levels:
 
 | Level | Storage Pair | What It Proves | What It Never Claims |
 | --- | --- | --- | --- |

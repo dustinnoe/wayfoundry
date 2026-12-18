@@ -1,6 +1,6 @@
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 application_id: simops
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 durability: L2
 outage_policy: suspend
 limits:

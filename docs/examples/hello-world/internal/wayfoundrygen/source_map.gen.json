@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0-draft",
-  "definition_digest": "sha256:4d095fb22483d454065989e694397b60af223b809c4de965171797eff286609e",
+  "schema_version": "0.1.0-alpha",
+  "definition_digest": "sha256:a99fde37a0e65105f79b443ecfd0a5d9551dc5319b0bba67bb72161500faa71e",
   "entries": {
     "hello/task/greet/v1": {
       "path": "app/tasks/greet/v1/graph.go",

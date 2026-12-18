@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "family": "WF-SCHEDULE",
   "public_page": "docs/learn/lifecycle.md",
   "records": [

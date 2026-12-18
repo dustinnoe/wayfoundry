@@ -1,6 +1,6 @@
 ---
 title: Wayfoundry glossary
-status: draft
+status: alpha
 audience: all readers
 normative: true
 requirements: []
@@ -8,7 +8,7 @@ requirements: []
 
 # Wayfoundry glossary
 
-This glossary defines the official words used in Wayfoundry `0.1.0-draft`. If a guide uses a word casually, the definition here is the official one. Detailed behavior rules live in the [runtime specification](specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md).
+This glossary defines the official words used in Wayfoundry `0.1.0-alpha`. If a guide uses a word casually, the definition here is the official one. Detailed behavior rules live in the [runtime specification](specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md).
 
 ## Quick-start cheat sheet
 
@@ -624,7 +624,7 @@ The network-free static tool that parses conventional application source, enforc
 
 ### Wayfoundry runtime
 
-The scheduler, policy/effect boundary, persistence layer, event producer, and inspection interface that executes only a verified generated registry and pinned manifest. This specification's exact profile identity is `WAYFOUNDRY-RUNTIME 0.1.0-draft`.
+The scheduler, policy/effect boundary, persistence layer, event producer, and inspection interface that executes only a verified generated registry and pinned manifest. This specification's exact profile identity is `WAYFOUNDRY-RUNTIME 0.1.0-alpha`.
 
 ### Workflow
 

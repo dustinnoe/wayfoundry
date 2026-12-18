@@ -11,7 +11,7 @@
     <a class="skip-link" href="#main">Skip to run details</a>
     <header class="topbar">
       <div>
-        <p class="eyebrow">WayFoundry-UI · Contract 0.1.0-draft</p>
+        <p class="eyebrow">WayFoundry-UI · Contract 0.1.0-alpha</p>
         <h1>Graph &amp; run inspector</h1>
       </div>
       <div class="topbar-actions" aria-label="Inspector controls">
@@ -35,6 +35,8 @@
                 spellcheck="false">
               <button id="load-path-btn" type="button" class="btn btn-primary">Load</button>
               <button id="browse-dir-btn" type="button" class="btn">Browse…</button>
+              <button id="upload-bundle-btn" type="button" class="btn">Open bundle…</button>
+              <input id="bundle-file-input" type="file" accept=".zip,.tar.gz,.tgz,.json" multiple hidden>
               <button id="load-demo-btn" type="button" class="btn">Embedded demo</button>
             </div>
           </div>
@@ -43,6 +45,13 @@
             <label class="field-label" for="run-select">Recorded run</label>
             <select id="run-select" disabled></select>
           </div>
+        </div>
+
+        <div id="bundle-drop-hint" class="bundle-drop-hint" role="button" tabindex="0" aria-label="Drop a run bundle anywhere on this page or click to choose bundle files">
+          <svg class="btn-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path d="M8 10.5V2.5M8 2.5L5 5.5M8 2.5l3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span><strong>Drag &amp; drop</strong> a downloaded bundle (<code>.zip</code>, <code>.tar.gz</code>, <code>.tgz</code>, bundle folder, or JSON files) anywhere on this page to load the run automatically, or click here to pick files.</span>
         </div>
 
         <div class="source-bar-meta">
@@ -213,7 +222,7 @@
       <section id="error-panel" class="error-panel" hidden>
         <h2>The source could not be loaded</h2>
         <p id="error-message"></p>
-        <p>Use the directory selector above to pick a WayFoundry app directory, <code>var/wayfoundry</code> directory, <code>runtime.db</code>, or JSON bundle matching contract <code>0.1.0-draft</code>.</p>
+        <p>Drag and drop a downloaded run bundle (<code>.zip</code>, <code>.tar.gz</code>, <code>.tgz</code>, or folder), or use the directory selector above to pick a WayFoundry app directory, <code>var/wayfoundry</code> directory, <code>runtime.db</code>, or JSON bundle matching contract <code>0.1.0-alpha</code>.</p>
       </section>
     </main>
 
@@ -247,6 +256,17 @@
     <dialog id="graph-modal" class="graph-modal" aria-labelledby="graph-panel-title">
       <div id="graph-modal-host" class="graph-modal-host"></div>
     </dialog>
+
+    <div id="drop-overlay" class="drop-overlay" hidden aria-hidden="true">
+      <div class="drop-overlay-card">
+        <svg class="drop-overlay-icon" viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">
+          <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <p class="eyebrow">Offline bundle inspector</p>
+        <h2>Drop run bundle to inspect</h2>
+        <p>Release to automatically load a downloaded <code>.zip</code>, <code>.tar.gz</code>, <code>.tgz</code>, bundle folder, or canonical JSON files.</p>
+      </div>
+    </div>
 
     <footer>
       WayFoundry-UI reads canonical WayFoundry JSON contracts and L2 SQLite databases strictly read-only. It never executes application source.

@@ -1,10 +1,14 @@
 package server
 
 import (
+	"archive/tar"
+	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"database/sql"
 	"encoding/json"
 	"io/fs"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -126,13 +130,152 @@ func TestServerRuntimeSwitchBetweenSQLiteDatabases(t *testing.T) {
 	}
 }
 
+func TestServerUploadBundleZipTarGzAndFiles(t *testing.T) {
+	mgr := source.NewManager(source.NewDemoSource())
+	defer func() { _ = mgr.Close() }()
+	h := NewWithManager(mgr, "0.1.0-test")
+
+	// Reject GET on upload endpoint.
+	getRec := httptest.NewRecorder()
+	h.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, "/api/v1/source/upload", nil))
+	if getRec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /api/v1/source/upload: expected 405, got %d", getRec.Code)
+	}
+
+	makeFiles := func(runID string) map[string]string {
+		return map[string]string{
+			"manifest.json":       `{"schema_version":"0.1.0-alpha","application_id":"uploaded-app"}`,
+			"events.json":         `[]`,
+			"run-projection.json": `{"schema_version":"0.1.0-alpha","run_id":"` + runID + `","workflow_id":"wf-up","status":"succeeded","created_at":"2026-01-01T00:00:00Z","observed_through_sequence":1,"graph_instances":[]}`,
+			"approvals.json":      `[{"approval_id":"ap-` + runID + `","status":"approved"}]`,
+		}
+	}
+
+	// 1. Upload .zip archive.
+	var zipBytes bytes.Buffer
+	zw := zip.NewWriter(&zipBytes)
+	for name, content := range makeFiles("run-zip-1") {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(content))
+	}
+	_ = zw.Close()
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("bundle", "downloaded-run.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write(zipBytes.Bytes())
+	_ = mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/source/upload", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/v1/source/upload (.zip): expected 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	var info InfoResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	if info.SourceMode != "bundle" || info.SourceName != "downloaded-run.zip" || info.ActiveRunID != "run-zip-1" {
+		t.Fatalf("unexpected info after zip upload: %+v", info)
+	}
+	// Verify subsequent GET /api/v1/approvals serves the uploaded bundle's approvals.
+	appRec := httptest.NewRecorder()
+	h.ServeHTTP(appRec, httptest.NewRequest(http.MethodGet, "/api/v1/approvals", nil))
+	if appRec.Code != http.StatusOK || !strings.Contains(appRec.Body.String(), "ap-run-zip-1") {
+		t.Fatalf("expected uploaded approvals, got %d: %s", appRec.Code, appRec.Body.String())
+	}
+
+	// 2. Upload .tar.gz archive.
+	var tarBytes bytes.Buffer
+	gz := gzip.NewWriter(&tarBytes)
+	tw := tar.NewWriter(gz)
+	for name, content := range makeFiles("run-tgz-2") {
+		_ = tw.WriteHeader(&tar.Header{Name: "exported/" + name, Mode: 0o644, Size: int64(len(content))})
+		_, _ = tw.Write([]byte(content))
+	}
+	_ = tw.Close()
+	_ = gz.Close()
+
+	body.Reset()
+	mw = multipart.NewWriter(&body)
+	part, _ = mw.CreateFormFile("bundle", "downloaded-run.tar.gz")
+	_, _ = part.Write(tarBytes.Bytes())
+	_ = mw.Close()
+
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/source/upload", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/v1/source/upload (.tar.gz): expected 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &info)
+	if info.SourceName != "downloaded-run.tar.gz" || info.ActiveRunID != "run-tgz-2" {
+		t.Fatalf("unexpected info after tar.gz upload: %+v", info)
+	}
+
+	// 3. Upload multiple canonical JSON files (simulating a dropped folder).
+	body.Reset()
+	mw = multipart.NewWriter(&body)
+	_ = mw.WriteField("name", "my-dropped-folder")
+	for name, content := range makeFiles("run-files-3") {
+		p, err := mw.CreateFormFile("files", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = p.Write([]byte(content))
+	}
+	_ = mw.Close()
+
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/source/upload", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/v1/source/upload (files): expected 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &info)
+	if info.SourceName != "my-dropped-folder" || info.ActiveRunID != "run-files-3" {
+		t.Fatalf("unexpected info after multi-file upload: %+v", info)
+	}
+
+	// 4. Invalid upload returns 400 and preserves the previously loaded active source.
+	body.Reset()
+	mw = multipart.NewWriter(&body)
+	part, _ = mw.CreateFormFile("bundle", "not-a-bundle.txt")
+	_, _ = part.Write([]byte("hello world"))
+	_ = mw.Close()
+
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/source/upload", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid upload, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	infoRec := httptest.NewRecorder()
+	h.ServeHTTP(infoRec, httptest.NewRequest(http.MethodGet, "/api/v1/info", nil))
+	_ = json.Unmarshal(infoRec.Body.Bytes(), &info)
+	if info.ActiveRunID != "run-files-3" {
+		t.Fatalf("expected active run to remain run-files-3 after rejected upload, got %+v", info)
+	}
+}
+
 func makeMinimalSQLiteApp(t *testing.T, rootDir, appID, runID string) string {
 	t.Helper()
 	genDir := filepath.Join(rootDir, "internal", "wayfoundrygen")
 	varDir := filepath.Join(rootDir, "var", "wayfoundry")
 	_ = os.MkdirAll(genDir, 0o755)
 	_ = os.MkdirAll(varDir, 0o755)
-	_ = os.WriteFile(filepath.Join(genDir, "manifest.gen.json"), []byte(`{"schema_version":"0.1.0-draft","application_id":"`+appID+`","definition_digest":"sha256:123"}`), 0o644)
+	_ = os.WriteFile(filepath.Join(genDir, "manifest.gen.json"), []byte(`{"schema_version":"0.1.0-alpha","application_id":"`+appID+`","definition_digest":"sha256:123"}`), 0o644)
 
 	db, err := sql.Open("sqlite", filepath.Join(varDir, "runtime.db"))
 	if err != nil {
@@ -155,7 +298,7 @@ INSERT INTO store_meta VALUES('schema_version', 1);
 	if _, err := db.Exec(`INSERT INTO runs VALUES(?, 'wf-1', 'running', '2026-01-01T00:00:00Z', 1, 1, 'e1', ?)`, runID, []byte(runJSON)); err != nil {
 		t.Fatal(err)
 	}
-	evJSON := `{"schema_version":"0.1.0-draft","event_id":"e1","run_id":"` + runID + `","sequence":1,"occurred_at":"2026-01-01T00:00:00Z","type":"run.created","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"workflow_id":"wf-1","status":"queued","definition_digest":"sha256:123"},"causation_event_id":null,"correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
+	evJSON := `{"schema_version":"0.1.0-alpha","event_id":"e1","run_id":"` + runID + `","sequence":1,"occurred_at":"2026-01-01T00:00:00Z","type":"run.created","subject":{"kind":"run","id":"` + runID + `"},"execution":{"attempt":1},"data":{"workflow_id":"wf-1","status":"queued","definition_digest":"sha256:123"},"causation_event_id":null,"correlation_id":null,"redaction":{"classification":"internal","redacted_fields":[]}}`
 	if _, err := db.Exec(`INSERT INTO events VALUES(?, 1, 'e1', 'run.created', ?)`, runID, []byte(evJSON)); err != nil {
 		t.Fatal(err)
 	}
@@ -165,9 +308,9 @@ INSERT INTO store_meta VALUES('schema_version', 1);
 func TestServerOptionalFailureNotFound(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
-		"manifest.json":       `{"schema_version":"0.1.0-draft"}`,
+		"manifest.json":       `{"schema_version":"0.1.0-alpha"}`,
 		"events.json":         `[]`,
-		"run-projection.json": `{"schema_version":"0.1.0-draft"}`,
+		"run-projection.json": `{"schema_version":"0.1.0-alpha"}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)

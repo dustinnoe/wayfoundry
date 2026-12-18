@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "complete": true,
   "generated_from": [
     "docs/reference/specification/*.md",
@@ -9867,7 +9867,7 @@
         {
           "kind": "proposed_input_output",
           "target": "docs/reference/conformance/REQUIREMENT_EVIDENCE.md#evidence-vector-wf-spec-003-2",
-          "text": "accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record contains runtime_spec_version=0.1.0-draft"
+          "text": "accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-alpha -> persisted run record contains runtime_spec_version=0.1.0-alpha"
         }
       ],
       "scenario": "docs/reference/conformance/SCENARIO_CATALOG.json",

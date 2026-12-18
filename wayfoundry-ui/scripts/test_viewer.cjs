@@ -92,4 +92,38 @@ const authEvent = events.find((e) => e.type === "tool.authorization_decided");
 assert.ok(authEvent, "expected tool.authorization_decided event in demo fixture");
 assert.ok(context.eventSummaryTag(authEvent).includes("allowed"));
 
-console.log("WayFoundry-UI viewer fixture, governance helpers, cycle-layout, and pan/zoom checks passed.");
+// Verify drag-and-drop bundle upload classification helpers.
+assert.equal(context.isArchiveFileName("issue-triage-bundle.zip"), true);
+assert.equal(context.isArchiveFileName("RUN_EXPORT.TAR.GZ"), true);
+assert.equal(context.isArchiveFileName("export.tgz"), true);
+assert.equal(context.isArchiveFileName("manifest.json"), false);
+assert.equal(context.isKnownBundleJsonName("manifest.json"), true);
+assert.equal(context.isKnownBundleJsonName("sub/run-projection.json"), true);
+assert.equal(context.isKnownBundleJsonName("notes.txt"), false);
+
+const zipPlan = context.classifyBundleUploadFiles([{ name: "downloaded-run.zip" }]);
+assert.equal(zipPlan.kind, "archive");
+assert.equal(zipPlan.name, "downloaded-run.zip");
+
+const folderPlan = context.classifyBundleUploadFiles(
+  [
+    { name: "manifest.json" },
+    { name: "events.json" },
+    { name: "run-projection.json" },
+    { name: "approvals.json" },
+    { name: "README.txt" },
+  ],
+  "incident-bundle",
+);
+assert.equal(folderPlan.kind, "files");
+assert.equal(folderPlan.name, "incident-bundle");
+assert.equal(folderPlan.files.length, 4);
+
+const incompletePlan = context.classifyBundleUploadFiles([{ name: "manifest.json" }]);
+assert.equal(incompletePlan.kind, "error");
+assert.ok(incompletePlan.message.includes("events.json"));
+
+const unsupportedPlan = context.classifyBundleUploadFiles([{ name: "screenshot.png" }]);
+assert.equal(unsupportedPlan.kind, "error");
+
+console.log("WayFoundry-UI viewer fixture, governance helpers, drag-and-drop helpers, cycle-layout, and pan/zoom checks passed.");

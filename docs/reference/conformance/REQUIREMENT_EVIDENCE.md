@@ -254,10 +254,10 @@ Companion guide: [Application Layout](../../build/application-layout.md) (98 req
 ### WF-CONVENTION-011 — This draft's application configuration accepts exactly runtime
 
 <span id="explanation-wf-convention-011"></span>
-**Plain-language explanation.** This draft's application configuration accepts exactly runtime specification version 0.1.0-draft and the durability values L1 or L2. This explains [WF-CONVENTION-011](../specification/APPLICATION_CONVENTIONS.md#wf-convention-011).
+**Plain-language explanation.** This draft's application configuration accepts exactly runtime specification version 0.1.0-alpha and the durability values L1 or L2. This explains [WF-CONVENTION-011](../specification/APPLICATION_CONVENTIONS.md#wf-convention-011).
 
 <span id="example-wf-convention-011"></span>
-**Worked example.** Validate configurations using an unsupported version, an unknown durability profile, and the accepted 0.1.0-draft/L2 pair; only the accepted pair reaches compilation.
+**Worked example.** Validate configurations using an unsupported version, an unknown durability profile, and the accepted 0.1.0-alpha/L2 pair; only the accepted pair reaches compilation.
 
 **Concrete evidence.** [artifact](../../examples/issue-triage/config/application.yaml), [artifact](../schemas/application-config.schema.json), planned fixture `docs/reference/conformance/cases/config/unsupported-profile/application.yaml` (implementation gate).
 
@@ -1121,7 +1121,7 @@ Companion guide: [Testing & Conformance](../../build/conformance.md) (10 require
 **Plain-language explanation.** A release declares the exact runtime, Go patch, pinned core, supported data schemas, and durability profiles it actually supports. Consumers do not infer compatibility from a binary name alone. This explains [WF-CONFORMANCE-001](../specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-conformance-001).
 
 <span id="example-wf-conformance-001"></span>
-**Worked example.** The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-draft, the Go 1.24+ toolchain patch level, core version and commit, schema versions, and L1 or L2 claims.
+**Worked example.** The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-alpha, the Go 1.24+ toolchain patch level, core version and commit, schema versions, and L1 or L2 claims.
 
 **Concrete evidence.** planned fixture `docs/reference/conformance/cases/foundation/release-build-info.json` (implementation gate).
 
@@ -3246,13 +3246,13 @@ Companion guide: [Wayfoundry Basics & Philosophy](../../learn/what-is-wayfoundry
 **Plain-language explanation.** The draft runtime and generated schemas share one explicit version, and every manifest and persisted run records it. Readers can reject or migrate data without guessing which rules created it. This explains [WF-SPEC-003](../specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-003).
 
 <span id="example-wf-spec-003"></span>
-**Worked example.** The golden manifest records runtime specification version 0.1.0-draft, and an accepted durable run stores the same value in its run record. Omitting it makes that run record incompatible.
+**Worked example.** The golden manifest records runtime specification version 0.1.0-alpha, and an accepted durable run stores the same value in its run record. Omitting it makes that run record incompatible.
 
 <span id="evidence-vector-wf-spec-003-2"></span>
 **Proposed evidence vector.**
 
 ```text
-accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record contains runtime_spec_version=0.1.0-draft
+accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-alpha -> persisted run record contains runtime_spec_version=0.1.0-alpha
 ```
 
 **Concrete evidence.** [artifact](../schemas/graph-manifest.schema.json), [proposed input output](REQUIREMENT_EVIDENCE.md#evidence-vector-wf-spec-003-2).
@@ -3283,7 +3283,7 @@ accept an L2 run under WAYFOUNDRY-RUNTIME 0.1.0-draft -> persisted run record co
 **Plain-language explanation.** Every machine-readable place that names this profile uses one exact header. Marketing names, repository tags, and package versions cannot substitute for the runtime identity used in compatibility decisions. This explains [WF-SPEC-006](../specification/WAYFOUNDRY_RUNTIME_SPECIFICATION.md#wf-spec-006).
 
 <span id="example-wf-spec-006"></span>
-**Worked example.** A capability response and conformance report both state WAYFOUNDRY-RUNTIME 0.1.0-draft. A response containing only Wayfoundry v0.1 is incomplete.
+**Worked example.** A capability response and conformance report both state WAYFOUNDRY-RUNTIME 0.1.0-alpha. A response containing only Wayfoundry v0.1 is incomplete.
 
 **Concrete evidence.** planned fixture `docs/reference/conformance/cases/foundation/profile-header.json` (implementation gate).
 
@@ -4232,7 +4232,7 @@ validate malformed UTF-8 variants of manifest, event, contract, and inspection J
 **Plain-language explanation.** Every schema-governed record names its schema version. Readers fail closed on a major version they do not understand and on undeclared fields outside an explicit extension point. This explains [WF-MANIFEST-007](../specification/MANIFEST_EVENTS_AND_INSPECTION.md#wf-manifest-007).
 
 <span id="example-wf-manifest-007"></span>
-**Worked example.** Changing the golden manifest schema_version to 1.0.0 causes an unsupported-major error, while adding an undeclared field to 0.1.0-draft fails unless that schema names its location as an extension point.
+**Worked example.** Changing the golden manifest schema_version to 1.0.0 causes an unsupported-major error, while adding an undeclared field to 0.1.0-alpha fails unless that schema names its location as an extension point.
 
 **Concrete evidence.** planned fixture `docs/reference/conformance/cases/manifest/unsupported-major.json` (implementation gate).
 

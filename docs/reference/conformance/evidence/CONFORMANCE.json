@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
   "family": "WF-CONFORMANCE",
   "public_page": "docs/build/conformance.md",
   "records": [
@@ -7,7 +7,7 @@
       "id": "WF-CONFORMANCE-001",
       "title": "WF-CONFORMANCE-001 \u2014 A release declares the exact runtime Go",
       "explanation_text": "A release declares the exact runtime, Go patch, pinned core, supported data schemas, and durability profiles it actually supports. Consumers do not infer compatibility from a binary name alone.",
-      "worked_example": "The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-draft, the Go 1.24+ toolchain patch level, core version and commit, schema versions, and L1 or L2 claims.",
+      "worked_example": "The build-info response names WAYFOUNDRY-RUNTIME 0.1.0-alpha, the Go 1.24+ toolchain patch level, core version and commit, schema versions, and L1 or L2 claims.",
       "evidence": [
         {
           "kind": "planned_fixture",

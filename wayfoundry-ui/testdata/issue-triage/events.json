@@ -1,6 +1,6 @@
 [
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac01-7003-95d9-ed8a4aee7e4d",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 1,
@@ -27,7 +27,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac02-7000-a7ef-ed9d1a026fde",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 2,
@@ -54,7 +54,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac02-7001-b853-4afe32afd614",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 3,
@@ -80,7 +80,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac02-7003-bd3f-36ea925ccf30",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 4,
@@ -106,7 +106,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac03-7001-af20-5fd4544fd733",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 5,
@@ -134,7 +134,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac03-7002-b157-851cd2fff86e",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 6,
@@ -162,7 +162,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac05-7000-be31-7e923921a7a9",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 7,
@@ -190,7 +190,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac06-7000-b8d3-c2c5090c9bea",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 8,
@@ -219,7 +219,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac06-7002-b00b-8b8e7b085d8b",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 9,
@@ -245,7 +245,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac07-7001-ad31-2e21ac23873f",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 10,
@@ -273,7 +273,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac07-7002-b59c-b913c97a3868",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 11,
@@ -301,7 +301,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac08-7001-b05e-e36742da53ab",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 12,
@@ -327,7 +327,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac08-7003-b2be-9850a1565464",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 13,
@@ -355,7 +355,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac08-7004-9505-4d1c9f64f0bc",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 14,
@@ -383,7 +383,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac09-7000-942e-87c75120bfda",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 15,
@@ -411,7 +411,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac09-7001-a618-a4a167fe9d5e",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 16,
@@ -440,7 +440,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0a-7001-97b1-9deaedbea3e7",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 17,
@@ -466,7 +466,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0a-7003-a5d2-fda7206af813",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 18,
@@ -494,7 +494,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0a-7004-b5ae-62e9d14ccd01",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 19,
@@ -522,7 +522,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0c-7000-bd34-df96ccf5b92e",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 20,
@@ -550,7 +550,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0c-7001-9fad-2f6586ede7f1",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 21,
@@ -579,7 +579,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0d-7000-8d70-4f6af54e6d6c",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 22,
@@ -608,7 +608,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0d-7002-b6af-5c2fc5b281d6",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 23,
@@ -636,7 +636,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0d-7003-a99a-d91b0d9f72f7",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 24,
@@ -664,7 +664,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0e-7000-a9cc-6b8dd161d472",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 25,
@@ -692,7 +692,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0e-7001-a320-e95efd4b4db3",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 26,
@@ -720,7 +720,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0f-7001-8e11-4a43d92425bc",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 27,
@@ -769,7 +769,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0f-7002-8785-5d50947adacc",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 28,
@@ -800,7 +800,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac0f-7003-a369-7e1c134455ef",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 29,
@@ -834,7 +834,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac10-7000-995d-726f5056ab32",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 30,
@@ -883,7 +883,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac10-7001-8f44-45304fcf406a",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 31,
@@ -914,7 +914,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac11-7000-8fc9-e67f531bd631",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 32,
@@ -948,7 +948,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac12-7000-a9f9-d9a147d7d552",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 33,
@@ -980,7 +980,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac14-7000-b5c9-318bee8b4810",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 34,
@@ -1006,7 +1006,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac14-7001-9360-c86dcd367226",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 35,
@@ -1038,7 +1038,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac15-7000-a794-b32b0c7b6e72",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 36,
@@ -1064,7 +1064,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac15-7001-b49b-6282d6c4278f",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 37,
@@ -1092,7 +1092,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac16-7000-be63-99440250f31d",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 38,
@@ -1120,7 +1120,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac16-7001-8d62-8be52fbcbd1f",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 39,
@@ -1149,7 +1149,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac17-7000-813d-784d0bb8d6db",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 40,
@@ -1178,7 +1178,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac17-7002-9da3-74889d18d977",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 41,
@@ -1206,7 +1206,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac18-7000-9b5a-9ac960e1ac24",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 42,
@@ -1234,7 +1234,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac19-7000-94af-6a7e641c9d12",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 43,
@@ -1263,7 +1263,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac19-7002-9e1f-93783f97239b",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 44,
@@ -1291,7 +1291,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac19-7003-ae66-1c3899e7ed95",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 45,
@@ -1319,7 +1319,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-ac1a-7001-91d8-a184c6231728",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 46,
@@ -1358,7 +1358,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d223-7000-a4e7-b86be4c6e953",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 47,
@@ -1403,7 +1403,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d225-7000-b3a8-63df81f94190",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 48,
@@ -1431,7 +1431,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d226-7000-8397-b01d13c7b4ca",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 49,
@@ -1460,7 +1460,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d227-7001-972a-2f1b4263e325",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 50,
@@ -1486,7 +1486,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d228-7001-9394-e4212dd140aa",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 51,
@@ -1514,7 +1514,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d228-7002-b952-16be5adf136c",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 52,
@@ -1542,7 +1542,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d229-7000-9567-2354aedee194",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 53,
@@ -1570,7 +1570,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d229-7001-96e2-214f750c3edc",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 54,
@@ -1596,7 +1596,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22a-7000-9811-a9c190342da5",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 55,
@@ -1624,7 +1624,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22b-7000-9412-d3444782bede",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 56,
@@ -1653,7 +1653,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22c-7001-b9be-dda42b297b8d",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 57,
@@ -1679,7 +1679,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22d-7001-97b3-a98364b7814a",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 58,
@@ -1707,7 +1707,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22d-7002-b024-b3de6e89907f",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 59,
@@ -1735,7 +1735,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22e-7000-adb7-0a16a970cab1",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 60,
@@ -1764,7 +1764,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22e-7001-9634-e9c73c9503b1",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 61,
@@ -1794,7 +1794,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d22f-7001-b453-8163ed48220e",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 62,
@@ -1820,7 +1820,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d230-7001-aba7-8075696644f8",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 63,
@@ -1848,7 +1848,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d230-7002-b6c2-f11e23d12440",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 64,
@@ -1876,7 +1876,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d231-7001-834b-ab4a3caae400",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 65,
@@ -1902,7 +1902,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d232-7001-89c7-046118a7c1dc",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 66,
@@ -1930,7 +1930,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d232-7002-8088-6f4096025123",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 67,
@@ -1958,7 +1958,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d233-7000-ab71-726c9ac3768c",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 68,
@@ -1986,7 +1986,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d233-7001-a727-fba573abc4f7",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 69,
@@ -2015,7 +2015,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d234-7001-8b9e-ce2e09e44b7d",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 70,
@@ -2041,7 +2041,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d235-7001-aaa4-addce701b4ab",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 71,
@@ -2069,7 +2069,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d235-7002-8551-91b0a34776da",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 72,
@@ -2097,7 +2097,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d236-7001-8640-79dc34a47a27",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 73,
@@ -2146,7 +2146,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d236-7002-a028-7088f672bb5a",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 74,
@@ -2177,7 +2177,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d237-7001-899e-b57db0d45fd1",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 75,
@@ -2219,7 +2219,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d237-7002-902b-d88fc8556dfc",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 76,
@@ -2246,7 +2246,7 @@
     }
   },
   {
-    "schema_version": "0.1.0-draft",
+    "schema_version": "0.1.0-alpha",
     "event_id": "01a23ee8-d239-7000-bab1-a96d2c6b1f89",
     "run_id": "01a23ee8-ac01-7001-a04f-800227255d5c",
     "sequence": 77,

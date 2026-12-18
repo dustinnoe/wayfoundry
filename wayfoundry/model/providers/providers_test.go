@@ -12,9 +12,9 @@ func TestBuildFromRepoOllamaConfig(t *testing.T) {
 	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	appYAML := `schema_version: "0.1.0-draft"
+	appYAML := `schema_version: "0.1.0-alpha"
 application_id: demo
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 model_providers:
   local_llm:
     driver: ollama
@@ -60,9 +60,9 @@ func TestBuiltInDriversRegisteredAndConfigurable(t *testing.T) {
 	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	appYAML := `schema_version: "0.1.0-draft"
+	appYAML := `schema_version: "0.1.0-alpha"
 application_id: demo
-runtime_spec_version: "0.1.0-draft"
+runtime_spec_version: "0.1.0-alpha"
 model_providers:
   openai_main:
     driver: openai

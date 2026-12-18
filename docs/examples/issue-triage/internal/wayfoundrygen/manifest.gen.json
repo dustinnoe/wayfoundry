@@ -1,11 +1,11 @@
 {
-  "schema_version": "0.1.0-draft",
-  "runtime_spec_version": "0.1.0-draft",
+  "schema_version": "0.1.0-alpha",
+  "runtime_spec_version": "0.1.0-alpha",
   "core_spec_version": "1.0.0",
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "acme",
-  "definition_digest": "sha256:06540be172a22effa7c202b2f4066c704fb0b6c4459df3d34c8dc20fbd1519f6",
-  "configuration_digest": "sha256:d5c72d5b4c47b987a5cdf5b8302d76e69ab3bed920264d2f49b332ed2301ae9c",
+  "definition_digest": "sha256:96fc20438762eceef78e5ce52e387f248d639d5d88fcf96e9271782effa1317d",
+  "configuration_digest": "sha256:7d4c24a95341f65ee39de248274c796c7eba2d4f627ea097bb252e711e24acac",
   "graphs": [
     {
       "graph_id": "acme/context/evidence-search/v1",
@@ -754,14 +754,14 @@
       "kind": "graph_output",
       "schema_ref": "urn:wayfoundry:contract:acme:orchestrator:issue-triage:output:v1",
       "version": "1.0.0",
-      "digest": "sha256:1afc07b08d4a51dbe13ee117fdec2cc972251133f7b3843b90ed32482d737181"
+      "digest": "sha256:b7035e9de334d1166c549bc93dcf44bafc6f53b6ff2d1554ee5ab1edf422dbe9"
     },
     {
       "contract_id": "acme/contract/orchestrator/issue-triage/state/v1",
       "kind": "graph_state",
       "schema_ref": "urn:wayfoundry:contract:acme:orchestrator:issue-triage:state:v1",
       "version": "1.0.0",
-      "digest": "sha256:cd68f77b987c15d06c2d0189fcb01cb01ee985ff68f2da15545d689a698dffd7"
+      "digest": "sha256:6783c14451797981787ef9f197d65df235d6d9d0b3c88a2db75ff3a0624f7d77"
     },
     {
       "contract_id": "acme/contract/task/resolve-issue/input/v1",

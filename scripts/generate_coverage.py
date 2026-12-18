@@ -422,7 +422,7 @@ def render_requirement_cases(
     lines = [
         "---",
         "title: Requirement assertion catalog",
-        "status: draft",
+        "status: alpha",
         "normative: false",
         "---",
         "",
@@ -516,7 +516,7 @@ def main() -> None:
             }
         )
     output = {
-        "schema_version": "0.1.0-draft",
+        "schema_version": "0.1.0-alpha",
         "complete": not missing,
         "generated_from": [
             "docs/reference/specification/*.md",

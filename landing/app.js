@@ -1596,7 +1596,7 @@
   }),
 )`,
     policy: `<span class="tok-cmt"># config/policies.yaml — fail-closed by default</span>
-<span class="tok-fn">schema_version</span>: <span class="tok-str">"0.1.0-draft"</span>
+<span class="tok-fn">schema_version</span>: <span class="tok-str">"0.1.0-alpha"</span>
 <span class="tok-fn">authorization</span>:
   <span class="tok-fn">default</span>: <span class="tok-num">deny</span>
   <span class="tok-fn">grants</span>:
@@ -1618,7 +1618,7 @@
   const RIGHT_SNIPPETS = {
     manifest: `<span class="tok-cmt">// internal/wayfoundrygen/manifest.gen.json (compiled)</span>
 {
-  <span class="tok-fn">"schema_version"</span>: <span class="tok-str">"0.1.0-draft"</span>,
+  <span class="tok-fn">"schema_version"</span>: <span class="tok-str">"0.1.0-alpha"</span>,
   <span class="tok-fn">"application_id"</span>: <span class="tok-str">"acme"</span>,
   <span class="tok-fn">"definition_digest"</span>: <span class="tok-str">"sha256:9f4c82b1d70a...e81a"</span>,
   <span class="tok-fn">"graphs"</span>: [

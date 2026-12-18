@@ -1,0 +1,107 @@
+name: Cross-Module Contract Integration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wayfoundry/**"
+      - "wayfoundry-ui/**"
+      - "docs/examples/side-effect-recovery/**"
+      - ".github/workflows/integration.yml"
+  pull_request:
+    paths:
+      - "wayfoundry/**"
+      - "wayfoundry-ui/**"
+      - "docs/examples/side-effect-recovery/**"
+      - ".github/workflows/integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  runtime-to-ui-contract:
+    name: WayFoundry -> WayFoundry-UI E2E Contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: wayfoundry/go.mod
+          cache-dependency-path: |
+            wayfoundry/go.sum
+            wayfoundry-ui/go.sum
+
+      - name: Build wayfoundry and wayfoundry-ui binaries
+        run: |
+          mkdir -p /tmp/wf-int-bin
+          (cd wayfoundry && CGO_ENABLED=0 go build -trimpath -o /tmp/wf-int-bin/wayfoundry ./cmd/wayfoundry)
+          (cd wayfoundry-ui && CGO_ENABLED=0 go build -trimpath -o /tmp/wf-int-bin/wayfoundry-ui ./cmd/wayfoundry-ui)
+
+      - name: Execute L2 run and export canonical bundle
+        run: |
+          WORK="/tmp/wf-int-work"
+          rm -rf "$WORK" && mkdir -p "$WORK"
+          cp -r docs/examples/side-effect-recovery "$WORK/app"
+          rm -rf "$WORK/app/var"
+          # Point replace directive to workspace wayfoundry module
+          sed -i "s|../../../wayfoundry|${GITHUB_WORKSPACE}/wayfoundry|g" "$WORK/app/go.mod"
+
+          /tmp/wf-int-bin/wayfoundry compile --repo "$WORK/app"
+          /tmp/wf-int-bin/wayfoundry check --repo "$WORK/app"
+
+          RUN_OUT="$(/tmp/wf-int-bin/wayfoundry run payco/task/dispatch-payout/v1 \
+            --repo "$WORK/app" \
+            --input "$WORK/app/input.json" \
+            --wait \
+            --fixed-clock 2026-01-01T00:00:00Z)"
+          echo "$RUN_OUT"
+          RUN_ID="$(printf '%s' "$RUN_OUT" | jq -r '.run_id')"
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "Failed to extract run_id from wayfoundry run output"
+            exit 1
+          fi
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+
+          /tmp/wf-int-bin/wayfoundry export "$RUN_ID" \
+            --repo "$WORK/app" \
+            --out "$WORK/bundle.tar.gz" \
+            --format tar.gz
+
+      - name: Verify wayfoundry-ui ingests live SQLite DB and exported bundle
+        run: |
+          WORK="/tmp/wf-int-work"
+
+          verify_ui() {
+            local mode_label="$1"
+            shift
+            /tmp/wf-int-bin/wayfoundry-ui serve "$@" --addr 127.0.0.1:18080 > "$WORK/ui-${mode_label}.log" 2>&1 &
+            local pid=$!
+            trap "kill $pid 2>/dev/null || true" RETURN
+
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:18080/api/v1/health > /dev/null; then
+                break
+              fi
+              sleep 0.25
+            done
+
+            curl -sf http://127.0.0.1:18080/api/v1/health | jq -e '.status == "ok"'
+            curl -sf http://127.0.0.1:18080/api/v1/info | jq -e '.contract_version == "0.1.0-alpha"'
+            curl -sf http://127.0.0.1:18080/api/v1/manifest | jq -e '.schema_version == "0.1.0-alpha" and .application_id == "payco"'
+            curl -sf http://127.0.0.1:18080/api/v1/events | jq -e 'length > 0 and .[0].schema_version == "0.1.0-alpha"'
+            curl -sf http://127.0.0.1:18080/api/v1/run-projection | jq -e --arg rid "$RUN_ID" '.schema_version == "0.1.0-alpha" and .run_id == $rid'
+
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            trap - RETURN
+          }
+
+          verify_ui sqlite --repo "$WORK/app"
+          verify_ui bundle --bundle "$WORK/bundle.tar.gz"

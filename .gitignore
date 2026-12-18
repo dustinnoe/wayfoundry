@@ -14,6 +14,8 @@ __pycache__/
 /wayfoundry/wayfoundry.exe
 /wayfoundry-ui/wayfoundry-ui
 /wayfoundry-ui/wayfoundry-ui.exe
+*.exe~
+*~
 docs/examples/simverse-incident-response/simops-web
 docs/examples/simverse-incident-response/simops-web.exe
 docs/examples/simverse-incident-response/simops-trace.jsonl

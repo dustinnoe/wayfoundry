@@ -1,4 +1,4 @@
-schema_version: "0.1.0-draft"
+schema_version: "0.1.0-alpha"
 durability: L3
 storage:
   metadata:
