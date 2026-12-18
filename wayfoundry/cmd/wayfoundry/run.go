@@ -259,6 +259,10 @@ func cmdWorker(args []string) int {
 }
 
 func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelopeConfig) int {
+	if resolved, err := filepath.EvalSymlinks(absRepo); err == nil {
+		absRepo = resolved
+		envCfg.RepoRoot = resolved
+	}
 	// Load and validate resolved configuration early so config errors report cleanly.
 	resolvedCfg, err := config.Load(config.LoadOptions{
 		RepoRoot:     absRepo,
@@ -561,11 +565,17 @@ func inspectTargetGoMod(absRepo string) (string, []string, error) {
 }
 
 func createTempGoWork(runnerDir string, localReplaces []string) (string, error) {
+	if resolved, err := filepath.EvalSymlinks(runnerDir); err == nil {
+		runnerDir = resolved
+	}
 	workPath := filepath.Join(runnerDir, "go.work")
 	var b strings.Builder
 	b.WriteString("go 1.26.0\n\nuse (\n")
 	b.WriteString("\t..\n")
 	for _, rep := range localReplaces {
+		if resolved, err := filepath.EvalSymlinks(rep); err == nil {
+			rep = resolved
+		}
 		rel, err := filepath.Rel(runnerDir, rep)
 		if err == nil {
 			fmt.Fprintf(&b, "\t%q\n", filepath.ToSlash(rel))
