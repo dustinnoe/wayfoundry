@@ -30,6 +30,19 @@ Pushing a root SemVer tag `vX.Y.Z[-prerelease]` triggers [`.github/workflows/rel
 2. **Cross-Compile, Package & SBOMs:** Builds reproducible `CGO_ENABLED=0` binaries for 6 targets (`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, `windows/arm64`) with injected `Version`, `Commit`, and `BuildDate` metadata; packages `.tar.gz` (Linux/macOS) and `.zip` (Windows) archives with `README.md` and `LICENSE`; generates SPDX JSON SBOMs and `checksums.txt`.
 3. **Native-OS Smoke Tests (Pre-Publish Gate):** Downloads the packaged archives on `ubuntu-latest`, `macos-latest`, and `windows-latest`, verifies SHA-256 checksums, extracts binaries, checks `version` output, compiles/checks `hello-world`, verifies `wayfoundry new` pins the released module version, and launches `wayfoundry-ui serve --demo` to check `/api/v1/health` and `/api/v1/manifest`.
 4. **Attest, Sync Go Tags & Publish:** Generates GitHub SLSA Build Provenance attestations (`actions/attest-build-provenance`), creates & pushes synchronized Go module tags `wayfoundry/vX.Y.Z...` and `wayfoundry-ui/vX.Y.Z...`, and publishes a single unified GitHub Release containing all archives, checksums, SBOMs, and categorized release notes.
+5. **Deploy Website & Docs to Cloudflare Pages:** Invokes [`.github/workflows/deploy-site.yml`](.github/workflows/deploy-site.yml) to validate coverage/schemas, build the combined `site/` bundle (landing page + `/docs/`), deploy to the `wayfoundry` Cloudflare Pages project (`https://wayfoundry.dev`), and smoke-check the live URLs.
+
+---
+
+## One-Time GitHub Secrets Setup (Cloudflare Pages)
+
+Add the following repository secrets under **Settings → Secrets and variables → Actions** so releases (and manual deploys) can publish to Cloudflare Pages:
+
+- `CLOUDFLARE_API_TOKEN` — Cloudflare API token with **Account → Cloudflare Pages → Edit** permission.
+- `CLOUDFLARE_ACCOUNT_ID` — Your Cloudflare Account ID.
+- *(Optional repository variable)* `CLOUDFLARE_PAGES_PROJECT` — Defaults to `wayfoundry`.
+
+To deploy docs or landing-page changes outside a binary release, run **Actions → Deploy Website & Docs → Run workflow**.
 
 ---
 

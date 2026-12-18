@@ -1,6 +1,7 @@
 .venv/
 .cache/
 .browser-check/
+.wrangler/
 site/
 node_modules/
 __pycache__/

@@ -456,3 +456,17 @@ jobs:
           make_latest: ${{ needs.validate.outputs.make_latest }}
           generate_release_notes: true
           files: dist/*
+
+  deploy-site:
+    name: Deploy Website & Docs to Cloudflare Pages
+    needs: [validate, publish]
+    if: needs.validate.outputs.is_dry_run == 'false'
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      branch: main
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

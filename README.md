@@ -107,8 +107,9 @@ GitHub Actions workflows under `.github/workflows/`:
 - `wayfoundry.yml` — runs `gofmt`, `go mod tidy -diff`, `go vet`, `govulncheck`, cross-OS tests (`ubuntu`/`macos`/`windows`), live PostgreSQL L3 conformance, and all tutorial example checks.
 - `wayfoundry-ui.yml` — runs zero-import isolation checks, `gofmt`, `go vet`, `govulncheck`, cross-OS Go + viewer JS tests, and headless Chromium E2E smoke tests.
 - `integration.yml` — runs cross-module contract integration (`wayfoundry` L2 run + bundle export ingested live by `wayfoundry-ui`).
-- `docs.yml` — runs requirement coverage checks, graph contract tests, schema/docs validation, and strict Zensical static site builds.
-- `release.yml` — triggered by SemVer tag `vX.Y.Z[-prerelease]` (or `workflow_dispatch` dry-run) to gate, cross-compile 6 targets for both `wayfoundry` and `wayfoundry-ui`, run native Linux/macOS/Windows smoke tests, generate SBOMs + SLSA attestations, sync Go subpath tags (`wayfoundry/v*` & `wayfoundry-ui/v*`), and publish a unified GitHub Release. See [`RELEASING.md`](RELEASING.md) for the release runbook.
+- `docs.yml` — runs requirement coverage checks, schema/docs validation, and strict Zensical static site builds.
+- `deploy-site.yml` — reusable + manually dispatchable workflow that validates, builds `site/`, and deploys the landing page and docs to Cloudflare Pages (`https://wayfoundry.dev`).
+- `release.yml` — triggered by SemVer tag `vX.Y.Z[-prerelease]` (or `workflow_dispatch` dry-run) to gate, cross-compile 6 targets for both `wayfoundry` and `wayfoundry-ui`, run native Linux/macOS/Windows smoke tests, generate SBOMs + SLSA attestations, sync Go subpath tags (`wayfoundry/v*` & `wayfoundry-ui/v*`), publish a unified GitHub Release, and deploy the website & docs to Cloudflare Pages. See [`RELEASING.md`](RELEASING.md) for the release runbook.
 
 ---
 
