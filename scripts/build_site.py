@@ -79,6 +79,31 @@ def build_docs() -> None:
     subprocess.run(cmd, cwd=ROOT, check=True)
 
 
+def prune_runtime_artifacts() -> None:
+    """Strip local runtime databases, trace logs, and compiled binaries from site/docs/examples/."""
+    examples_out = DOCS_OUT_DIR / "examples"
+    if not examples_out.is_dir():
+        return
+
+    removed = 0
+    for var_dir in list(examples_out.rglob("var")):
+        if var_dir.is_dir():
+            shutil.rmtree(var_dir)
+            removed += 1
+
+    unwanted_suffixes = {".exe", ".db", ".db-wal", ".db-shm", ".lock", ".jsonl", ".bak"}
+    unwanted_names = {"simops-web", "wayfoundry", "wayfoundry-ui"}
+    for path in list(examples_out.rglob("*")):
+        if not path.is_file():
+            continue
+        if path.suffix.lower() in unwanted_suffixes or path.name in unwanted_names:
+            path.unlink()
+            removed += 1
+
+    if removed:
+        print(f"Pruned {removed} local runtime/binary artifact(s) from {examples_out.relative_to(ROOT)}.")
+
+
 def verify_bundle() -> None:
     landing_index = SITE_DIR / "index.html"
     docs_index = DOCS_OUT_DIR / "index.html"
@@ -86,6 +111,12 @@ def verify_bundle() -> None:
         raise SystemExit(f"error: missing built landing page: {landing_index}")
     if not docs_index.is_file():
         raise SystemExit(f"error: missing built docs subdirectory: {docs_index}")
+
+    max_bytes = 25 * 1024 * 1024  # Cloudflare Pages 25 MiB per-file limit
+    oversized = [p for p in SITE_DIR.rglob("*") if p.is_file() and p.stat().st_size > max_bytes]
+    if oversized:
+        details = ", ".join(f"{p.relative_to(ROOT)} ({p.stat().st_size / (1024*1024):.1f} MiB)" for p in oversized)
+        raise SystemExit(f"error: site/ contains files exceeding Cloudflare Pages 25 MiB limit: {details}")
 
     file_count = sum(1 for p in SITE_DIR.rglob("*") if p.is_file())
     print(f"Built deployable WayFoundry site in {SITE_DIR} ({file_count} files):")
@@ -126,6 +157,7 @@ def main() -> int:
     copy_landing()
     if not args.skip_docs:
         build_docs()
+        prune_runtime_artifacts()
     verify_bundle()
 
     if args.serve:
