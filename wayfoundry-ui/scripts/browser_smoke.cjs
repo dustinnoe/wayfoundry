@@ -79,26 +79,64 @@ async function main() {
   if (!fs.existsSync(browser)) throw new Error("Pass the path to a local Chromium browser.");
   const artifacts = fs.mkdtempSync(path.join(os.tmpdir(), "wayfoundry-ui-smoke-"));
   const { proc: serverProc, url } = await startServer(artifacts);
+  const profileDir = path.join(artifacts, "profile");
+  fs.mkdirSync(profileDir, { recursive: true });
+  let browserStderr = "";
   const child = spawn(
     browser,
     [
       "--headless=new",
       "--disable-gpu",
       "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-background-networking",
       ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
       "--remote-debugging-port=0",
-      `--user-data-dir=${path.join(artifacts, "profile")}`,
+      "--remote-allow-origins=*",
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
     ],
-    { windowsHide: true, stdio: "ignore" },
+    { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] },
   );
+  child.stderr.on("data", (chunk) => {
+    if (browserStderr.length < 8192) browserStderr += chunk.toString("utf8");
+  });
 
   let socket;
   try {
-    const active = path.join(artifacts, "profile", "DevToolsActivePort");
-    for (let i = 0; i < 100 && !fs.existsSync(active); i++) await delay(100);
-    const port = fs.readFileSync(active, "utf8").split("\n")[0];
-    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    socket = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+    const active = path.join(profileDir, "DevToolsActivePort");
+    let port = "";
+    for (let i = 0; i < 150 && !port; i++) {
+      if (fs.existsSync(active)) {
+        const rawPort = fs.readFileSync(active, "utf8").split(/\r?\n/)[0].trim();
+        if (rawPort) port = rawPort;
+      }
+      if (!port) {
+        const m = browserStderr.match(/DevTools listening on ws:\/\/(?:127\.0\.0\.1|\[::1\]|localhost):(\d+)\//);
+        if (m) port = m[1];
+      }
+      if (!port && child.exitCode !== null) {
+        throw new Error(`Browser exited early (code ${child.exitCode}) before DevTools port appeared.\nstderr:\n${browserStderr}`);
+      }
+      if (!port) await delay(100);
+    }
+    if (!port) {
+      throw new Error(`Timed out waiting for DevTools port (${active}).\nstderr:\n${browserStderr}`);
+    }
+    let pageTarget = null;
+    for (let i = 0; i < 50 && !pageTarget; i++) {
+      try {
+        const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+        pageTarget = targets.find((t) => t.type === "page") || null;
+      } catch {
+        // DevTools HTTP endpoint still warming up
+      }
+      if (!pageTarget) await delay(100);
+    }
+    if (!pageTarget) {
+      throw new Error(`No DevTools page target found on port ${port}.\nstderr:\n${browserStderr}`);
+    }
+    socket = new WebSocket(pageTarget.webSocketDebuggerUrl);
     await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
 
     let sequence = 0;

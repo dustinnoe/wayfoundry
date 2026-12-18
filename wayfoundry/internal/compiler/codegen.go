@@ -21,6 +21,9 @@ func WriteGenerated(repoRoot string, unit *CompiledUnit) error {
 	if err != nil {
 		return err
 	}
+	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
+		absRoot = resolved
+	}
 	targetDir := filepath.Join(absRoot, "internal", "wayfoundrygen")
 	parentDir := filepath.Dir(targetDir)
 	if err := os.MkdirAll(parentDir, 0o755); err != nil {
@@ -83,6 +86,9 @@ func Check(opts CompileOptions) (*CompiledUnit, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
+		absRoot = resolved
+	}
 	var stale []string
 	// Verify every generated file exists and is byte-identical
 	keys := make([]string, 0, len(unit.GeneratedFiles))
@@ -126,6 +132,9 @@ func BootstrapBindings(repoRoot string) error {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return err
+	}
+	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
+		absRoot = resolved
 	}
 	modPath, err := readGoModModulePath(filepath.Join(absRoot, "go.mod"))
 	if err != nil {

@@ -117,5 +117,5 @@ GitHub Actions workflows under `.github/workflows/`:
 - **Release status:** Alpha (`v0.1.0-alpha.*` SemVer 2.0.0 pre-releases)
 - **Specification & wire-contract version:** `WAYFOUNDRY-RUNTIME 0.1.0-alpha`
 - **Core architecture:** [`AI-HARNESS-ARCH 1.0.0` at commit `66aeb8342ca2aa459479de80969793dfd946c2e0`](https://github.com/dustinnoe/workflow-harness-architecture/blob/66aeb8342ca2aa459479de80969793dfd946c2e0/docs/architecture/AI_HARNESS_ARCHITECTURE.md)
-- **Target Go version:** Go 1.26+ (toolchain pinned to Go 1.27.3; specification minimum Go 1.24+)
+- **Target Go version:** Go 1.26+ (toolchain pinned to Go 1.27.5; specification minimum Go 1.24+)
 - **License:** [Apache-2.0](LICENSE)
