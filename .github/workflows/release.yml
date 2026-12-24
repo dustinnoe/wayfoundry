@@ -350,8 +350,10 @@ jobs:
             sleep 0.25
           done
 
-          curl -sf http://127.0.0.1:18081/api/v1/health | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'
-          curl -sf http://127.0.0.1:18081/api/v1/manifest | grep -Eq '"schema_version"[[:space:]]*:[[:space:]]*"0\.1\.0-alpha"'
+          curl -sf http://127.0.0.1:18081/api/v1/health -o "${WORK}/health.json"
+          grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' "${WORK}/health.json"
+          curl -sf http://127.0.0.1:18081/api/v1/manifest -o "${WORK}/manifest.json"
+          grep -Eq '"schema_version"[[:space:]]*:[[:space:]]*"0\.1\.0-alpha"' "${WORK}/manifest.json"
 
   publish:
     name: Attest, Sync Go Module Tags & Publish GitHub Release
