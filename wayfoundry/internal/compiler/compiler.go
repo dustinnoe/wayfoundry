@@ -801,7 +801,7 @@ func (c *compilerState) loadAndAnalyze() error {
 			packages.NeedImports | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedSyntax,
 		Dir:  c.absRoot,
 		Fset: fset,
-		Env:  append(os.Environ(), "GOPROXY=off"),
+		Env:  append(os.Environ(), "GOPROXY=off", "PWD="+c.absRoot),
 	}
 	pkgs, err := packages.Load(pkgCfg, patterns...)
 	if err != nil {
@@ -2802,7 +2802,7 @@ func (c *compilerState) checkReleaseRequirements(m *manifest.ApplicationManifest
 			Mode:  packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedTypes | packages.NeedTypesInfo,
 			Dir:   c.absRoot,
 			Tests: true,
-			Env:   append(os.Environ(), "GOPROXY=off"),
+			Env:   append(os.Environ(), "GOPROXY=off", "PWD="+c.absRoot),
 		}
 		if tpkgs, err := packages.Load(tCfg, testPatterns...); err != nil {
 			c.addErr("app", 0, 0, 0, "", "WF-CONVENTION-022", fmt.Sprintf("failed to load test packages: %v", err))

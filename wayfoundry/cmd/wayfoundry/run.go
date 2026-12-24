@@ -416,9 +416,11 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 	runnerBin := filepath.Join(runnerDir, binName)
 	buildCmd := exec.Command("go", "build", "-o", runnerBin, relRunner)
 	buildCmd.Dir = absRepo
+	buildEnv := withEnv(os.Environ(), "PWD", absRepo)
 	if tempWorkPath != "" {
-		buildCmd.Env = append(os.Environ(), "GOWORK="+tempWorkPath)
+		buildEnv = withEnv(buildEnv, "GOWORK", tempWorkPath)
 	}
+	buildCmd.Env = buildEnv
 	if buildOut, berr := buildCmd.CombinedOutput(); berr != nil {
 		if len(buildOut) > 0 {
 			_, _ = os.Stderr.Write(buildOut)
@@ -433,6 +435,7 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 
 	cmd := exec.Command(runnerBin, cfgPath)
 	cmd.Dir = absRepo
+	cmd.Env = withEnv(os.Environ(), "PWD", absRepo)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -444,6 +447,18 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		return ExitInternal
 	}
 	return ExitSuccess
+}
+
+func withEnv(base []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(base)+1)
+	for _, kv := range base {
+		if strings.HasPrefix(kv, prefix) {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, prefix+value)
 }
 
 func parseFlexibleFlags(fs *flag.FlagSet, args []string) (pos []string, help bool, err error) {
