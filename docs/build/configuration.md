@@ -231,11 +231,13 @@ Environment overlays use **typed field-specific replacement** (not recursive YAM
 ### 7.1 Opaque Secret References Only
 
 !!! warning "Never Paste Plaintext Passwords or API Keys in YAML"
-    Sensitive fields (like `credential_ref`) accept **only opaque secret references** such as `secret://providers/model`. Pasting a literal token like `sk-live-...` is rejected before startup so secrets can never enter resolved config projections, diagnostics, or digests.
+    Sensitive fields (`credential` on adapters/model providers and `dsn_secret` on PostgreSQL storage) accept **only opaque secret references** such as `secret://env/OPENAI_API_KEY`. Pasting a literal token like `sk-live-...` is rejected before startup so secrets can never enter resolved config projections, diagnostics, or digests.
 
 ### 7.2 `configuration_digest` Pinning
 
-Once resolved and secret-redacted, Wayfoundry canonically encodes the effective configuration and hashes it into `configuration_digest`. Every started run pins its `configuration_digest`: editing `config/` affects *new* runs while keeping active or paused runs bound to the settings they started with.
+Once resolved and secret-redacted, Wayfoundry canonically encodes the effective configuration and hashes it into `configuration_digest`. Every started run pins its graph's `graph_configuration_digest`: editing `config/` affects *new* runs, while any paused or suspended run whose active graph closure's configuration changed is safely transitioned to `suspended` (`INCOMPATIBLE_DEFINITION`) rather than resuming under mismatched limits or policies (see [Versioning & Drain](../reference/versioning-and-drain.md)).
+
+Note on `adapters.<namespace>/<name>/v<major>.timeout`: when set, the runtime enforces this per-attempt timeout on `tool.Context` (clamped to the run's overall `wall_clock` deadline). Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
 
 ### 7.3 Narrowing Only
 

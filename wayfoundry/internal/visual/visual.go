@@ -148,14 +148,14 @@ func RenderDOT(m *manifest.ApplicationManifest, graphID string, proj *engine.Run
 	for _, n := range g.Nodes {
 		id := sanitizeID(n.NodeID)
 		short := manifest.NodeShortName(n.NodeID)
-		label := fmt.Sprintf("%s\\n[%s]", short, n.Kind)
+		label := fmt.Sprintf("%s\n[%s]", short, n.Kind)
 		if n.UsesTool != "" {
 			if effs := toolEffects[n.UsesTool]; len(effs) > 0 {
-				label += "\\n{" + strings.Join(effs, ",") + "}"
+				label += "\n{" + strings.Join(effs, ",") + "}"
 			}
 		}
 		if st, has := nodeStatus[n.NodeID]; has {
-			label += "\\nstatus=" + st
+			label += "\nstatus=" + st
 		}
 		shape := "box"
 		switch n.Kind {

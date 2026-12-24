@@ -400,17 +400,34 @@ func (s *SQLiteStore) CreateRun(rec RunRecord, idempScope, idempKey, idempReqDig
 		}
 		if _, err := tx.Exec(`INSERT INTO idempotency(scope, principal_id, key, req_digest, result_json) VALUES(?, ?, ?, ?, ?)`,
 			idempScope, rec.Principal.PrincipalID, idempKey, idempReqDigest, idempResult); err != nil {
+			if isSQLiteUniqueErr(err) {
+				return fmt.Errorf("%w: %v", ErrConflict, err)
+			}
 			return err
 		}
 	}
 	if _, err := tx.Exec(`INSERT INTO runs(run_id, workflow_id, status, created_at, owner_epoch, last_sequence, last_event_id, payload_json) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.RunID, rec.WorkflowID, rec.Status, rec.CreatedAt, rec.OwnerEpoch, rec.LastSequence, rec.LastEventID, rawRun); err != nil {
+		if isSQLiteUniqueErr(err) {
+			return fmt.Errorf("%w: %v", ErrConflict, err)
+		}
 		return err
 	}
 	if err := s.appendEventsTx(tx, rec.RunID, events); err != nil {
+		if isSQLiteUniqueErr(err) {
+			return fmt.Errorf("%w: %v", ErrConflict, err)
+		}
 		return err
 	}
 	return tx.Commit()
+}
+
+func isSQLiteUniqueErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "UNIQUE constraint failed") || strings.Contains(msg, "PRIMARY KEY constraint failed")
 }
 
 func (s *SQLiteStore) GetRun(runID string) (RunRecord, error) {
@@ -784,7 +801,7 @@ func (s *SQLiteStore) ListApprovals(runID string, onlyPending bool) ([]ApprovalR
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ApprovalRecord
+	out := []ApprovalRecord{}
 	for rows.Next() {
 		var raw []byte
 		if err := rows.Scan(&raw); err != nil {

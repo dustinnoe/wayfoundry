@@ -146,6 +146,32 @@ func (b BranchResult[S]) Err() error {
 	}
 }
 
+// NewSucceededBranchResult constructs a succeeded BranchResult for runtime or unit testing.
+func NewSucceededBranchResult[S any](ordinal int, key string, state S) BranchResult[S] {
+	return BranchResult[S]{
+		ordinal:  ordinal,
+		key:      key,
+		status:   BranchSucceeded,
+		state:    state,
+		hasState: true,
+	}
+}
+
+// NewFailedBranchResult constructs a non-succeeded BranchResult (failed, empty, partially_completed,
+// or outcome_unknown) for runtime or unit testing.
+func NewFailedBranchResult[S any](ordinal int, key string, status BranchStatus, failure tool.Failure) BranchResult[S] {
+	if status == "" || status == BranchSucceeded {
+		status = BranchFailed
+	}
+	return BranchResult[S]{
+		ordinal: ordinal,
+		key:     key,
+		status:  status,
+		failure: failure,
+		hasFail: status != BranchEmpty,
+	}
+}
+
 // Branches holds the base state and ordered branch results passed to a Join handler.
 type Branches[S any] struct {
 	base  S
@@ -268,7 +294,7 @@ func Init[I, S any](handler InitHandler[I, S]) Argument {
 			if err != nil {
 				return nil, err
 			}
-			return json.Marshal(st)
+			return marshalCanonical(st)
 		},
 	}
 	return argFunc(func(b *graphBuilder) {
@@ -424,7 +450,7 @@ func Join[S any](handler JoinHandler[S]) NodeDeclaration {
 			if err != nil {
 				return nil, err
 			}
-			return json.Marshal(next)
+			return marshalCanonical(next)
 		},
 	}}
 }
@@ -453,7 +479,7 @@ func Call[S, I, O any](mapper func(S) (I, error), child GraphRef[I, O]) CallBuil
 				if err != nil {
 					return nil, err
 				}
-				return json.Marshal(in)
+				return marshalCanonical(in)
 			},
 		},
 	}
@@ -476,7 +502,7 @@ func (b CallBuilder[S, O]) Reduce(reducer Reducer[S, O]) NodeDeclaration {
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(next)
+		return marshalCanonical(next)
 	}
 	return nodeDeclWrapper{spec: b.spec}
 }
@@ -526,7 +552,7 @@ func Finish[S, O any](handler FinishHandler[S, O]) NodeDeclaration {
 			if err != nil {
 				return nil, err
 			}
-			return json.Marshal(out)
+			return marshalCanonical(out)
 		},
 	}}
 }
@@ -647,7 +673,7 @@ func Collection[S, I any](name string, selectFn any, keyFn any, itemFn any) Coll
 			}
 			out := make([][]byte, len(items))
 			for idx, it := range items {
-				b, merr := json.Marshal(it)
+				b, merr := marshalCanonical(it)
 				if merr != nil {
 					return nil, merr
 				}
@@ -693,7 +719,7 @@ func Collection[S, I any](name string, selectFn any, keyFn any, itemFn any) Coll
 			if err != nil {
 				return nil, err
 			}
-			return json.Marshal(next)
+			return marshalCanonical(next)
 		}
 		return spec
 	}
@@ -797,7 +823,7 @@ func buildGraph[I, S, O any](category string, args []Argument) Definition[I, S, 
 			if err := json.Unmarshal(inputJSON, &st); err != nil {
 				return nil, fmt.Errorf("auto-init decode state from input: %w", err)
 			}
-			return json.Marshal(st)
+			return marshalCanonical(st)
 		},
 	}
 
@@ -938,7 +964,86 @@ func wrapNodeHandler[S any](fn func(NodeContext, S) (S, error)) func(any, []byte
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(next)
+		return marshalCanonical(next)
+	}
+}
+
+var jsonMarshalerType = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
+
+// marshalCanonical encodes Go values to JSON while canonically converting Go nil
+// slices and maps on required (non-omitempty) struct fields into empty [] / {}
+// per WF-FILE-010 (APPLICATION_CONVENTIONS.md §3).
+func marshalCanonical(v any) ([]byte, error) {
+	if v == nil {
+		return json.Marshal(nil)
+	}
+	rv := reflect.ValueOf(v)
+	norm := normalizeCanonicalValue(rv, false)
+	return json.Marshal(norm.Interface())
+}
+
+func normalizeCanonicalValue(rv reflect.Value, omitEmpty bool) reflect.Value {
+	if !rv.IsValid() {
+		return rv
+	}
+	t := rv.Type()
+	// Leave custom json.Marshaler types (time.Time, Option[T], URI, UUID, Decimal) untouched.
+	if t.Implements(jsonMarshalerType) || (t.Kind() != reflect.Pointer && reflect.PointerTo(t).Implements(jsonMarshalerType)) {
+		return rv
+	}
+	switch t.Kind() {
+	case reflect.Pointer:
+		if rv.IsNil() {
+			return rv
+		}
+		elem := normalizeCanonicalValue(rv.Elem(), false)
+		cp := reflect.New(t.Elem())
+		cp.Elem().Set(elem)
+		return cp
+	case reflect.Slice:
+		if rv.IsNil() {
+			if omitEmpty {
+				return rv
+			}
+			return reflect.MakeSlice(t, 0, 0)
+		}
+		cp := reflect.MakeSlice(t, rv.Len(), rv.Len())
+		for i := 0; i < rv.Len(); i++ {
+			cp.Index(i).Set(normalizeCanonicalValue(rv.Index(i), false))
+		}
+		return cp
+	case reflect.Map:
+		if rv.IsNil() {
+			if omitEmpty {
+				return rv
+			}
+			return reflect.MakeMap(t)
+		}
+		cp := reflect.MakeMapWithSize(t, rv.Len())
+		iter := rv.MapRange()
+		for iter.Next() {
+			cp.SetMapIndex(iter.Key(), normalizeCanonicalValue(iter.Value(), false))
+		}
+		return cp
+	case reflect.Struct:
+		cp := reflect.New(t).Elem()
+		cp.Set(rv)
+		for i := 0; i < t.NumField(); i++ {
+			sf := t.Field(i)
+			if !sf.IsExported() {
+				continue
+			}
+			tag := sf.Tag.Get("json")
+			if tag == "-" {
+				continue
+			}
+			isOmit := strings.Contains(tag, ",omitempty")
+			fv := normalizeCanonicalValue(rv.Field(i), isOmit)
+			cp.Field(i).Set(fv)
+		}
+		return cp
+	default:
+		return rv
 	}
 }
 

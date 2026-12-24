@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"golang.org/x/mod/semver"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
 )
 
 // PlanAction describes one planned filesystem action for --pretend or execution (WF-GENERATOR-009).
@@ -53,12 +55,18 @@ func ScaffoldNewAppWithVersion(appID, targetDir, modulePath, wfVersion string, p
 		),
 		"cmd/" + appID + "/main.go": fmt.Sprintf(`package main
 
-import "fmt"
+import (
+	"fmt"
+
+	// Anchor wayfoundry/runtime in go.mod/go.sum so "wayfoundry run" and custom
+	// application binaries resolve runtime dependencies cleanly after "go mod tidy".
+	_ "%s/runtime"
+)
 
 func main() {
 	fmt.Println("Wayfoundry application %s ready")
 }
-`, appID),
+`, wayfoundryModPath, appID),
 	}
 
 	plan := &ScaffoldPlan{
@@ -66,7 +74,13 @@ func main() {
 		Command:       "new",
 		Pretend:       pretend,
 	}
-	for rel, content := range files {
+	keys := make([]string, 0, len(files))
+	for rel := range files {
+		keys = append(keys, rel)
+	}
+	sort.Strings(keys)
+	for _, rel := range keys {
+		content := files[rel]
 		abs := filepath.Join(targetDir, filepath.FromSlash(rel))
 		action := "create"
 		if _, err := os.Stat(abs); err == nil {
@@ -322,22 +336,94 @@ var Target = tool.DefineTarget(
 	return applyScaffoldFiles(repoRoot, "generate target", files, pretend, force)
 }
 
+// validateDestroyRelDir verifies that defRelDir is a safe, relative definition
+// directory strictly inside app/{orchestrators,tasks,contexts,tools,targets}/.
+func validateDestroyRelDir(defRelDir string) (string, error) {
+	trimmed := strings.TrimSpace(defRelDir)
+	if trimmed == "" {
+		return "", fmt.Errorf("WF-GENERATOR-016: definition directory path must not be empty")
+	}
+	slash := strings.TrimRight(strings.ReplaceAll(trimmed, "\\", "/"), "/")
+	if err := config.ValidateRelativePath(slash); err != nil {
+		return "", fmt.Errorf("WF-GENERATOR-016: invalid definition path %q: %w", defRelDir, err)
+	}
+	parts := strings.Split(slash, "/")
+	if len(parts) < 3 || parts[0] != "app" {
+		return "", fmt.Errorf("WF-GENERATOR-016: definition path %q must be a definition directory under app/{orchestrators,tasks,contexts,tools,targets}", defRelDir)
+	}
+	validVersion := func(seg string) bool {
+		if len(seg) < 2 || seg[0] != 'v' {
+			return false
+		}
+		for i := 1; i < len(seg); i++ {
+			if seg[i] < '0' || seg[i] > '9' {
+				return false
+			}
+		}
+		return seg[1] != '0'
+	}
+	switch parts[1] {
+	case "orchestrators", "tasks", "contexts":
+		if len(parts) != 4 || validateSegmentName(parts[2]) != nil || !validVersion(parts[3]) {
+			return "", fmt.Errorf("WF-GENERATOR-016: definition path %q must match app/%s/<name>/v<major>", defRelDir, parts[1])
+		}
+	case "tools":
+		if len(parts) != 5 || validateSegmentName(parts[2]) != nil || validateSegmentName(parts[3]) != nil || !validVersion(parts[4]) {
+			return "", fmt.Errorf("WF-GENERATOR-016: definition path %q must match app/tools/<namespace>/<name>/v<major>", defRelDir)
+		}
+	case "targets":
+		if len(parts) != 3 || validateSegmentName(parts[2]) != nil {
+			return "", fmt.Errorf("WF-GENERATOR-016: definition path %q must match app/targets/<name>", defRelDir)
+		}
+	default:
+		return "", fmt.Errorf("WF-GENERATOR-016: definition path %q must be under app/{orchestrators,tasks,contexts,tools,targets}", defRelDir)
+	}
+	return slash, nil
+}
+
 // DestroyDefinition plans or quarantines a definition directory reversibly (WF-GENERATOR-016..018).
 func DestroyDefinition(repoRoot, defRelDir string, pretend, yes bool) (*ScaffoldPlan, error) {
-	absTarget := filepath.Join(repoRoot, filepath.FromSlash(defRelDir))
-	if _, err := os.Stat(absTarget); err != nil {
-		return nil, fmt.Errorf("definition directory %s does not exist", defRelDir)
+	normRel, err := validateDestroyRelDir(defRelDir)
+	if err != nil {
+		return nil, err
 	}
+	absRepo, err := filepath.Abs(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	absRepoReal := absRepo
+	if resolved, rerr := filepath.EvalSymlinks(absRepo); rerr == nil {
+		absRepoReal = resolved
+	}
+	absTarget := filepath.Join(absRepo, filepath.FromSlash(normRel))
+	info, err := os.Stat(absTarget)
+	if err != nil {
+		return nil, fmt.Errorf("definition directory %s does not exist", normRel)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("WF-GENERATOR-016: %s is not a directory", normRel)
+	}
+	if resolvedTarget, rerr := filepath.EvalSymlinks(absTarget); rerr == nil {
+		relCheck, relErr := filepath.Rel(absRepoReal, resolvedTarget)
+		if relErr != nil || relCheck == "." || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(filepath.Separator)) {
+			return nil, fmt.Errorf("WF-GENERATOR-016: definition directory %s escapes repository root", defRelDir)
+		}
+	}
+
 	plan := &ScaffoldPlan{
 		SchemaVersion: wayfoundry.SpecVersion,
 		Command:       "destroy",
 		Pretend:       pretend,
 	}
-	quarantineDir := filepath.Join(repoRoot, "var", "wayfoundry", "quarantine", filepath.FromSlash(defRelDir))
+	quarantineRoot := filepath.Join(absRepo, "var", "wayfoundry", "_quarantine")
+	quarantineDir := filepath.Join(quarantineRoot, filepath.FromSlash(normRel))
+	if relQ, qerr := filepath.Rel(quarantineRoot, quarantineDir); qerr != nil || relQ == "." || relQ == ".." || strings.HasPrefix(relQ, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("WF-GENERATOR-016: quarantine path escapes quarantine root")
+	}
 	plan.Actions = append(plan.Actions, PlanAction{
 		Action: "quarantine",
-		Path:   defRelDir,
-		Reason: "recoverable quarantine under var/wayfoundry/quarantine",
+		Path:   normRel,
+		Reason: "recoverable quarantine under var/wayfoundry/_quarantine",
 	})
 	if pretend {
 		return plan, nil
@@ -361,7 +447,13 @@ func applyScaffoldFiles(repoRoot, cmd string, files map[string]string, pretend, 
 		Command:       cmd,
 		Pretend:       pretend,
 	}
-	for rel, content := range files {
+	keys := make([]string, 0, len(files))
+	for rel := range files {
+		keys = append(keys, rel)
+	}
+	sort.Strings(keys)
+	for _, rel := range keys {
+		content := files[rel]
 		abs := filepath.Join(repoRoot, filepath.FromSlash(rel))
 		_, err := os.Stat(abs)
 		exists := err == nil

@@ -21,22 +21,57 @@ import (
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
 )
 
-// Re-export public DTO types cleanly (WF-API-007).
+// Public DTO types (WF-API-007).
+// Request/response and options structs are declared directly in package runtime
+// so `go doc github.com/dustinnoe/wayfoundry/wayfoundry/runtime.<Type>` renders all fields.
 type (
-	Principal             = config.Principal
-	StartRunRequest       = engine.StartRunRequest
-	StartRunResponse      = engine.StartRunResponse
-	DecideApprovalRequest = engine.DecideApprovalRequest
-	WorkerOptions         = engine.WorkerOptions
-	RunRecord             = store.RunRecord
-	ApprovalRecord        = store.ApprovalRecord
-	EventEnvelope         = store.EventEnvelope
-	RunProjection         = engine.RunProjection
-	CapabilityStatement   = engine.CapabilityStatement
-	PublicError           = engine.PublicError
-	Clock                 = engine.Clock
-	FaultHook             = engine.FaultHook
+	Principal           = config.Principal
+	RunRecord           = store.RunRecord
+	ApprovalRecord      = store.ApprovalRecord
+	EventEnvelope       = store.EventEnvelope
+	RunProjection       = engine.RunProjection
+	CapabilityStatement = engine.CapabilityStatement
+	PublicError         = engine.PublicError
+	Clock               = engine.Clock
+	FaultHook           = engine.FaultHook
 )
+
+// StartRunRequest carries validated inputs for StartRun (WF-API-002..003).
+type StartRunRequest struct {
+	GraphID        string
+	InputJSON      []byte
+	Principal      Principal
+	IdempotencyKey string
+	CorrelationID  string
+	Wait           bool
+}
+
+// StartRunResponse returns the accepted UUIDv7 workflow and run IDs (WF-API-003).
+type StartRunResponse struct {
+	WorkflowID string `json:"workflow_id"`
+	RunID      string `json:"run_id"`
+	Status     string `json:"status"`
+}
+
+// DecideApprovalRequest holds caller arguments for DecideApproval (WF-APPROVAL-005..007).
+type DecideApprovalRequest struct {
+	ApprovalID     string
+	Approve        bool
+	BindingDigest  string
+	Principal      Principal
+	IdempotencyKey string
+	Reason         string
+	ResumeNow      bool
+}
+
+// WorkerOptions configures an L3 multi-worker polling and execution loop.
+type WorkerOptions struct {
+	WorkerID          string
+	MaxConcurrentRuns int
+	LeaseTTL          time.Duration
+	HeartbeatInterval time.Duration
+	PollInterval      time.Duration
+}
 
 // OpenOptions configures a Runtime instance.
 type OpenOptions struct {
@@ -173,7 +208,19 @@ func Open(opts OpenOptions) (*Runtime, error) {
 
 // StartRun validates and accepts a new workflow run (WF-API-001..003).
 func (r *Runtime) StartRun(ctx context.Context, req StartRunRequest) (StartRunResponse, error) {
-	return r.eng.StartRun(ctx, req)
+	resp, err := r.eng.StartRun(ctx, engine.StartRunRequest{
+		GraphID:        req.GraphID,
+		InputJSON:      req.InputJSON,
+		Principal:      req.Principal,
+		IdempotencyKey: req.IdempotencyKey,
+		CorrelationID:  req.CorrelationID,
+		Wait:           req.Wait,
+	})
+	return StartRunResponse{
+		WorkflowID: resp.WorkflowID,
+		RunID:      resp.RunID,
+		Status:     resp.Status,
+	}, err
 }
 
 // GetRun fetches the current persisted RunRecord (WF-API-001).
@@ -193,7 +240,15 @@ func (r *Runtime) ListReadyApprovals(runID string) ([]ApprovalRecord, error) {
 
 // DecideApproval approves or rejects a pending approval with CAS and authorization checks (WF-API-001).
 func (r *Runtime) DecideApproval(ctx context.Context, req DecideApprovalRequest) (ApprovalRecord, error) {
-	return r.eng.DecideApproval(ctx, req)
+	return r.eng.DecideApproval(ctx, engine.DecideApprovalRequest{
+		ApprovalID:     req.ApprovalID,
+		Approve:        req.Approve,
+		BindingDigest:  req.BindingDigest,
+		Principal:      req.Principal,
+		IdempotencyKey: req.IdempotencyKey,
+		Reason:         req.Reason,
+		ResumeNow:      req.ResumeNow,
+	})
 }
 
 // ResumeRun resumes a suspended or approved run (WF-API-001).
@@ -218,7 +273,13 @@ func (r *Runtime) RecoverAll(ctx context.Context) error {
 
 // RunWorker runs an L3 distributed multi-worker polling and execution loop until ctx is cancelled.
 func (r *Runtime) RunWorker(ctx context.Context, opts WorkerOptions) error {
-	return r.eng.RunWorker(ctx, opts)
+	return r.eng.RunWorker(ctx, engine.WorkerOptions{
+		WorkerID:          opts.WorkerID,
+		MaxConcurrentRuns: opts.MaxConcurrentRuns,
+		LeaseTTL:          opts.LeaseTTL,
+		HeartbeatInterval: opts.HeartbeatInterval,
+		PollInterval:      opts.PollInterval,
+	})
 }
 
 // CapabilityStatement returns the build and durability capability statement (WF-CONFORMANCE-008).

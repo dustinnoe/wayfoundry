@@ -448,7 +448,7 @@ func NormalizeQuery(q string) string { _ = flow.Route("x"); return q }
 		if _, err := compiler.DestroyDefinition(dir, "app/tasks/sync_data/v1", false, true); err != nil {
 			t.Fatalf("destroy --yes failed: %v", err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "var/wayfoundry/quarantine/app/tasks/sync_data/v1")); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, "var/wayfoundry/_quarantine/app/tasks/sync_data/v1")); err != nil {
 			t.Fatalf("expected quarantined directory: %v", err)
 		}
 	})

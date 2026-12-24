@@ -5,7 +5,7 @@
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "simops",
   "definition_digest": "sha256:71ad2b6038a1db335edad77da393165dea307a57b26dccb5d23462c5e2e9ae09",
-  "configuration_digest": "sha256:314c2d9369f769ad9ad1bd223e67a1ffe4b02aa00d4e3ba0a5cd6783a1625ed3",
+  "configuration_digest": "sha256:09b1a2172f51da3f0b72958c6e460fa7be830139b2ef94dceb4d03a99089c885",
   "graphs": [
     {
       "graph_id": "simops/context/investigate-incident/v1",

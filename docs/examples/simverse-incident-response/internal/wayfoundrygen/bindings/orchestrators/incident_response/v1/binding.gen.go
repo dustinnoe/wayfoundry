@@ -9,5 +9,6 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type ContainmentPlanPreview = implementation.ContainmentPlanPreview
 
 var V1 flow.GraphRef[Input, Output] = generated.GraphReference[Input, Output]("simops/orchestrator/incident-response/v1")

@@ -30,8 +30,9 @@ func cmdExport(args []string) int {
 	env := fs.String("environment", "", "Environment for store lookup")
 	outPath := fs.String("out", "", "Destination directory or archive path (.zip, .tar.gz, .tgz)")
 	format := fs.String("format", "", "Output format: dir|zip|tar.gz (auto-detected from --out extension if omitted)")
+	allowMismatch := fs.Bool("allow-manifest-mismatch", false, "Allow exporting a historical run whose definition_digest differs from current manifest")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--allow-manifest-mismatch]")
 		fs.PrintDefaults()
 	}
 
@@ -43,7 +44,7 @@ func cmdExport(args []string) int {
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) < 1 || strings.TrimSpace(*outPath) == "" {
+	if len(posArgs) != 1 || strings.TrimSpace(*outPath) == "" {
 		fs.Usage()
 		return ExitValidation
 	}
@@ -61,7 +62,8 @@ func cmdExport(args []string) int {
 		fmt.Fprintf(os.Stderr, "compiled manifest not found at %s; run \"wayfoundry compile\" first: %v\n", mPath, err)
 		return ExitCompatibility
 	}
-	if _, err := manifest.ParseAndValidate(manifestRaw); err != nil {
+	m, err := manifest.ParseAndValidate(manifestRaw)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid compiled manifest: %v\n", err)
 		return ExitCompatibility
 	}
@@ -78,6 +80,16 @@ func cmdExport(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
+	}
+	if !*allowMismatch {
+		if _, ok := m.FindGraph(rRec.GraphID); !ok {
+			fmt.Fprintf(os.Stderr, "WF-INSPECT-003: graph %q for run %s is absent from current manifest (pass --allow-manifest-mismatch to override)\n", rRec.GraphID, rRec.RunID)
+			return ExitCompatibility
+		}
+		if rRec.DefinitionDigest != "" && m.DefinitionDigest != "" && rRec.DefinitionDigest != m.DefinitionDigest {
+			fmt.Fprintf(os.Stderr, "WF-INSPECT-003: manifest definition_digest mismatch (run=%s, current=%s); export before upgrading or pass --allow-manifest-mismatch\n", rRec.DefinitionDigest, m.DefinitionDigest)
+			return ExitCompatibility
+		}
 	}
 	evs, err := st.ListEvents(runID, 0)
 	if err != nil {

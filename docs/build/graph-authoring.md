@@ -68,9 +68,13 @@ type Output struct {
 
 ### 2.1 Built-In Contract Conveniences
 
-- **Embed `Input` in `State`:** Writing `type State struct { Input; ... }` lets Wayfoundry automatically initialize `State` from `Input` without a custom `flow.Init(...)` function. If you need custom initialization logic, pass `flow.Init(InitState)` where `func InitState(ctx flow.NodeContext, in Input) (State, error)`.
-- **Everyday Go types:** `string`, `bool`, `int`, `uint`, `int64`, `float64`, `time.Time`, `time.Duration`, structs, pointers, slices, and string-keyed maps all compile cleanly. (Integers stay within the I-JSON interoperable range so JSON round-trips are exact.)
-- **Safe default bounds:** Plain strings default to `max=4096` characters and slices/maps default to `max=256` entries unless you set an explicit `validate:"max=N"`. Validation tags can appear in any order.
+- **Embed `Input` in `State`:** Writing `type State struct { Input; ... }` lets Wayfoundry automatically initialize `State` from `Input` without a custom `flow.Init(...)` function, provided every additional required `State` field is zero-valid under its JSON Schema (nil slices/maps canonically encode as `[]`/`{}`; non-zero-valid fields such as `artifact.Ref`, enums, `UUID`/`URI`/`Decimal`, or `validate:"required"` must either be optional pointers like `*artifact.Ref` with `json:"...,omitempty"` or initialized via `flow.Init(InitState)` where `func InitState(ctx flow.NodeContext, in Input) (State, error)`).
+- **Everyday Go types:** `string`, `bool`, `int`, `uint`, `int64`, `float64`, `time.Time`, `time.Duration`, structs, pointers, slices, and string-keyed maps all compile cleanly. (`uint64` is rejected by `WF-FILE-008` due to I-JSON 53-bit safe-integer bounds; store `ctx.RandomUint64` draws in `int64`/`int` within safe bounds.)
+- **Supported `validate:` struct-tag directives:**
+  - Strings: `required`, `min=N`, `max=N` (default `4096`), `resource_name`
+  - Slices & maps: `required`, `min=N`, `max=N` (default `256`)
+  - Integers & floats: `gte=N`, `lte=N` (do **not** use `min`/`max` on numbers — those apply to string/collection lengths)
+  - Optional fields: use `*T` or `wayfoundry.Option[T]` with `json:"field,omitempty"` (`WF-CONTRACT-005` forbids `,omitempty` on non-pointer value fields)
 - **Plain Go comments:** Doc comments on structs and fields appear in the generated manifest for human readers without altering `definition_digest`.
 
 ---
@@ -96,7 +100,7 @@ var Graph = flow.Task[Input, State, Output](
 
 ### 3.2 Branching Graphs with `flow.Edges` and `flow.Router`
 
-Use `flow.Edges(...)` when steps branch. Every `flow.Router(fn)` function returns a route string (`func(flow.NodeContext, State) (string, error)`), and the compiler requires a `.Default()` edge so every possible return value has a destination:
+Use `flow.Edges(...)` when steps branch. Every `flow.Router(fn)` function returns a typed `flow.Route` (`func(flow.NodeContext, State) (flow.Route, error)`), and the compiler requires a `.Default()` edge so every possible return value has a destination:
 
 ```go
 // Reviews an issue and applies labels or asks a human when unsure.
@@ -118,16 +122,20 @@ var Graph = flow.Task[Input, State, Output](
 
 ### 3.3 Calling Child Graphs with `flow.Call(...).Reduce(...)`
 
-To call another graph, import its generated binding from `internal/wayfoundrygen/bindings/...`, write a typed input mapper, and optionally attach `.Reduce(...)` to fold the child's `Output` into your `State`:
+To call another graph, import its generated binding from `internal/wayfoundrygen/bindings/...`, write a typed input mapper, and place `flow.Call(...).Reduce(...)` inline inside `flow.Chain` or `flow.Edges` (subsequent edges reference the mapper symbol `BuildEvidenceInput`):
 
 ```go
-var GatherEvidence = flow.Call(BuildEvidenceInput, evidencesearch.V1).
-	Reduce(MergeEvidence)
+flow.Edges(
+	flow.StartAt(Prepare),
+	flow.Edge(Prepare, flow.Call(BuildEvidenceInput, evidencesearch.V1).Reduce(MergeEvidence)),
+	flow.Edge(BuildEvidenceInput, flow.Finish(PresentResult)),
+)
 ```
 
-- `BuildEvidenceInput` has signature `func(flow.NodeContext, State) (evidencesearch.Input, error)`.
+- `BuildEvidenceInput` has signature `func(State) (evidencesearch.Input, error)`.
 - `MergeEvidence` has signature `func(flow.NodeContext, State, evidencesearch.Output) (State, error)`.
 - Child graph `State` stays completely private; only its validated `Output` crosses the boundary.
+- Supporting exported types and enum constants from the child's `contract.go` are automatically re-exported by `binding.gen.go`.
 
 ### 3.4 Parallel Branches with `flow.Parallel`
 
@@ -150,7 +158,7 @@ var Graph = flow.ContextGraph[Input, State, Output](
 Notice that `flow.Parallel` automatically generates the fork edges (`PrepareSearch -> SearchCode`, `PrepareSearch -> SearchDocs`) and join edges (`SearchCode -> MergeEvidence`, `SearchDocs -> MergeEvidence`) — you do not duplicate them in `flow.Edges`.
 
 - Each branch runs on its own snapshot of `State` so branches never race.
-- `MergeEvidence` receives the branch states in the exact declared order (`SearchCode`, then `SearchDocs`), regardless of completion timing.
+- `MergeEvidence` has signature `func(flow.NodeContext, flow.Branches[State]) (State, error)` and receives the base state (`branches.Base()`) plus each settled branch in exact declared order (`branches.Len()`, `branches.At(i)` with `Ordinal()`, `Key()`, `Status()`, `State()`, `Failure()`, `Err()`), regardless of completion timing. Use `.OnBranchOutcomes("succeeded", "failed")` on `flow.Parallel(...)` if the join should handle non-succeeded branches.
 - In `L2` mode, each branch's result is saved individually — if `SearchCode` finishes and the process crashes while `SearchDocs` is running, recovery does not re-run `SearchCode`.
 
 ### 3.5 Fan-Out Over Lists with `flow.Collection`
@@ -186,8 +194,8 @@ In addition to automatic policy-driven tool approvals, you can insert an explici
 Omitted limits inherit your application defaults (15m wall clock, 256 transitions, 32 model calls, 64 tool calls, 32 retries, concurrency 4). To tighten limits for a specific graph:
 
 ```go
-flow.Limits(flow.LimitSpec{
-	WallClock:   2 * time.Minute,
+flow.Limits(flow.LimitSet{
+	WallClockMS: 120_000, // 2 minutes in milliseconds
 	Transitions: 32,
 	ModelCalls:  4,
 	ToolCalls:   8,
@@ -248,11 +256,14 @@ What Wayfoundry checks for you automatically:
 Serialized graph `State` has a `1 MiB` ceiling so checkpoints stay fast. Store large JSON reports, documents, or binary blobs as **run-owned artifacts** using the `artifact` package:
 
 ```go
-ref, err := artifact.CommitJSON(ctx, "issue_triage_summary", summaryPayload, artifact.Confidential)
+// In contract.go, declare the artifact reference as an optional pointer so State is valid before commit:
+//   SummaryRef *artifact.Ref `json:"summary_ref,omitempty"`
+
+ref, err := artifact.CommitJSON(ctx, "issue_triage_summary", artifact.Confidential, summaryPayload)
 if err != nil {
 	return state, err
 }
-state.SummaryRef = ref
+state.SummaryRef = &ref
 ```
 
 `artifact.CommitJSON` and `artifact.CommitBytes` write, flush, hash (SHA-256), and commit the complete file *before* returning a lightweight `ArtifactRef` to store in `State`. `artifact.ReadJSON` and `artifact.ReadBytes` re-verify both the SHA-256 digest and byte size on every read.
@@ -279,7 +290,7 @@ Wayfoundry records each value under your logical key in a `node.value_recorded` 
 | --- | --- | --- |
 | Building edges inside a `for` loop or helper variable | Compile time (`WF-COMPILER-004`) | Write topology statically inside `flow.Chain` or `flow.Edges`. |
 | Omitting `.Default()` on a `flow.Router` | Compile time (`WF-COMPILER-003`) | Add one `.Default()` fallback edge from the router node. |
-| Creating a cycle without `flow.Loop(...).MaxVisits(N)` | Compile time (`WF-FLOW-005`) | Declare a bounded `flow.Loop` naming the cycle header node. |
+| Creating a cycle without `flow.Loop(...).Header(Node).MaxVisits(N)` | Compile time (`WF-FLOW-006`) | Declare a bounded `flow.Loop` naming the cycle header node. |
 | Calling `tool.Call` or `model.Structured` without declaring `flow.Uses` / `flow.Models` | Compile time (`WF-COMPILER-003`) | Declare the binding in `flow.Uses(...)` or profile in `flow.Models(...)`. |
 | Referencing a typo `{{ view.titl }}` in `prompt_<step>.md.tmpl` | Compile time | Fix the field name to match the JSON tag on your `View` struct. |
 | Exceeding `1 MiB` of serialized `State` | Runtime checkpoint boundary | Move large payloads to `artifact.CommitJSON` / `artifact.CommitBytes` and keep only `ArtifactRef` in `State`. |

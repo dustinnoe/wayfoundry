@@ -8,7 +8,7 @@ requirements: ["WF-FLOW-001", "WF-FLOW-002", "WF-FLOW-003", "WF-FLOW-004", "WF-F
 
 # Explicit graph execution
 
-This document is part of `WAYFOUNDRY-RUNTIME 0.1.0-alpha`, a proposed, unimplemented runtime. All three graph categories (`Orchestrator`, `Task`, and `ContextGraph`) share one unified, explicit graph model. The pinned core architecture and category capability boundaries remain controlling.
+This document is part of `WAYFOUNDRY-RUNTIME 0.1.0-alpha`. All three graph categories (`Orchestrator`, `Task`, and `ContextGraph`) share one unified, explicit graph model. The pinned core architecture and category capability boundaries remain controlling.
 
 ## 1. One unified graph model
 

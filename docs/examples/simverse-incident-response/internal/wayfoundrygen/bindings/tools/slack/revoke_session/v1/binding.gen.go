@@ -9,5 +9,6 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type PreviewData = implementation.PreviewData
 
 var V1 tool.Ref[Input, Output] = generated.ToolReference[Input, Output]("simops/tool/slack/revoke-session/v1")

@@ -158,3 +158,17 @@ jobs:
             echo "Expected exit code 2 for invalid-architecture, got $status"
             exit 1
           fi
+
+      - name: Verify out-of-monorepo quickstart E2E (new -> generate -> compile -> run)
+        run: |
+          TMP_APP="$(mktemp -d)/quickstart-app"
+          WF_ABS="$(pwd)/wayfoundry"
+          ./wayfoundry/wayfoundry new qs "$TMP_APP" --module example.com/qs
+          printf '\nreplace github.com/dustinnoe/wayfoundry/wayfoundry => %s\n' "$WF_ABS" >> "$TMP_APP/go.mod"
+          ./wayfoundry/wayfoundry generate graph task greet --major 1 --repo "$TMP_APP"
+          (cd "$TMP_APP" && go mod tidy)
+          ./wayfoundry/wayfoundry compile --repo "$TMP_APP"
+          ./wayfoundry/wayfoundry check --repo "$TMP_APP" --release
+          printf '{"message":"hello-ci"}' > "$TMP_APP/input.json"
+          ./wayfoundry/wayfoundry run qs/task/greet/v1 --repo "$TMP_APP" --input "$TMP_APP/input.json" --wait
+          rm -rf "$(dirname "$TMP_APP")"

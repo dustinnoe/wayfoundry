@@ -60,9 +60,15 @@ Check that you have Go installed (this repository targets Go 1.26+; the specific
 go version
 ```
 
-### 3.2 Build the CLI Binary
+### 3.2 Install or Build the CLI Binary
 
-From the root of the monorepo, compile the `wayfoundry` CLI from `wayfoundry/`:
+Install directly via Go (or download a pre-compiled binary from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases)):
+
+```powershell
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.1
+```
+
+Or, from a local clone of the monorepo, build from `wayfoundry/`:
 
 ```powershell
 go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
@@ -71,7 +77,7 @@ go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
 Verify that the CLI works by checking its version metadata:
 
 ```powershell
-.\wayfoundry version
+wayfoundry version
 ```
 
 You will see JSON output listing the Wayfoundry profile identity, runtime specification version (`0.1.0-alpha`), pinned core architecture version and commit, and your Go version.
@@ -110,22 +116,19 @@ Right after running `wayfoundry new`, your directory is intentionally tiny — j
 | File / Folder | Who Creates It? | Edit by Hand? | Commit to Git? | Purpose |
 | --- | --- | --- | --- | --- |
 | `go.mod` | <span class="wf-badge wf-badge--scaffold">wayfoundry new</span> | Yes (dependencies) | Yes | Standard Go module file pointing at `github.com/dustinnoe/wayfoundry/wayfoundry`. |
-| `config/application.yaml` | <span class="wf-badge wf-badge--scaffold">wayfoundry new</span> | Yes | Yes | The only required config file: sets `application_id`, spec version, durability (`L1` or `L2`), and optional limits or providers. |
-| `cmd/acme/main.go` | <span class="wf-badge wf-badge--scaffold">wayfoundry new</span> | Yes (when shipping a service) | Yes | Starter entrypoint if you want to embed Wayfoundry in your own Go binary or HTTP server. |
+| `config/application.yaml` | <span class="wf-badge wf-badge--scaffold">wayfoundry new</span> | Yes | Yes | The only required config file: sets `application_id`, spec version, durability (`L1`, `L2`, or `L3`), and optional limits, adapters, or providers. |
+| `cmd/acme/main.go` | <span class="wf-badge wf-badge--scaffold">wayfoundry new</span> | Yes (when shipping a service) | Yes | Starter entrypoint (imports `wayfoundry/runtime` so `go mod tidy` keeps `wayfoundry run` dependencies in `go.sum`). |
 
 As you develop and run your application, three more top-level folders come into play — and you do **not** have to create two of them by hand:
 
 | File / Folder | Who Creates It? | Edit by Hand? | Commit to Git? | Purpose |
 | --- | --- | --- | --- | --- |
 | `app/` | <span class="wf-badge wf-badge--scaffold">wayfoundry generate</span> / You | **Yes** — your core code | Yes | Holds your graphs (`orchestrators/`, `contexts/`, `tasks/`), external `tools/`, and pure Go helpers (`core/`). |
-| `internal/wayfoundrygen/` | <span class="wf-badge wf-badge--generated">wayfoundry compile</span> | **No** — auto-generated | **Yes** | Automatically created and atomically refreshed every time you run `wayfoundry compile`. Holds the compiled manifest, contract schemas, typed bindings, and Go registry. |
-| `var/wayfoundry/` | <span class="wf-badge wf-badge--runtime">Runtime (L2)</span> | **No** — runtime state | **No** (`.gitignore`) | Automatically created when an `L2` run executes: stores SQLite `runtime.db`, local `artifacts/`, and `quarantine/` backups from `wayfoundry destroy`. |
+| `internal/wayfoundrygen/` | <span class="wf-badge wf-badge--generated">wayfoundry compile</span> | **No** — auto-generated | **Yes** | Automatically created and atomically refreshed every time you run `wayfoundry compile`. Holds the environment-agnostic compiled manifest, contract schemas, typed bindings, and Go registry. |
+| `var/wayfoundry/` | <span class="wf-badge wf-badge--runtime">Runtime (L2)</span> | **No** — runtime state | **No** (`.gitignore`) | Automatically created when an `L2` run executes: stores SQLite `runtime.db`, local `artifacts/`, and `_quarantine/` backups from `wayfoundry destroy`. |
 
-!!! note "You Never Create `internal/wayfoundrygen/` Yourself"
-    When browsing examples or the [Application Layout](../build/application-layout.md) guide, you will see `internal/wayfoundrygen/` containing `registry.gen.go`, `contracts.gen.go`, `manifest.gen.json`, `source_map.gen.json`, and `bindings/`. **You never create that directory or write those files by hand.** Running `wayfoundry compile` during development creates `internal/wayfoundrygen/` automatically and replaces it atomically whenever your graphs or configs change.
-
-!!! tip "Developing Against a Local Checkout"
-    While testing against a local clone of the monorepo, add a `replace github.com/dustinnoe/wayfoundry/wayfoundry => /path/to/repo/wayfoundry` directive to your new app's `go.mod` (just like `docs/examples/hello-world/go.mod` does) and run `go mod tidy`.
+!!! note "Resolve Go Dependencies Before Your First Compile"
+    After running `wayfoundry new` and `wayfoundry generate graph`, run `go mod tidy` inside `./my-workflow` once so Go populates `go.sum` before offline `wayfoundry compile`. If you are testing against a local clone of the monorepo, add `replace github.com/dustinnoe/wayfoundry/wayfoundry => /path/to/repo/wayfoundry` to `go.mod` first.
 
 ---
 

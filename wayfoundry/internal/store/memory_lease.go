@@ -336,7 +336,7 @@ func (s *MemoryLeaseStore) ListEvents(runID string, afterSeq int64) ([]EventEnve
 		return nil, ErrNotFound
 	}
 	evs := b.events[runID]
-	var out []EventEnvelope
+	out := []EventEnvelope{}
 	for _, ev := range evs {
 		if ev.Sequence > afterSeq {
 			out = append(out, ev)
@@ -470,7 +470,7 @@ func (s *MemoryLeaseStore) ListApprovals(runID string, onlyPending bool) ([]Appr
 	b := s.backend
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	var out []ApprovalRecord
+	out := []ApprovalRecord{}
 	for _, ap := range b.approvals {
 		if runID != "" && ap.RunID != runID {
 			continue

@@ -197,9 +197,10 @@ go test -v ./app/contexts/normalize_title/v1
 
 ## 7. Step 6: Compile, Check, Visualize, and Run
 
-Now compile your application so Wayfoundry validates the graph statically and generates `internal/wayfoundrygen/`:
+Now resolve Go module dependencies and compile your application so Wayfoundry validates the graph statically and generates `internal/wayfoundrygen/`:
 
 ```powershell
+go mod tidy
 wayfoundry compile
 wayfoundry check --release
 ```
@@ -235,10 +236,10 @@ You will receive a structured JSON response containing `"status": "succeeded"` a
 | What Went Wrong | When It Fails | How Wayfoundry Responds |
 | --- | --- | --- |
 | Putting `flow.Task` inside `app/contexts/` | Compile time (`wayfoundry compile`) | Stops with a category-mismatch diagnostic (`WF-FILE-002`). |
-| Sending `{"title": ""}` or a 300-char title | Run acceptance (`wayfoundry run`) | Rejects before step 1 with `CONTRACT_VALIDATION_FAILED` (exit code `2`). |
+| Sending `{"title": ""}` or a 300-char title | Run acceptance (`wayfoundry run`) | Rejects before step 1 with `INPUT_CONTRACT_VIOLATION` (exit code `2`). |
 | Returning `Output{Title: ""}` from `PresentResult` | Runtime finish boundary | Fails the run cleanly because `Output.Title` is `validate:"required"`. |
-| Editing `nodes.go` or `graph.go` without recompiling | Check / startup (`wayfoundry check`) | Reports stale files in `internal/wayfoundrygen/` (exit code `4`). |
-| Exceeding a wall-clock or transition limit | Runtime scheduler | Halts cleanly with a structured `budget` failure. |
+| Editing `nodes.go` or `graph.go` without recompiling | Check / startup (`wayfoundry check` / `wayfoundry run`) | Reports stale files in `internal/wayfoundrygen/` (exit code `4`). |
+| Exceeding a wall-clock or transition limit | Runtime scheduler | Halts cleanly with a structured `budget_exhausted` failure. |
 
 ---
 

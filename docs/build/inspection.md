@@ -51,7 +51,7 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | `wayfoundry generate graph CATEGORY NAME --major N [--repo PATH] [--pretend] [--force]` | Creates `app/<category>/<name>/v<N>/` with `contract.go`, `graph.go`, `nodes.go`, and `graph_test.go`. |
 | `wayfoundry generate tool NAMESPACE NAME --effect EFFECT --major N [--repo PATH] [--pretend] [--force]` | Creates `app/tools/<namespace>/<name>/v<N>/` with `contract.go`, `tool.go`, and `tool_test.go`. |
 | `wayfoundry generate target NAME [--consistency strong\|eventual] [--idempotency] [--repo PATH] [--pretend] [--force]` | Creates a reusable external-system capability profile at `app/targets/<name>/target.go`. |
-| `wayfoundry destroy REL_DEF_DIR [--repo PATH] [--pretend] [--yes]` | Safely quarantines a definition directory into `var/wayfoundry/quarantine/` (reversible; requires `--yes`). |
+| `wayfoundry destroy REL_DEF_DIR [--repo PATH] [--pretend] [--yes]` | Safely quarantines a definition directory into `var/wayfoundry/_quarantine/` (reversible; requires `--yes` and strictly validates paths under `app/`). |
 
 ### 2.2 Compiling, Checking, and Diagnostics
 
@@ -60,7 +60,7 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | `wayfoundry compile [--repo PATH] [--environment ENV] [--build-id ID]` | Statically validates `app/` and `config/` offline and atomically generates `internal/wayfoundrygen/`. |
 | `wayfoundry check [--repo PATH] [--environment ENV] [--release]` | Recompiles in memory and verifies zero errors and zero stale files in `internal/wayfoundrygen/`. With `--release`, also enforces test and release gates. |
 | `wayfoundry doctor [--repo PATH] [--environment ENV]` | Checks Go version, configuration validity, durability profile, compiler health, and generated-file freshness in one JSON report. |
-| `wayfoundry conformance [--repo PATH]` | Emits profile identity, specification/core pins, Go version, digests, and static conformance status. |
+| `wayfoundry conformance [--repo PATH] [--environment ENV]` | Emits profile identity, specification/core pins, Go version, digests, and static conformance status. |
 | `wayfoundry version` | Prints profile identity, runtime spec version, pinned core version/commit, and Go version. |
 
 ### 2.3 Static & Dynamic Inspection Commands
@@ -68,20 +68,21 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | Command | What It Does |
 | --- | --- |
 | `wayfoundry manifest [--repo PATH] [--format json]` | Validates and prints the compiled `internal/wayfoundrygen/manifest.gen.json` on `stdout`. |
-| `wayfoundry graph GRAPH_ID [--repo PATH] [--format mermaid\|dot\|json] [--run RUN_ID]` | Renders a graph diagram from the manifest (and optionally overlays execution status from a persisted `L2` run). |
-| `wayfoundry inspect RUN_ID [--repo PATH] [--format json\|table]` | Reconstructs and prints a run's current projection directly from the `L2` event journal. |
-| `wayfoundry export RUN_ID --out PATH [--repo PATH] [--format dir\|zip\|tar.gz]` | Exports a self-contained offline inspection bundle (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, and optional `failure.json`) for `wayfoundry-ui --bundle`. |
-| `wayfoundry events RUN_ID [--repo PATH] [--after SEQUENCE]` | Lists immutable canonical events for an `L2` run, optionally resuming after a specific sequence number. |
+| `wayfoundry graph GRAPH_ID [--repo PATH] [--environment ENV] [--format mermaid\|dot\|json] [--run RUN_ID] [--allow-manifest-mismatch]` | Renders a graph diagram from the manifest (and optionally overlays execution status from a persisted `L2`/`L3` run; fails closed with exit `4` on digest mismatch unless `--allow-manifest-mismatch` is set). |
+| `wayfoundry inspect RUN_ID [--repo PATH] [--environment ENV] [--format json\|table]` | Reconstructs and prints a run's current projection directly from the `L2`/`L3` event journal. |
+| `wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir\|zip\|tar.gz] [--allow-manifest-mismatch]` | Exports a self-contained offline inspection bundle (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, and optional `failure.json`) for `wayfoundry-ui --bundle`. |
+| `wayfoundry events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]` | Lists immutable canonical events for an `L2`/`L3` run, optionally resuming after a specific sequence number. |
 
 ### 2.4 Executing, Approving, and Resuming Runs
 
 | Command | What It Does |
 | --- | --- |
-| `wayfoundry run GRAPH_ID --input FILE\|- [--repo PATH] [--wait] [--events] [--fixed-clock RFC3339] [--acknowledge-l1-data-loss]` | Starts a run; returns after acceptance unless `--wait` is passed (with `--wait`, non-success terminal outcomes exit `6`). |
-| `wayfoundry approvals list [--repo PATH] [--run RUN_ID]` | Lists pending human approval records in the `L2` store. |
-| `wayfoundry approvals show APPROVAL_ID [--repo PATH]` | Shows the full approval proposal, preview, scope, and `binding_digest`. |
-| `wayfoundry approvals approve\|reject APPROVAL_ID --principal ID --principal-class CLASS --reason TEXT [--resume] [--repo PATH]` | Records an authenticated approval or rejection decision and optionally resumes the paused run immediately. |
-| `wayfoundry resume RUN_ID [--repo PATH]` | Resumes a suspended or approved `L2` run from its last committed checkpoint. |
+| `wayfoundry run GRAPH_ID --input FILE\|- [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]` | Starts a run (relative `--input` paths fall back to `--repo`); returns after acceptance (`queued` on L2 until resumed, or `succeeded`/terminal when `--wait` is passed, exiting `6` on non-success terminal outcomes). |
+| `wayfoundry approvals list [--repo PATH] [--environment ENV] [--run RUN_ID]` | Lists pending human approval records in the `L2`/`L3` store. |
+| `wayfoundry approvals show APPROVAL_ID [--repo PATH] [--environment ENV]` | Shows the full approval proposal, preview, scope, and `binding_digest`. |
+| `wayfoundry approvals approve\|reject APPROVAL_ID --principal ID --principal-class CLASS --reason TEXT [--resume] [--fixed-clock RFC3339] [--repo PATH] [--environment ENV]` | Records an authenticated approval or rejection decision and optionally resumes the paused run immediately. |
+| `wayfoundry resume RUN_ID [--repo PATH] [--environment ENV] [--events] [--fixed-clock RFC3339]` | Resumes a queued, suspended, or approved `L2`/`L3` run from its last committed checkpoint. |
+| `wayfoundry worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]` | Runs a distributed multi-worker lease polling loop (**requires `L3` PostgreSQL durability**). |
 
 !!! warning "Non-Interactive Commands Fail Closed"
     Wayfoundry CLI commands never pause waiting for interactive terminal prompts. Destructive actions like `wayfoundry destroy` require both an explicit target path and `--yes`, making unattended CI scripts safe by default.
@@ -108,9 +109,9 @@ Every `wayfoundry` command shares one fixed exit code table (`WF-CLI-002`) so sh
 
 When troubleshooting a real run, follow this simple checklist:
 
-1. **Check the fingerprints first:** Verify `application_id`, `definition_digest`, and `configuration_digest` at the top of the manifest or projection so you know you are viewing the exact build that ran.
+1. **Check the fingerprints first:** Verify `definition_digest` on the run projection against `manifest.gen.json` so you know you are viewing the exact build that ran.
 2. **Trace causal order, not just timestamps:** Parallel branches (`flow.Parallel`, `flow.Collection`) overlap in wall-clock time. Follow `causation_event_id` links and gap-free `sequence` numbers (`1, 2, 3, ...`) to see what triggered what.
-3. **Distinguish nodes from attempts:** One logical node can have multiple `attempt` records if a read tool or AI model retried after a transient error.
+3. **Distinguish nodes from retries and attempts:** Tool and model retries execute within the same `node_attempt_id` (tracked via `node.retry_scheduled` events and `retry_count` on `node_visits` + `budgets.retries_used`), while loop re-entries or restarts create new `node_visits`.
 4. **Watch for explicit gaps:** If sensitive fields were redacted or older events were trimmed by retention rules, Wayfoundry inserts explicit redaction metadata or `observation.gap` markers instead of silently omitting history.
 
 ---

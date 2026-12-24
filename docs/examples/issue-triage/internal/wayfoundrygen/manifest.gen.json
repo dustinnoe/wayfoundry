@@ -5,7 +5,7 @@
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "acme",
   "definition_digest": "sha256:96fc20438762eceef78e5ce52e387f248d639d5d88fcf96e9271782effa1317d",
-  "configuration_digest": "sha256:7d4c24a95341f65ee39de248274c796c7eba2d4f627ea097bb252e711e24acac",
+  "configuration_digest": "sha256:8d77792b226358c29f89119c7b74c03148e8b432420cb8cec62d70c6a38f1e40",
   "graphs": [
     {
       "graph_id": "acme/context/evidence-search/v1",

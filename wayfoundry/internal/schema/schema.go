@@ -680,6 +680,40 @@ func ValidateJSON(schemaDoc map[string]any, raw []byte) error {
 	return validateValue(schemaDoc, val, "$")
 }
 
+// ValidateZeroValue checks whether the canonical Go zero value for a required contract field
+// (where nil slices/maps are canonically encoded as [] / {}) satisfies its JSON Schema (WF-AUTHOR-059).
+func ValidateZeroValue(sch map[string]any, path string) error {
+	zv := zeroValueForSchema(sch)
+	return validateValue(sch, zv, path)
+}
+
+func zeroValueForSchema(sch map[string]any) any {
+	typ, _ := sch["type"].(string)
+	switch typ {
+	case "string":
+		return ""
+	case "integer", "number":
+		return int64(0)
+	case "boolean":
+		return false
+	case "array":
+		return []any{}
+	case "object":
+		obj := make(map[string]any)
+		props, _ := sch["properties"].(map[string]any)
+		if reqRaw, ok := sch["required"]; ok {
+			for _, reqName := range toStringSlice(reqRaw) {
+				if sub, ok := props[reqName].(map[string]any); ok {
+					obj[reqName] = zeroValueForSchema(sub)
+				}
+			}
+		}
+		return obj
+	default:
+		return nil
+	}
+}
+
 func validateValue(sch map[string]any, val any, path string) error {
 	if cVal, hasConst := sch["const"]; hasConst {
 		if fmt.Sprint(val) != fmt.Sprint(cVal) {

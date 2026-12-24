@@ -13,12 +13,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"golang.org/x/mod/modfile"
 
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/compiler"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
@@ -34,6 +36,7 @@ type runEnvelopeConfig struct {
 	Wait                  bool            `json:"wait"`
 	IncludeEvents         bool            `json:"include_events"`
 	FixedClock            string          `json:"fixed_clock,omitempty"`
+	UseDeterministicUUIDs bool            `json:"use_deterministic_uuids,omitempty"`
 	RandomSeed            uint64          `json:"random_seed,omitempty"`
 	AcknowledgeL1DataLoss bool            `json:"acknowledge_l1_data_loss"`
 	IdempotencyKey        string          `json:"idempotency_key,omitempty"`
@@ -62,13 +65,14 @@ func cmdRun(args []string) int {
 	wait := fs.Bool("wait", false, "Wait for terminal status before exiting (WF-CLI-006)")
 	events := fs.Bool("events", false, "Include the canonical event stream when --wait is set")
 	fixedClock := fs.String("fixed-clock", "", "Optional fixed RFC3339 UTC clock for deterministic runs (e.g. 2026-01-01T00:00:00Z)")
+	deterministicIDs := fs.Bool("deterministic-ids", false, "Force counter-based deterministic UUIDv7 IDs with --fixed-clock on L2/L3 stores (default true on L1, random on L2/L3)")
 	randomSeed := fs.Uint64("random-seed", 0, "Optional deterministic RNG seed")
 	ackL1 := fs.Bool("acknowledge-l1-data-loss", false, "Acknowledge L1 in-memory durability outside test environment (WF-PERSIST-008)")
 	idemKey := fs.String("idempotency-key", "", "Optional caller idempotency key")
 	principalID := fs.String("principal", "user:local", "Authenticated principal ID")
 	principalClass := fs.String("principal-class", "operator", "Authenticated principal class")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--random-seed N] [--acknowledge-l1-data-loss] [--idempotency-key KEY]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--acknowledge-l1-data-loss] [--idempotency-key KEY]")
 		fs.PrintDefaults()
 	}
 
@@ -80,7 +84,7 @@ func cmdRun(args []string) int {
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) < 1 || *inputPath == "" {
+	if len(posArgs) != 1 || *inputPath == "" {
 		fs.Usage()
 		return ExitValidation
 	}
@@ -120,6 +124,7 @@ func cmdRun(args []string) int {
 		Wait:                  *wait,
 		IncludeEvents:         *events,
 		FixedClock:            *fixedClock,
+		UseDeterministicUUIDs: *deterministicIDs,
 		RandomSeed:            *randomSeed,
 		AcknowledgeL1DataLoss: *ackL1,
 		IdempotencyKey:        *idemKey,
@@ -141,8 +146,9 @@ func cmdApprovalDecide(sub string, args []string) int {
 	reason := fs.String("reason", "", "Optional approval/rejection reason")
 	resume := fs.Bool("resume", false, "Immediately resume the run after recording the decision")
 	events := fs.Bool("events", false, "Include the canonical event stream when --resume is set")
+	fixedClock := fs.String("fixed-clock", "", "Optional fixed RFC3339 UTC clock for deterministic tests")
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: wayfoundry approvals %s APPROVAL_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--binding-digest DIGEST] [--reason TEXT] [--resume] [--events]\n", sub)
+		fmt.Fprintf(os.Stderr, "usage: wayfoundry approvals %s APPROVAL_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--binding-digest DIGEST] [--reason TEXT] [--resume] [--events] [--fixed-clock RFC3339]\n", sub)
 		fs.PrintDefaults()
 	}
 
@@ -154,9 +160,15 @@ func cmdApprovalDecide(sub string, args []string) int {
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) < 1 {
+	if len(posArgs) != 1 {
 		fs.Usage()
 		return ExitValidation
+	}
+	if *fixedClock != "" {
+		if _, err := time.Parse(time.RFC3339Nano, *fixedClock); err != nil {
+			fmt.Fprintf(os.Stderr, "invalid --fixed-clock %q (expected RFC3339 UTC timestamp): %v\n", *fixedClock, err)
+			return ExitValidation
+		}
 	}
 	approvalID := posArgs[0]
 	absRepo, err := filepath.Abs(*repo)
@@ -180,6 +192,7 @@ func cmdApprovalDecide(sub string, args []string) int {
 		Reason:         *reason,
 		ResumeNow:      *resume,
 		IncludeEvents:  *events,
+		FixedClock:     *fixedClock,
 		PrincipalID:    *principalID,
 		PrincipalClass: *principalClass,
 	})
@@ -191,8 +204,9 @@ func cmdResume(args []string) int {
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Target environment (default: development)")
 	events := fs.Bool("events", false, "Include the canonical event stream in output")
+	fixedClock := fs.String("fixed-clock", "", "Optional fixed RFC3339 UTC clock for deterministic tests")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry resume RUN_ID [--repo PATH] [--environment ENV] [--events]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry resume RUN_ID [--repo PATH] [--environment ENV] [--events] [--fixed-clock RFC3339]")
 		fs.PrintDefaults()
 	}
 
@@ -204,9 +218,15 @@ func cmdResume(args []string) int {
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) < 1 {
+	if len(posArgs) != 1 {
 		fs.Usage()
 		return ExitValidation
+	}
+	if *fixedClock != "" {
+		if _, err := time.Parse(time.RFC3339Nano, *fixedClock); err != nil {
+			fmt.Fprintf(os.Stderr, "invalid --fixed-clock %q (expected RFC3339 UTC timestamp): %v\n", *fixedClock, err)
+			return ExitValidation
+		}
 	}
 	runID := posArgs[0]
 	absRepo, err := filepath.Abs(*repo)
@@ -221,6 +241,7 @@ func cmdResume(args []string) int {
 		Environment:   *env,
 		RunID:         runID,
 		IncludeEvents: *events,
+		FixedClock:    *fixedClock,
 	})
 }
 
@@ -232,16 +253,20 @@ func cmdWorker(args []string) int {
 	workerID := fs.String("worker-id", "", "Optional unique worker identity")
 	concurrency := fs.Int("concurrency", 4, "Maximum concurrent runs executed by this worker")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N] (requires L3 PostgreSQL durability)")
 		fs.PrintDefaults()
 	}
 
-	_, helpRequested, err := parseFlexibleFlags(fs, args)
+	posArgs, helpRequested, err := parseFlexibleFlags(fs, args)
 	if helpRequested {
 		fs.Usage()
 		return ExitSuccess
 	}
-	if err != nil {
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
 		return ExitValidation
 	}
 	absRepo, err := filepath.Abs(*repo)
@@ -274,7 +299,11 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		return ExitValidation
 	}
 
-	// Verify compiled manifest exists and (when starting a run) contains the requested graph.
+	if resolvedCfg.Durability == "L1" && envCfg.Action == "run" && envCfg.FixedClock != "" {
+		envCfg.UseDeterministicUUIDs = true
+	}
+
+	// Verify compiled manifest exists, is fresh (WF-GENERATOR-006), and (when starting a run) contains the requested graph.
 	manifestPath := filepath.Join(absRepo, "internal", "wayfoundrygen", "manifest.gen.json")
 	manifestRaw, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -284,6 +313,15 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 	m, err := manifest.ParseAndValidate(manifestRaw)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "invalid compiled manifest: %v\n", err)
+		return ExitCompatibility
+	}
+	if _, stale, cerr := compiler.Check(compiler.CompileOptions{RepoRoot: absRepo, Environment: env}); cerr != nil {
+		fmt.Fprintln(os.Stderr, cerr)
+		return ExitValidation
+	} else if len(stale) > 0 {
+		for _, s := range stale {
+			fmt.Fprintln(os.Stderr, "WF-GENERATOR-006:", s)
+		}
 		return ExitCompatibility
 	}
 	if verifyGraphID != "" {
@@ -371,13 +409,35 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 	}
 
 	relRunner := "./" + filepath.Base(runnerDir)
-	cmd := exec.Command("go", "run", relRunner, cfgPath)
+	binName := "runner"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	runnerBin := filepath.Join(runnerDir, binName)
+	buildCmd := exec.Command("go", "build", "-o", runnerBin, relRunner)
+	buildCmd.Dir = absRepo
+	buildEnv := withEnv(os.Environ(), "PWD", absRepo)
+	if tempWorkPath != "" {
+		buildEnv = withEnv(buildEnv, "GOWORK", tempWorkPath)
+	}
+	buildCmd.Env = buildEnv
+	if buildOut, berr := buildCmd.CombinedOutput(); berr != nil {
+		if len(buildOut) > 0 {
+			_, _ = os.Stderr.Write(buildOut)
+		} else {
+			fmt.Fprintln(os.Stderr, berr)
+		}
+		if strings.Contains(string(buildOut), "missing go.sum entry") {
+			fmt.Fprintln(os.Stderr, `hint: ensure "github.com/dustinnoe/wayfoundry/wayfoundry/runtime" is imported (e.g. in cmd/<app>/main.go) and run "go mod tidy"`)
+		}
+		return ExitInternal
+	}
+
+	cmd := exec.Command(runnerBin, cfgPath)
 	cmd.Dir = absRepo
+	cmd.Env = withEnv(os.Environ(), "PWD", absRepo)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	if tempWorkPath != "" {
-		cmd.Env = append(os.Environ(), "GOWORK="+tempWorkPath)
-	}
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
@@ -387,6 +447,18 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		return ExitInternal
 	}
 	return ExitSuccess
+}
+
+func withEnv(base []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(base)+1)
+	for _, kv := range base {
+		if strings.HasPrefix(kv, prefix) {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, prefix+value)
 }
 
 func parseFlexibleFlags(fs *flag.FlagSet, args []string) (pos []string, help bool, err error) {
@@ -628,6 +700,7 @@ type runnerConfig struct {
 	Wait                  bool            `+"`json:\"wait\"`"+`
 	IncludeEvents         bool            `+"`json:\"include_events\"`"+`
 	FixedClock            string          `+"`json:\"fixed_clock\"`"+`
+	UseDeterministicUUIDs bool            `+"`json:\"use_deterministic_uuids\"`"+`
 	RandomSeed            uint64          `+"`json:\"random_seed\"`"+`
 	AcknowledgeL1DataLoss bool            `+"`json:\"acknowledge_l1_data_loss\"`"+`
 	IdempotencyKey        string          `+"`json:\"idempotency_key\"`"+`
@@ -668,7 +741,9 @@ func exitCodeForError(err error) int {
 			return 2
 		case "authentication", "authorization", "approval_required":
 			return 3
-		case "unavailable":
+		case "incompatible_definition":
+			return 4
+		case "dependency", "unavailable":
 			return 5
 		default:
 			return 6
@@ -766,7 +841,9 @@ func main() {
 		}
 		t = t.UTC()
 		openOpts.Clock = &runtime.FixedClock{Current: t}
-		openOpts.UUIDs = runtime.NewDeterministicUUIDs(t)
+		if cfg.UseDeterministicUUIDs {
+			openOpts.UUIDs = runtime.NewDeterministicUUIDs(t)
+		}
 	}
 
 	rt, err := runtime.Open(openOpts)

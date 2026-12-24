@@ -55,7 +55,7 @@ The generated file `internal/wayfoundrygen/manifest.gen.json` has these root fie
 - <a id="wf-manifest-008"></a> **WF-MANIFEST-008:** Every root field shown above is required (`build_id` is optional for local builds) and no unknown root field is allowed in schema `0.1.0-alpha`.
 - <a id="wf-manifest-009"></a> **WF-MANIFEST-009:** `graphs` is sorted by `graph_id`, `tools` by `tool_id`, and `contracts` by `contract_id` using ascending Unicode code-point order.
 - <a id="wf-manifest-010"></a> **WF-MANIFEST-010:** When present, `build_id` is a stable 3-to-128-character build-pipeline identifier matching `^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$` for release traceability; it is excluded from `definition_digest` and does not block compatible run resume.
-- <a id="wf-manifest-011"></a> **WF-MANIFEST-011:** The manifest MUST contain no secret, credential, absolute source path, hostname, username, generation timestamp, or environment-specific volatile value.
+- <a id="wf-manifest-011"></a> **WF-MANIFEST-011:** The manifest MUST contain no secret, credential, absolute source path, hostname, username, generation timestamp, or environment-specific volatile value. `wayfoundry compile` therefore generates `internal/wayfoundrygen/manifest.gen.json` strictly from the base configuration (`config/application.yaml`, `config/models.yaml`, `config/policies.yaml`); environment overlays in `config/environments/<env>.yaml` are validated by `wayfoundry check --environment <env>` and applied at runtime (`wayfoundry run --environment <env>` / `runtime.Open`) without mutating generated files.
 
 ### 3.2 Source location
 
@@ -143,7 +143,7 @@ Wayfoundry 0.1 keeps digests minimal and meaningful:
 - <a id="wf-manifest-028"></a> **WF-MANIFEST-028:** `definition_digest` is SHA-256 over the RFC 8785 canonical semantic projection of the manifest: runtime/core/application identities, compiled graph nodes/edges/regions/contracts/prompts/limits/recovery, shared targets, and tool contracts/effects/scopes/retry policies/resolved targets.
 - <a id="wf-manifest-029"></a> **WF-MANIFEST-029:** `definition_digest` MUST exclude doc-comment `description` strings, edge `label` values, `build_id`, Go source line/column ranges, and timestamps. Editing a comment or formatting a file never invalidates persisted runs.
 - <a id="wf-manifest-031"></a> **WF-MANIFEST-031:** A manifest's own `definition_digest` field is omitted from its hash projection; recursive hashing is forbidden.
-- <a id="wf-manifest-035"></a> **WF-MANIFEST-035:** `configuration_digest` is SHA-256 over the resolved, schema-validated, secret-redacted configuration (`application`, optional `models`, optional `policies`, optional `environment`). Secret values never enter the projection; opaque `secret://...` references remain reference strings.
+- <a id="wf-manifest-035"></a> **WF-MANIFEST-035:** `configuration_digest` is SHA-256 over the resolved, schema-validated, secret-redacted configuration (`application`, optional `models`, optional `policies`, and optional `environment` overlay at runtime; compiled `manifest.gen.json` pins the base configuration so it remains environment-agnostic under `WF-MANIFEST-011`). Secret values never enter the projection; opaque `secret://...` references remain reference strings.
 
 ## 4. Event envelope
 

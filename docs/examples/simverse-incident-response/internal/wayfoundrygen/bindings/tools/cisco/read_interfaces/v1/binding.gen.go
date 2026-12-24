@@ -9,5 +9,6 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type InterfaceSummary = implementation.InterfaceSummary
 
 var V1 tool.Ref[Input, Output] = generated.ToolReference[Input, Output]("simops/tool/cisco/read-interfaces/v1")

@@ -234,6 +234,7 @@ type Resolved struct {
 	Environment           string
 	Application           ApplicationConfig
 	Limits                ResolvedLimits
+	BaseLimits            ResolvedLimits
 	Durability            string
 	OutagePolicy          string
 	Storage               *StorageConfig
@@ -247,18 +248,22 @@ type Resolved struct {
 }
 
 var (
-	appIDRe       = regexp.MustCompile(`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`)
-	envNameRe     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-	durationRe    = regexp.MustCompile(`^([1-9][0-9]*)(ms|s|m|h)$`)
-	secretRefRe   = regexp.MustCompile(`^secret://[A-Za-z0-9][A-Za-z0-9._/-]{0,239}$`)
-	relPathSegRe  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-	ruleIDRe      = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,127}$`)
-	profileNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-	providerModRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$`)
-	httpsEndptRe  = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(?::[1-9][0-9]{0,4})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
-	httpEndptRe   = regexp.MustCompile(`^http://[A-Za-z0-9.-]+(?::[1-9][0-9]{0,4})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
-	pgSchemaRe    = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
-	policyScopeRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}:(?:\*|(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+)(?:/(?:\*|(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+))*$`)
+	appIDRe                    = regexp.MustCompile(`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`)
+	envNameRe                  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	durationRe                 = regexp.MustCompile(`^([1-9][0-9]*)(ms|s|m|h)$`)
+	secretRefRe                = regexp.MustCompile(`^secret://[A-Za-z0-9][A-Za-z0-9._/-]{0,239}$`)
+	relPathSegRe               = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	ruleIDRe                   = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,127}$`)
+	profileNameRe              = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	providerModRe              = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$`)
+	httpsEndptRe               = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(?::[1-9][0-9]{0,4})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
+	httpEndptRe                = regexp.MustCompile(`^http://[A-Za-z0-9.-]+(?::[1-9][0-9]{0,4})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$`)
+	pgSchemaRe                 = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+	policyScopeRe              = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}:(?:\*|(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+)(?:/(?:\*|(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+))*$`)
+	policyScopeDotSegRe        = regexp.MustCompile(`:(?:\.|\.\.)(?:/|$)|/(?:\.|\.\.)(?:/|$)`)
+	policyScopeUnreservedPctRe = regexp.MustCompile(`%(?:2[D-F]|3[0-9]|4[1-9A-F]|5[0-9A]|5F|6[1-9A-F]|7[0-9A]|7E)`)
+	policyGraphIDRe            = regexp.MustCompile(`^[a-z][a-z0-9_]*/(orchestrator|task|context)/[a-z0-9][a-z0-9_-]*/v[1-9][0-9]*$`)
+	policyToolIDRe             = regexp.MustCompile(`^[a-z][a-z0-9_]*/tool/[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*/v[1-9][0-9]*$`)
 )
 
 // ParseDuration parses a Wayfoundry duration string (WF-CONVENTION-015) into milliseconds.
@@ -373,21 +378,26 @@ type LoadOptions struct {
 	Environment  string // trusted flag override; falls back to WAYFOUNDRY_ENV then "development"
 	IsProduction bool
 	Durability   string // optional trusted flag override
+	BaseOnly     bool   // when true, load environment-agnostic base config for manifest/codegen (WF-MANIFEST-011)
 }
 
 // Load reads, validates, merges, and hashes configuration files under repoRoot/config (WF-CONFIG-001..008).
 func Load(opts LoadOptions) (*Resolved, error) {
 	env := opts.Environment
-	if env == "" {
+	if env == "" && !opts.BaseOnly {
 		env = os.Getenv("WAYFOUNDRY_ENV")
 	}
 	if env == "" {
 		if opts.IsProduction {
 			return nil, errors.New("WF-CONFIG-002: production requires explicit --environment or WAYFOUNDRY_ENV")
 		}
-		env = "development"
+		if opts.BaseOnly {
+			env = "base"
+		} else {
+			env = "development"
+		}
 	}
-	if !envNameRe.MatchString(env) {
+	if !opts.BaseOnly && !envNameRe.MatchString(env) {
 		return nil, fmt.Errorf("invalid environment name %q", env)
 	}
 
@@ -403,29 +413,41 @@ func Load(opts LoadOptions) (*Resolved, error) {
 	if err := validateApplicationConfig(&app, false); err != nil {
 		return nil, fmt.Errorf("config/application.yaml: %w", err)
 	}
+	baseLimits, err := resolveLimits(app.Limits)
+	if err != nil {
+		return nil, err
+	}
 
-	// Optional environment overlay
+	// Optional environment overlay (skipped for BaseOnly manifest compilation per WF-MANIFEST-011)
 	var envCfg *EnvironmentConfig
-	envPath := filepath.Join(opts.RepoRoot, "config", "environments", env+".yaml")
-	if envRaw, err := os.ReadFile(envPath); err == nil {
-		var ec EnvironmentConfig
-		if err := DecodeStrictYAML(envRaw, &ec); err != nil {
-			return nil, fmt.Errorf("config/environments/%s.yaml: %w", env, err)
+	if !opts.BaseOnly {
+		envPath := filepath.Join(opts.RepoRoot, "config", "environments", env+".yaml")
+		if envRaw, err := os.ReadFile(envPath); err == nil {
+			var ec EnvironmentConfig
+			if err := DecodeStrictYAML(envRaw, &ec); err != nil {
+				return nil, fmt.Errorf("config/environments/%s.yaml: %w", env, err)
+			}
+			if err := validateEnvironmentConfig(&ec, opts.IsProduction || env == "production"); err != nil {
+				return nil, fmt.Errorf("config/environments/%s.yaml: %w", env, err)
+			}
+			envCfg = &ec
+			applyEnvironmentOverlay(&app, &ec)
+			if err := validateApplicationConfig(&app, opts.IsProduction || env == "production"); err != nil {
+				return nil, fmt.Errorf("merged configuration: %w", err)
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("read config/environments/%s.yaml: %w", env, err)
+		} else if opts.IsProduction || env == "production" {
+			if err := validateApplicationConfig(&app, true); err != nil {
+				return nil, fmt.Errorf("config/application.yaml: %w", err)
+			}
 		}
-		if err := validateEnvironmentConfig(&ec, opts.IsProduction || env == "production"); err != nil {
-			return nil, fmt.Errorf("config/environments/%s.yaml: %w", env, err)
-		}
-		envCfg = &ec
-		applyEnvironmentOverlay(&app, &ec)
-		if err := validateApplicationConfig(&app, opts.IsProduction || env == "production"); err != nil {
-			return nil, fmt.Errorf("merged configuration: %w", err)
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read config/environments/%s.yaml: %w", env, err)
-	} else if opts.IsProduction || env == "production" {
-		if err := validateApplicationConfig(&app, true); err != nil {
-			return nil, fmt.Errorf("config/application.yaml: %w", err)
-		}
+	}
+
+	// Validate allowlisted WAYFOUNDRY_* environment variables (WF-CONFIG-003, WF-CONVENTION-018)
+	// and apply WAYFOUNDRY_LIMITS_* overrides on non-BaseOnly loads.
+	if err := validateAndApplyEnvOverrides(&app, opts.BaseOnly); err != nil {
+		return nil, err
 	}
 
 	origDurability := app.Durability
@@ -563,6 +585,7 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		Environment:           env,
 		Application:           app,
 		Limits:                limits,
+		BaseLimits:            baseLimits,
 		Durability:            durability,
 		OutagePolicy:          outagePolicy,
 		Storage:               storage,
@@ -576,7 +599,6 @@ func Load(opts LoadOptions) (*Resolved, error) {
 
 	// Compute canonical configuration_digest (WF-MANIFEST-035)
 	cfgProj := map[string]any{
-		"environment": env,
 		"application": app,
 		"durability":  durability,
 		"limits":      limits,
@@ -584,8 +606,11 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		"models":      models,
 		"policies":    policies,
 	}
-	if envCfg != nil {
-		cfgProj["environment_overlay"] = envCfg
+	if !opts.BaseOnly {
+		cfgProj["environment"] = env
+		if envCfg != nil {
+			cfgProj["environment_overlay"] = envCfg
+		}
 	}
 	cfgDigest, _, err := canon.DigestJSON(cfgProj)
 	if err != nil {
@@ -593,6 +618,148 @@ func Load(opts LoadOptions) (*Resolved, error) {
 	}
 	resolved.ConfigurationDigest = cfgDigest
 	return resolved, nil
+}
+
+// collectReferencedSecretEnvVars gathers env var names referenced via secret://env/<VAR>.
+func collectReferencedSecretEnvVars(app *ApplicationConfig) map[string]bool {
+	out := make(map[string]bool)
+	add := func(ref string) {
+		if strings.HasPrefix(ref, "secret://env/") {
+			name := strings.TrimPrefix(ref, "secret://env/")
+			if name != "" {
+				out[name] = true
+			}
+		}
+	}
+	if app.Storage != nil {
+		add(app.Storage.Metadata.DSNSecret)
+	}
+	for _, ad := range app.Adapters {
+		add(ad.Credential)
+	}
+	for _, mp := range app.ModelProviders {
+		add(mp.Credential)
+	}
+	return out
+}
+
+func validateAndApplyEnvOverrides(app *ApplicationConfig, baseOnly bool) error {
+	secretVars := collectReferencedSecretEnvVars(app)
+	parseIntEnv := func(name, val string) (int64, error) {
+		n, err := strconv.ParseInt(strings.TrimSpace(val), 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("WF-CONFIG-003: invalid integer for %s=%q", name, val)
+		}
+		return n, nil
+	}
+
+	ensureLimits := func() {
+		if app.Limits == nil {
+			app.Limits = &LimitsConfig{}
+		}
+	}
+
+	for _, entry := range os.Environ() {
+		eq := strings.IndexByte(entry, '=')
+		if eq <= 0 {
+			continue
+		}
+		name := entry[:eq]
+		val := entry[eq+1:]
+		if !strings.HasPrefix(name, "WAYFOUNDRY_") {
+			continue
+		}
+		if secretVars[name] || strings.HasPrefix(name, "WAYFOUNDRY_TEST_") {
+			continue
+		}
+		switch name {
+		case "WAYFOUNDRY_ENV", "WAYFOUNDRY_TRACE_FILE":
+			continue
+		case "WAYFOUNDRY_LIMITS_WALL_CLOCK":
+			if _, err := ParseDuration(strings.TrimSpace(val)); err != nil {
+				return fmt.Errorf("WF-CONFIG-003: %s: %w", name, err)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.WallClock = strings.TrimSpace(val)
+			}
+		case "WAYFOUNDRY_LIMITS_TRANSITIONS":
+			n, err := parseIntEnv(name, val)
+			if err != nil {
+				return err
+			}
+			if n < 1 || n > MaxTransitions {
+				return fmt.Errorf("WF-CONFIG-003: %s=%d outside 1..%d", name, n, MaxTransitions)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.Transitions = &n
+			}
+		case "WAYFOUNDRY_LIMITS_MODEL_CALLS":
+			n, err := parseIntEnv(name, val)
+			if err != nil {
+				return err
+			}
+			if n < 0 || n > MaxModelCalls {
+				return fmt.Errorf("WF-CONFIG-003: %s=%d outside 0..%d", name, n, MaxModelCalls)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.ModelCalls = &n
+			}
+		case "WAYFOUNDRY_LIMITS_TOOL_CALLS":
+			n, err := parseIntEnv(name, val)
+			if err != nil {
+				return err
+			}
+			if n < 0 || n > MaxToolCalls {
+				return fmt.Errorf("WF-CONFIG-003: %s=%d outside 0..%d", name, n, MaxToolCalls)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.ToolCalls = &n
+			}
+		case "WAYFOUNDRY_LIMITS_RETRIES":
+			n, err := parseIntEnv(name, val)
+			if err != nil {
+				return err
+			}
+			if n < 0 || n > MaxRetries {
+				return fmt.Errorf("WF-CONFIG-003: %s=%d outside 0..%d", name, n, MaxRetries)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.Retries = &n
+			}
+		case "WAYFOUNDRY_LIMITS_CONCURRENCY":
+			n, err := parseIntEnv(name, val)
+			if err != nil {
+				return err
+			}
+			if n < 1 || n > MaxConcurrency {
+				return fmt.Errorf("WF-CONFIG-003: %s=%d outside 1..%d", name, n, MaxConcurrency)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.Concurrency = &n
+			}
+		case "WAYFOUNDRY_LIMITS_STATE_BYTES":
+			n, err := parseIntEnv(name, val)
+			if err != nil {
+				return err
+			}
+			if n < MinStateBytes || n > MaxStateBytes {
+				return fmt.Errorf("WF-CONFIG-003: %s=%d outside %d..%d", name, n, MinStateBytes, MaxStateBytes)
+			}
+			if !baseOnly {
+				ensureLimits()
+				app.Limits.StateBytes = &n
+			}
+		default:
+			return fmt.Errorf("WF-CONFIG-003: unknown WAYFOUNDRY_* environment variable %q", name)
+		}
+	}
+	return nil
 }
 
 // DefaultL1 creates an in-memory Resolved config for deterministic L1 unit tests.
@@ -855,9 +1022,6 @@ func validateAdapterConfig(prefix string, ad AdapterConfig, isProduction bool) e
 func applyEnvironmentOverlay(app *ApplicationConfig, env *EnvironmentConfig) {
 	if env.Durability != "" {
 		app.Durability = env.Durability
-		if env.Durability == "L1" {
-			app.Storage = nil
-		}
 	}
 	if env.OutagePolicy != "" {
 		app.OutagePolicy = env.OutagePolicy
@@ -1033,6 +1197,81 @@ func (r *Resolved) EffectiveModelOutagePolicy(prof ModelProfile) string {
 	return "fail"
 }
 
+func validatePolicyScope(sc string) error {
+	if len(sc) < 1 || len(sc) > 1024 {
+		return fmt.Errorf("invalid scope length %d (must be 1..1024)", len(sc))
+	}
+	if !policyScopeRe.MatchString(sc) {
+		return fmt.Errorf("invalid scope %q", sc)
+	}
+	if policyScopeDotSegRe.MatchString(sc) {
+		return fmt.Errorf("scope %q must not contain '.' or '..' path segments", sc)
+	}
+	if policyScopeUnreservedPctRe.MatchString(sc) {
+		return fmt.Errorf("scope %q must not percent-encode unreserved characters", sc)
+	}
+	return nil
+}
+
+func validatePolicyEffects(effects []string) error {
+	if len(effects) == 0 {
+		return errors.New("effects must contain at least one effect")
+	}
+	rank := map[string]int{
+		"pure":        0,
+		"read":        1,
+		"write":       2,
+		"communicate": 3,
+		"destroy":     4,
+	}
+	prev := -1
+	hasPure := false
+	hasWrite := false
+	hasDestroy := false
+	for _, e := range effects {
+		r, ok := rank[e]
+		if !ok {
+			return fmt.Errorf("invalid effect %q", e)
+		}
+		if r <= prev {
+			return fmt.Errorf("WF-TOOL-013: effects %v must be unique and in canonical order (pure, read, write, communicate, destroy)", effects)
+		}
+		prev = r
+		switch e {
+		case "pure":
+			hasPure = true
+		case "write":
+			hasWrite = true
+		case "destroy":
+			hasDestroy = true
+		}
+	}
+	if hasPure && len(effects) > 1 {
+		return fmt.Errorf("WF-TOOL-013: pure effect cannot be combined with other effects (%v)", effects)
+	}
+	if hasDestroy && !hasWrite {
+		return fmt.Errorf("WF-TOOL-013: destroy effect requires write effect (%v)", effects)
+	}
+	return nil
+}
+
+func validateUniqueStrings(field string, items []string, minItems, maxItems int, check func(string) error) error {
+	if len(items) < minItems || len(items) > maxItems {
+		return fmt.Errorf("%s must contain %d..%d items (got %d)", field, minItems, maxItems, len(items))
+	}
+	seen := make(map[string]bool, len(items))
+	for _, it := range items {
+		if seen[it] {
+			return fmt.Errorf("%s contains duplicate entry %q", field, it)
+		}
+		seen[it] = true
+		if err := check(it); err != nil {
+			return fmt.Errorf("%s: %w", field, err)
+		}
+	}
+	return nil
+}
+
 func validatePoliciesConfig(p *PoliciesConfig) error {
 	if p.SchemaVersion != wayfoundry.SpecVersion {
 		return fmt.Errorf("schema_version must be %q", wayfoundry.SpecVersion)
@@ -1043,6 +1282,12 @@ func validatePoliciesConfig(p *PoliciesConfig) error {
 	if p.Approval.Default != "required" {
 		return errors.New("approval.default must be 'required'")
 	}
+	if len(p.Authorization.Grants) > 256 {
+		return fmt.Errorf("authorization.grants exceeds maximum 256 entries")
+	}
+	if len(p.Approval.Rules) > 256 {
+		return fmt.Errorf("approval.rules exceeds maximum 256 entries")
+	}
 	seenRules := make(map[string]bool)
 	for _, g := range p.Authorization.Grants {
 		if !ruleIDRe.MatchString(g.RuleID) {
@@ -1052,14 +1297,55 @@ func validatePoliciesConfig(p *PoliciesConfig) error {
 			return fmt.Errorf("WF-SECURITY-002: duplicate rule_id %q", g.RuleID)
 		}
 		seenRules[g.RuleID] = true
+		if !envNameRe.MatchString(g.PrincipalClass) {
+			return fmt.Errorf("grant %q: invalid principal_class %q", g.RuleID, g.PrincipalClass)
+		}
+		if err := validateUniqueStrings("graphs", g.Graphs, 1, 128, func(s string) error {
+			if !policyGraphIDRe.MatchString(s) {
+				return fmt.Errorf("invalid graph_id %q", s)
+			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("grant %q: %w", g.RuleID, err)
+		}
+		if err := validateUniqueStrings("tools", g.Tools, 1, 128, func(s string) error {
+			if !policyToolIDRe.MatchString(s) {
+				return fmt.Errorf("invalid tool_id %q", s)
+			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("grant %q: %w", g.RuleID, err)
+		}
+		if err := validatePolicyEffects(g.Effects); err != nil {
+			return fmt.Errorf("grant %q: %w", g.RuleID, err)
+		}
 		hasDestroy := containsStr(g.Effects, "destroy")
-		for _, sc := range g.Scopes {
-			if !policyScopeRe.MatchString(sc) {
-				return fmt.Errorf("grant %q: invalid scope %q", g.RuleID, sc)
+		if err := validateUniqueStrings("scopes", g.Scopes, 1, 128, func(sc string) error {
+			if err := validatePolicyScope(sc); err != nil {
+				return err
 			}
 			if hasDestroy && strings.Contains(sc, "*") {
-				return fmt.Errorf("WF-TOOL-010: grant %q must not use wildcard scope %q with destroy effect", g.RuleID, sc)
+				return fmt.Errorf("WF-TOOL-010: must not use wildcard scope %q with destroy effect", sc)
 			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("grant %q: %w", g.RuleID, err)
+		}
+		if err := validateUniqueStrings("environments", g.Environments, 1, 32, func(s string) error {
+			if !envNameRe.MatchString(s) {
+				return fmt.Errorf("invalid environment %q", s)
+			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("grant %q: %w", g.RuleID, err)
+		}
+		if err := validateUniqueStrings("actions", g.Actions, 1, 2, func(s string) error {
+			if s != "invoke" && s != "approve" {
+				return fmt.Errorf("invalid action %q (expected invoke or approve)", s)
+			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("grant %q: %w", g.RuleID, err)
 		}
 	}
 	for _, r := range p.Approval.Rules {
@@ -1070,14 +1356,48 @@ func validatePoliciesConfig(p *PoliciesConfig) error {
 			return fmt.Errorf("WF-SECURITY-002: duplicate rule_id %q", r.RuleID)
 		}
 		seenRules[r.RuleID] = true
+		if !envNameRe.MatchString(r.RequesterPrincipalClass) {
+			return fmt.Errorf("approval rule %q: invalid requester_principal_class %q", r.RuleID, r.RequesterPrincipalClass)
+		}
+		if !policyGraphIDRe.MatchString(r.Graph) {
+			return fmt.Errorf("approval rule %q: invalid graph %q", r.RuleID, r.Graph)
+		}
+		if !policyToolIDRe.MatchString(r.Tool) {
+			return fmt.Errorf("approval rule %q: invalid tool %q", r.RuleID, r.Tool)
+		}
+		if err := validatePolicyEffects(r.Effects); err != nil {
+			return fmt.Errorf("approval rule %q: %w", r.RuleID, err)
+		}
+		if err := validatePolicyScope(r.Scope); err != nil {
+			return fmt.Errorf("approval rule %q: %w", r.RuleID, err)
+		}
+		if !envNameRe.MatchString(r.Environment) {
+			return fmt.Errorf("approval rule %q: invalid environment %q", r.RuleID, r.Environment)
+		}
+		if r.Action != "invoke" {
+			return fmt.Errorf("approval rule %q: action must be 'invoke' (got %q)", r.RuleID, r.Action)
+		}
+		if r.Definition != "current" {
+			return fmt.Errorf("approval rule %q: definition must be 'current' (got %q)", r.RuleID, r.Definition)
+		}
+		if len(r.Validity) > 16 {
+			return fmt.Errorf("approval rule %q: validity exceeds 16 characters", r.RuleID)
+		}
 		if _, err := ParseDuration(r.Validity); err != nil {
 			return fmt.Errorf("approval rule %q validity: %w", r.RuleID, err)
 		}
 		if r.Decision != "authenticated_human" && r.Decision != "trusted_waiver" {
 			return fmt.Errorf("approval rule %q: invalid decision %q", r.RuleID, r.Decision)
 		}
-		if r.Decision == "authenticated_human" && len(r.DeciderPrincipalClasses) == 0 {
-			return fmt.Errorf("approval rule %q: decider_principal_classes required for authenticated_human", r.RuleID)
+		if r.Decision == "authenticated_human" {
+			if err := validateUniqueStrings("decider_principal_classes", r.DeciderPrincipalClasses, 1, 32, func(s string) error {
+				if !envNameRe.MatchString(s) {
+					return fmt.Errorf("invalid principal_class %q", s)
+				}
+				return nil
+			}); err != nil {
+				return fmt.Errorf("approval rule %q: %w", r.RuleID, err)
+			}
 		}
 		if r.Decision == "trusted_waiver" && (len(r.DeciderPrincipalClasses) > 0 || r.SelfApproval) {
 			return fmt.Errorf("approval rule %q: trusted_waiver forbids decider_principal_classes and self_approval", r.RuleID)
@@ -1396,6 +1716,50 @@ func (r *Resolved) GraphConfigurationDigest(reachableGraphs, reachableTools, rea
 	}
 	d, _, err := canon.DigestJSON(proj)
 	return d, err
+}
+
+// AdapterTimeoutForTool returns the configured per-tool adapter timeout in milliseconds, if any.
+// toolID has the form "<app>/tool/<namespace>/<name>/v<major>", while adapter keys use "<namespace>/<name>/v<major>".
+func (r *Resolved) AdapterTimeoutForTool(toolID string) (int64, bool) {
+	if r == nil || len(r.Application.Adapters) == 0 {
+		return 0, false
+	}
+	idx := strings.Index(toolID, "/tool/")
+	if idx < 0 {
+		return 0, false
+	}
+	key := toolID[idx+len("/tool/"):]
+	candidates := []string{key}
+	if strings.Contains(key, "-") {
+		candidates = append(candidates, strings.ReplaceAll(key, "-", "_"))
+	}
+	if strings.Contains(key, "_") {
+		candidates = append(candidates, strings.ReplaceAll(key, "_", "-"))
+	}
+	for _, k := range candidates {
+		if ad, ok := r.Application.Adapters[k]; ok && ad.Timeout != "" {
+			if ms, err := ParseDuration(ad.Timeout); err == nil && ms > 0 {
+				return ms, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// ResolveRuntimeLimit combines a graph's base-compiled limit with the active environment/env-var limit.
+// If the graph inherited the base application limit, the environment limit applies; if the graph tightened
+// the limit via flow.Limits, the stricter of the graph limit and environment limit wins.
+func ResolveRuntimeLimit(compiled, base, active int64) int64 {
+	if active <= 0 {
+		return compiled
+	}
+	if base > 0 && compiled == base {
+		return active
+	}
+	if compiled > 0 && compiled < active {
+		return compiled
+	}
+	return active
 }
 
 // SortedKeys returns map keys in ascending Unicode code-point order.

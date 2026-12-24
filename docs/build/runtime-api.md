@@ -69,7 +69,7 @@ Here is how idempotency behaves:
 
 1. Before accepting, Wayfoundry validates the target `graph_id`, `Input` schema, caller authorization, effective resource limits, build compatibility, and storage health.
 2. Only after the start intent and `run.created` event commit to the configured durability boundary (memory for `L1`, SQLite WAL for `L2`) does `StartRun` return `accepted_sequence: 1`.
-3. If a pre-commit check fails, the client gets a clear rejection (`CONTRACT_VALIDATION_FAILED`, `authorization_denied`, etc.).
+3. If a pre-commit check fails, the client gets a clear rejection (`INPUT_CONTRACT_VIOLATION`, `authorization_denied`, etc.).
 4. If the transport or storage connection drops in the narrow window where commit cannot be proved, the runtime surfaces an explicit **`acceptance_unknown`** error with a `correlation_id`. The caller can safely inspect or retry with the **exact same `idempotency_key`**.
 
 ---
@@ -93,17 +93,32 @@ Wayfoundry returns ordered events together with an explicit boundary marker so c
 
 A standard client lifecycle holds only `run_id` and its last event `sequence`:
 
-```text
-StartRun(graph_id, input, principal, idempotency_key)
-  -> workflow_id, run_id, accepted_sequence
+```go
+reg, err := wayfoundrygen.Registry(wayfoundrygen.Adapters{}, wayfoundrygen.Providers{})
+if err != nil {
+	return err
+}
+rt, err := runtime.Open(runtime.OpenOptions{
+	RepoRoot:        ".",
+	Environment:     "production",
+	Registry:        reg,
+	ContractSchemas: wayfoundrygen.ContractSchemas,
+	PromptTemplates: wayfoundrygen.PromptTemplates,
+})
+if err != nil {
+	return err
+}
+defer rt.Shutdown(ctx)
 
-StreamEvents(run_id, after_sequence)
-  -> ordered events, current_end marker, or retention_lost notice
-
-ListReadyApprovals(principal)
-DecideApproval(approval_id, proposal_digest, decision, principal, idempotency_key)
-GetRun(run_id)
-  -> current run summary
+resp, err := rt.StartRun(ctx, runtime.StartRunRequest{
+	GraphID:        "acme/orchestrator/issue-triage/v1",
+	InputJSON:      inputBytes,
+	Principal:      runtime.Principal{PrincipalID: "user:ada", PrincipalClass: "operator", AuthenticationMethod: "oidc", Assurance: "high"},
+	IdempotencyKey: "start-ISSUE-1042",
+	Wait:           true,
+})
+rec, err := rt.GetRun(resp.RunID)        // takes runID only
+events, err := rt.StreamEvents(resp.RunID, 0)
 ```
 
 ### 5.1 API Conformance Vector
