@@ -79,6 +79,7 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 		activeNodes:     make(map[string]map[string]bool),
 		doneNodes:       make(map[string]map[string]bool),
 		nodeAttempts:    make(map[string]store.NodeAttemptSnap),
+		nodeCause:       make(map[string]string),
 		readyWork:       make(map[string]store.ReadyWorkItem),
 		attemptCounts:   make(map[string]int64),
 		loopVisits:      make(map[string]int64),
@@ -468,6 +469,12 @@ func (e *Engine) executeGraphInstance(
 					return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
 						Status:  "failed",
 						Failure: &cap.FailureData{Kind: "validation", Code: "STATE_INVALID", Message: err.Error()},
+					}), nil, nil
+				}
+				if err := e.validateContract(graphRec.StateSchema, canonState); err != nil {
+					return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
+						Status:  "failed",
+						Failure: &cap.FailureData{Kind: "validation", Code: "STATE_SCHEMA_FAILED", Message: err.Error()},
 					}), nil, nil
 				}
 				stateJSON = canonState
@@ -898,7 +905,7 @@ func (e *Engine) executeSingleNode(
 			InputStateDigest: canon.DigestBytes(inputOrStateJSON),
 		}
 
-		seqR, causeR := rs.nextSeqLocked()
+		seqR, causeR := rs.nextSeqForNodeLocked(nodeAttemptID)
 		evRID := e.uuids.NewUUIDv7()
 		readyEv := store.EventEnvelope{
 			SchemaVersion: wayfoundry.SpecVersion,
@@ -920,9 +927,9 @@ func (e *Engine) executeSingleNode(
 			CorrelationID:    rs.run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 		}
-		rs.run.LastEventID = evRID
+		rs.recordNodeEventLocked(nodeAttemptID, evRID)
 
-		seqS, causeS := rs.nextSeqLocked()
+		seqS, causeS := rs.nextSeqForNodeLocked(nodeAttemptID)
 		evSID := e.uuids.NewUUIDv7()
 		startEv := store.EventEnvelope{
 			SchemaVersion: wayfoundry.SpecVersion,
@@ -944,7 +951,7 @@ func (e *Engine) executeSingleNode(
 			CorrelationID:    rs.run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 		}
-		rs.run.LastEventID = evSID
+		rs.recordNodeEventLocked(nodeAttemptID, evSID)
 		runSnap := rs.run
 		err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, startEv}, nil)
 		rs.mu.Unlock()
@@ -1118,7 +1125,7 @@ func (e *Engine) executeSingleNode(
 	// Emit node.completed (WF-PERSIST-018)
 	doneNow := canon.FormatTimestamp(e.clock.Now().UTC())
 	rs.mu.Lock()
-	seq, cause := rs.nextSeqLocked()
+	seq, cause := rs.nextSeqForNodeLocked(nodeAttemptID)
 	evID := e.uuids.NewUUIDv7()
 	compData := map[string]any{"status": result.Status}
 	if result.Route != "" {
@@ -1151,7 +1158,7 @@ func (e *Engine) executeSingleNode(
 		CorrelationID:    rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	rs.run.LastEventID = evID
+	rs.recordNodeEventLocked(nodeAttemptID, evID)
 	if rs.doneNodes[graphInstID] == nil {
 		rs.doneNodes[graphInstID] = map[string]bool{}
 	}
@@ -1444,6 +1451,21 @@ func (e *Engine) executeParallelRegion(
 	if isResume && resumeCP != nil {
 		var ops []store.OperationRecord
 		opsLoaded := false
+		rs.mu.Lock()
+		forkCauseID := rs.run.LastEventID
+		for i := range pgRec.BranchEntryNodes {
+			if settled[i] {
+				continue
+			}
+			if resumeAttemptIDs[i] == "" {
+				resumeAttemptIDs[i] = e.uuids.NewUUIDv7()
+			}
+			if forkCauseID != "" {
+				rs.nodeCause[resumeAttemptIDs[i]] = forkCauseID
+			}
+		}
+		rs.mu.Unlock()
+
 		for i, branchNodeID := range pgRec.BranchEntryNodes {
 			var matched *store.NodeAttemptSnap
 			for j := range resumeCP.Scheduler.NodeAttempts {
@@ -1495,6 +1517,21 @@ func (e *Engine) executeParallelRegion(
 	var errList []error
 	var mu sync.Mutex
 	var wg sync.WaitGroup
+
+	rs.mu.Lock()
+	forkCauseID := rs.run.LastEventID
+	for i := range pgRec.BranchEntryNodes {
+		if settled[i] {
+			continue
+		}
+		if resumeAttemptIDs[i] == "" {
+			resumeAttemptIDs[i] = e.uuids.NewUUIDv7()
+		}
+		if forkCauseID != "" {
+			rs.nodeCause[resumeAttemptIDs[i]] = forkCauseID
+		}
+	}
+	rs.mu.Unlock()
 
 	for i, branchNodeID := range pgRec.BranchEntryNodes {
 		if settled[i] {
@@ -1734,6 +1771,21 @@ func (e *Engine) executeCollectionRegion(
 		if resumeCP != nil {
 			var ops []store.OperationRecord
 			opsLoaded := false
+			rs.mu.Lock()
+			colForkCauseID := rs.run.LastEventID
+			for i := range items {
+				if settled[i] {
+					continue
+				}
+				if resumeItemAttemptIDs[i] == "" {
+					resumeItemAttemptIDs[i] = e.uuids.NewUUIDv7()
+				}
+				if colForkCauseID != "" {
+					rs.nodeCause[resumeItemAttemptIDs[i]] = colForkCauseID
+				}
+			}
+			rs.mu.Unlock()
+
 			for i := range items {
 				var matched *store.NodeAttemptSnap
 				for j := range resumeCP.Scheduler.NodeAttempts {
@@ -1776,6 +1828,21 @@ func (e *Engine) executeCollectionRegion(
 		var wg sync.WaitGroup
 		var pausedList []*errApprovalPaused
 		var errList []error
+
+		rs.mu.Lock()
+		colForkCauseID := rs.run.LastEventID
+		for i := range items {
+			if settled[i] {
+				continue
+			}
+			if resumeItemAttemptIDs[i] == "" {
+				resumeItemAttemptIDs[i] = e.uuids.NewUUIDv7()
+			}
+			if colForkCauseID != "" {
+				rs.nodeCause[resumeItemAttemptIDs[i]] = colForkCauseID
+			}
+		}
+		rs.mu.Unlock()
 
 		for i := range items {
 			if settled[i] {
@@ -1830,7 +1897,7 @@ func (e *Engine) executeCollectionRegion(
 						DeadlineAt:       &dlCopy,
 						InputStateDigest: baseDigest,
 					}
-					seqR, causeR := rs.nextSeqLocked()
+					seqR, causeR := rs.nextSeqForNodeLocked(attemptID)
 					evRID := e.uuids.NewUUIDv7()
 					readyEv := store.EventEnvelope{
 						SchemaVersion:    wayfoundry.SpecVersion,
@@ -1846,8 +1913,8 @@ func (e *Engine) executeCollectionRegion(
 						CorrelationID:    rs.run.CorrelationID,
 						Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 					}
-					rs.run.LastEventID = evRID
-					seqS, causeS := rs.nextSeqLocked()
+					rs.recordNodeEventLocked(attemptID, evRID)
+					seqS, causeS := rs.nextSeqForNodeLocked(attemptID)
 					evSID := e.uuids.NewUUIDv7()
 					startEv := store.EventEnvelope{
 						SchemaVersion:    wayfoundry.SpecVersion,
@@ -1863,7 +1930,7 @@ func (e *Engine) executeCollectionRegion(
 						CorrelationID:    rs.run.CorrelationID,
 						Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 					}
-					rs.run.LastEventID = evSID
+					rs.recordNodeEventLocked(attemptID, evSID)
 					runSnap := rs.run
 					serr := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, startEv}, nil)
 					rs.mu.Unlock()
@@ -1929,7 +1996,7 @@ func (e *Engine) executeCollectionRegion(
 
 				doneNow := canon.FormatTimestamp(e.clock.Now().UTC())
 				rs.mu.Lock()
-				seqC, causeC := rs.nextSeqLocked()
+				seqC, causeC := rs.nextSeqForNodeLocked(attemptID)
 				evCID := e.uuids.NewUUIDv7()
 				compData := map[string]any{"status": res.Status}
 				if res.Failure != nil {
@@ -1950,7 +2017,7 @@ func (e *Engine) executeCollectionRegion(
 					CorrelationID:    rs.run.CorrelationID,
 					Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 				}
-				rs.run.LastEventID = evCID
+				rs.recordNodeEventLocked(attemptID, evCID)
 				if na, ok := rs.nodeAttempts[attemptID]; ok {
 					na.Status = res.Status
 					na.CompletedAt = doneNow
@@ -2030,12 +2097,33 @@ func (e *Engine) executeJoinNode(
 	attemptID := e.uuids.NewUUIDv7()
 	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
 	rs.mu.Lock()
+	if e.clock.Now().UTC().After(rs.deadline) {
+		rs.mu.Unlock()
+		return nil, graphOutcome{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted"}}, nil, nil
+	}
 	if rs.run.BudgetUsed.TransitionsUsed >= rs.run.Limits.Transitions {
 		rs.mu.Unlock()
 		return nil, graphOutcome{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "TRANSITIONS_EXHAUSTED", Message: "transition budget exhausted"}}, nil, nil
 	}
 	rs.run.BudgetUsed.TransitionsUsed++
-	seq1, cause1 := rs.nextSeqLocked()
+	seqR, causeR := rs.nextSeqForNodeLocked(attemptID)
+	evRID := e.uuids.NewUUIDv7()
+	readyEv := store.EventEnvelope{
+		SchemaVersion:    wayfoundry.SpecVersion,
+		EventID:          evRID,
+		RunID:            rs.run.RunID,
+		Sequence:         seqR,
+		OccurredAt:       nowStr,
+		Type:             "node.ready",
+		Subject:          store.EventSubject{Kind: "node", ID: joinNode.NodeID},
+		Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: joinNode.NodeID, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
+		Data:             map[string]any{"status": "ready"},
+		CausationEventID: causeR,
+		CorrelationID:    rs.run.CorrelationID,
+		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+	}
+	rs.recordNodeEventLocked(attemptID, evRID)
+	seq1, cause1 := rs.nextSeqForNodeLocked(attemptID)
 	ev1ID := e.uuids.NewUUIDv7()
 	ev1 := store.EventEnvelope{
 		SchemaVersion:    wayfoundry.SpecVersion,
@@ -2051,10 +2139,12 @@ func (e *Engine) executeJoinNode(
 		CorrelationID:    rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	rs.run.LastEventID = ev1ID
+	rs.recordNodeEventLocked(attemptID, ev1ID)
 	runSnap := rs.run
 	rs.mu.Unlock()
-	_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev1}, nil)
+	if err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, ev1}, nil); err != nil {
+		return nil, graphOutcome{}, nil, err
+	}
 
 	jctx := &nodeCtx{
 		ctx: ctx, eng: e, rs: rs, graphRec: graphRec, nodeRec: joinNode,
@@ -2070,7 +2160,7 @@ func (e *Engine) executeJoinNode(
 
 	doneNow := canon.FormatTimestamp(e.clock.Now().UTC())
 	rs.mu.Lock()
-	seq2, cause2 := rs.nextSeqLocked()
+	seq2, cause2 := rs.nextSeqForNodeLocked(attemptID)
 	ev2ID := e.uuids.NewUUIDv7()
 	compData := map[string]any{"status": res.Status}
 	if res.Failure != nil {

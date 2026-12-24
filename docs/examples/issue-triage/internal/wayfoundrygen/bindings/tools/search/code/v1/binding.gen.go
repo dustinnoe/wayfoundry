@@ -9,5 +9,6 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type Hit = implementation.Hit
 
 var V1 tool.Ref[Input, Output] = generated.ToolReference[Input, Output]("acme/tool/search/code/v1")

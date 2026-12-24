@@ -116,6 +116,12 @@ func New(opts Options) (*Engine, error) {
 	if err := m.Validate(); err != nil {
 		return nil, fmt.Errorf("WF-CONFORMANCE-005: %w", err)
 	}
+	// Verify manifest internal definition digest integrity (WF-COMPILER-012)
+	if m.DefinitionDigest != "" {
+		if computed, derr := m.ComputeDefinitionDigest(); derr == nil && computed != m.DefinitionDigest {
+			return nil, fmt.Errorf("WF-COMPILER-012: manifest definition_digest %s does not match computed %s", m.DefinitionDigest, computed)
+		}
+	}
 	// Verify registry definition digest matches manifest (WF-GRAPH-003, WF-COMPILER-011..012)
 	if opts.Registry.DefinitionDigest != "" && opts.Registry.DefinitionDigest != m.DefinitionDigest {
 		return nil, fmt.Errorf("WF-CONFORMANCE-005: registry definition_digest %s disagrees with manifest %s",
@@ -283,9 +289,18 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 		}
 	}
 
+	effLimits := manifest.GraphLimits{
+		WallClockMS: config.ResolveRuntimeLimit(graphRec.Limits.WallClockMS, e.cfg.BaseLimits.WallClockMS, e.cfg.Limits.WallClockMS),
+		Transitions: config.ResolveRuntimeLimit(graphRec.Limits.Transitions, e.cfg.BaseLimits.Transitions, e.cfg.Limits.Transitions),
+		ModelCalls:  config.ResolveRuntimeLimit(graphRec.Limits.ModelCalls, e.cfg.BaseLimits.ModelCalls, e.cfg.Limits.ModelCalls),
+		ToolCalls:   config.ResolveRuntimeLimit(graphRec.Limits.ToolCalls, e.cfg.BaseLimits.ToolCalls, e.cfg.Limits.ToolCalls),
+		Retries:     config.ResolveRuntimeLimit(graphRec.Limits.Retries, e.cfg.BaseLimits.Retries, e.cfg.Limits.Retries),
+		Concurrency: config.ResolveRuntimeLimit(graphRec.Limits.Concurrency, e.cfg.BaseLimits.Concurrency, e.cfg.Limits.Concurrency),
+	}
+
 	now := e.clock.Now().UTC()
 	nowStr := canon.FormatTimestamp(now)
-	deadlineStr := canon.FormatTimestamp(now.Add(time.Duration(graphRec.Limits.WallClockMS) * time.Millisecond))
+	deadlineStr := canon.FormatTimestamp(now.Add(time.Duration(effLimits.WallClockMS) * time.Millisecond))
 
 	workflowID := e.uuids.NewUUIDv7()
 	runID := e.uuids.NewUUIDv7()
@@ -339,7 +354,7 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 		Principal:                req.Principal,
 		CorrelationID:            corrPtr,
 		InputJSON:                canonInput,
-		Limits:                   graphRec.Limits,
+		Limits:                   effLimits,
 		AttemptNumber:            1,
 		AttemptID:                attemptID,
 		OwnerEpoch:               e.store.OwnerEpoch(),
@@ -726,6 +741,14 @@ func (e *Engine) DecideApproval(ctx context.Context, req DecideApprovalRequest) 
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
 
+	if req.ResumeNow {
+		if compatErr := e.checkRunCompatibility(run); compatErr != nil {
+			return store.ApprovalRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "incompatible_definition", Code: "INCOMPATIBLE_DEFINITION", Message: compatErr.Error()},
+				EntityID: ap.RunID,
+			}
+		}
+	}
 	if err := e.triggerFault("before_approval_decide"); err != nil {
 		return store.ApprovalRecord{}, err
 	}

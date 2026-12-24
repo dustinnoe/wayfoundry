@@ -9,5 +9,6 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type UserSummary = implementation.UserSummary
 
 var V1 tool.Ref[Input, Output] = generated.ToolReference[Input, Output]("simops/tool/slack/read-channel/v1")

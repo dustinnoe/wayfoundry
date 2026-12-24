@@ -136,7 +136,7 @@ In `L1` mode, checkpointing is fixed to `none` and resume policy is `restart_onl
 - **Incompatible code or config change:** Resume rejects the digest mismatch cleanly instead of loading old state into incompatible Go structs.
 - **Corrupt or missing disk files:** Startup verifies the SQLite schema, WAL integrity, artifact directory, `last_event_id`, and `snapshot_digest`, halting cleanly before scheduling work if damage is detected.
 - **Stale worker process:** Fenced by owner epoch before any stale write or late adapter response can overwrite committed history.
-- **Expired wall-clock deadline:** Remember that absolute run deadlines continue ticking while a run is paused in `waiting_approval` or suspended during downtime.
+- **Expired wall-clock deadline:** Remember that absolute run deadlines continue ticking while a run is paused in `waiting_approval` or suspended during downtime (`WF-RECOVERY-012`). Ensure `limits.wall_clock` exceeds your approval validity window (the compiler warns when `approval.validity > limits.wall_clock`). In deterministic tests using `--fixed-clock` on `wayfoundry run`, pass the matching `--fixed-clock` to `wayfoundry approvals approve|reject` and `wayfoundry resume` as well.
 
 ---
 

@@ -8,8 +8,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry"
@@ -28,6 +30,26 @@ var (
 	Commit    = "none"
 	BuildDate = "unknown"
 )
+
+func init() {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		if Version == "dev" && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+			Version = bi.Main.Version
+		}
+		for _, s := range bi.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				if Commit == "none" && s.Value != "" {
+					Commit = s.Value
+				}
+			case "vcs.time":
+				if BuildDate == "unknown" && s.Value != "" {
+					BuildDate = s.Value
+				}
+			}
+		}
+	}
+}
 
 // Exit codes per WF-CLI-002.
 const (
@@ -54,17 +76,7 @@ func run(args []string) int {
 
 	switch cmd {
 	case "version":
-		return writeJSON(map[string]any{
-			"name":                 "wayfoundry",
-			"version":              Version,
-			"commit":               Commit,
-			"build_date":           BuildDate,
-			"profile_identity":     wayfoundry.ProfileIdentity,
-			"runtime_spec_version": wayfoundry.SpecVersion,
-			"core_spec_version":    wayfoundry.CoreSpecVersion,
-			"core_source_commit":   wayfoundry.CoreSourceCommit,
-			"go_version":           runtime.Version(),
-		})
+		return cmdVersion(rest)
 	case "new":
 		return cmdNew(rest)
 	case "generate":
@@ -112,38 +124,80 @@ Usage:
 
 Commands:
   new APP_ID PATH [--pretend] [--module PATH]
-  generate graph CATEGORY NAME --major N [--pretend] [--force]
-  generate tool NAMESPACE NAME --effect EFFECT --major N [--pretend] [--force]
-  destroy DEFINITION_DIR [--pretend] [--yes]
+  generate graph CATEGORY NAME [--repo PATH] [--major N] [--pretend] [--force]
+  generate tool NAMESPACE NAME --effect EFFECT [--repo PATH] [--major N] [--pretend] [--force]
+  generate target NAME [--repo PATH] [--consistency strong|eventual] [--idempotency] [--pretend] [--force]
+  destroy DEFINITION_DIR [--repo PATH] [--pretend] [--yes]
   compile [--repo PATH] [--environment ENV] [--build-id ID]
   check [--repo PATH] [--environment ENV] [--release]
   manifest [--repo PATH] [--format json]
-  graph GRAPH_ID [--repo PATH] [--format json|dot|mermaid] [--run RUN_ID]
-  run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--acknowledge-l1-data-loss]
-  inspect RUN_ID [--repo PATH] [--format table|json]
-  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz]
-  events RUN_ID [--repo PATH] [--after SEQUENCE]
-  approvals list|show|approve|reject [--repo PATH]
-  resume RUN_ID [--repo PATH]
+  graph GRAPH_ID [--repo PATH] [--environment ENV] [--format json|dot|mermaid] [--run RUN_ID] [--allow-manifest-mismatch]
+  run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]
+  inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json]
+  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--allow-manifest-mismatch]
+  events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]
+  approvals list|show|approve|reject [--repo PATH] [--environment ENV]
+  resume RUN_ID [--repo PATH] [--environment ENV] [--events] [--fixed-clock RFC3339]
   worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]
   doctor [--repo PATH] [--environment ENV]
-  conformance [--repo PATH]
+  conformance [--repo PATH] [--environment ENV]
   version
 `, Version, wayfoundry.ProfileIdentity)
 }
 
+func cmdVersion(args []string) int {
+	fs := flag.NewFlagSet("version", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry version")
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
+		return ExitValidation
+	}
+	return writeJSON(map[string]any{
+		"name":                 "wayfoundry",
+		"version":              Version,
+		"commit":               Commit,
+		"build_date":           BuildDate,
+		"profile_identity":     wayfoundry.ProfileIdentity,
+		"runtime_spec_version": wayfoundry.SpecVersion,
+		"core_spec_version":    wayfoundry.CoreSpecVersion,
+		"core_source_commit":   wayfoundry.CoreSourceCommit,
+		"go_version":           runtime.Version(),
+	})
+}
+
 func cmdNew(args []string) int {
 	fs := flag.NewFlagSet("new", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	pretend := fs.Bool("pretend", false, "Emit plan without writing files")
 	mod := fs.String("module", "", "Go module path for go.mod")
-	if err := fs.Parse(args); err != nil {
-		return ExitValidation
-	}
-	if fs.NArg() < 2 {
+	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: wayfoundry new APP_ID PATH [--pretend] [--module PATH]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil {
 		return ExitValidation
 	}
-	plan, err := compiler.ScaffoldNewAppWithVersion(fs.Arg(0), fs.Arg(1), *mod, Version, *pretend)
+	if len(posArgs) != 2 {
+		fs.Usage()
+		return ExitValidation
+	}
+	plan, err := compiler.ScaffoldNewAppWithVersion(posArgs[0], posArgs[1], *mod, Version, *pretend)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
@@ -152,7 +206,11 @@ func cmdNew(args []string) int {
 }
 
 func cmdGenerate(args []string) int {
-	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry generate <graph|tool|target> ...")
+		return ExitValidation
+	}
+	if args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(os.Stderr, "usage: wayfoundry generate <graph|tool|target> ...")
 		return ExitSuccess
 	}
@@ -161,18 +219,28 @@ func cmdGenerate(args []string) int {
 	switch sub {
 	case "graph":
 		fs := flag.NewFlagSet("generate graph", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
 		repo := fs.String("repo", ".", "Repository root")
 		major := fs.Int("major", 1, "Major version (1..65535)")
 		pretend := fs.Bool("pretend", false, "Emit plan without writing")
 		force := fs.Bool("force", false, "Overwrite existing files with backup")
-		if err := fs.Parse(rest); err != nil {
+		fs.Usage = func() {
+			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate graph CATEGORY NAME [--repo PATH] [--major N] [--pretend] [--force]")
+			fs.PrintDefaults()
+		}
+		posArgs, helpReq, err := parseFlexibleFlags(fs, rest)
+		if helpReq {
+			fs.Usage()
+			return ExitSuccess
+		}
+		if err != nil {
 			return ExitValidation
 		}
-		if fs.NArg() < 2 {
-			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate graph CATEGORY NAME --major N [--pretend]")
+		if len(posArgs) != 2 {
+			fs.Usage()
 			return ExitValidation
 		}
-		plan, err := compiler.ScaffoldGraph(*repo, fs.Arg(0), fs.Arg(1), *major, *pretend, *force)
+		plan, err := compiler.ScaffoldGraph(*repo, posArgs[0], posArgs[1], *major, *pretend, *force)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
@@ -181,19 +249,29 @@ func cmdGenerate(args []string) int {
 
 	case "tool":
 		fs := flag.NewFlagSet("generate tool", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
 		repo := fs.String("repo", ".", "Repository root")
 		effect := fs.String("effect", "", "Tool effect: pure|read|write|communicate|destroy")
 		major := fs.Int("major", 1, "Major version (1..65535)")
 		pretend := fs.Bool("pretend", false, "Emit plan without writing")
 		force := fs.Bool("force", false, "Overwrite existing files with backup")
-		if err := fs.Parse(rest); err != nil {
+		fs.Usage = func() {
+			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate tool NAMESPACE NAME --effect EFFECT [--repo PATH] [--major N] [--pretend] [--force]")
+			fs.PrintDefaults()
+		}
+		posArgs, helpReq, err := parseFlexibleFlags(fs, rest)
+		if helpReq {
+			fs.Usage()
+			return ExitSuccess
+		}
+		if err != nil {
 			return ExitValidation
 		}
-		if fs.NArg() < 2 || *effect == "" {
-			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate tool NAMESPACE NAME --effect EFFECT --major N [--pretend]")
+		if len(posArgs) != 2 || *effect == "" {
+			fs.Usage()
 			return ExitValidation
 		}
-		plan, err := compiler.ScaffoldTool(*repo, fs.Arg(0), fs.Arg(1), *effect, *major, *pretend, *force)
+		plan, err := compiler.ScaffoldTool(*repo, posArgs[0], posArgs[1], *effect, *major, *pretend, *force)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
@@ -202,19 +280,29 @@ func cmdGenerate(args []string) int {
 
 	case "target":
 		fs := flag.NewFlagSet("generate target", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
 		repo := fs.String("repo", ".", "Repository root")
 		consistency := fs.String("consistency", "strong", "Consistency model: strong|eventual")
 		idempotency := fs.Bool("idempotency", false, "Whether the external system supports idempotency keys")
 		pretend := fs.Bool("pretend", false, "Emit plan without writing")
 		force := fs.Bool("force", false, "Overwrite existing files with backup")
-		if err := fs.Parse(rest); err != nil {
+		fs.Usage = func() {
+			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate target NAME [--repo PATH] [--consistency strong|eventual] [--idempotency] [--pretend] [--force]")
+			fs.PrintDefaults()
+		}
+		posArgs, helpReq, err := parseFlexibleFlags(fs, rest)
+		if helpReq {
+			fs.Usage()
+			return ExitSuccess
+		}
+		if err != nil {
 			return ExitValidation
 		}
-		if fs.NArg() < 1 {
-			fmt.Fprintln(os.Stderr, "usage: wayfoundry generate target NAME [--consistency strong|eventual] [--idempotency] [--pretend]")
+		if len(posArgs) != 1 {
+			fs.Usage()
 			return ExitValidation
 		}
-		plan, err := compiler.ScaffoldTarget(*repo, fs.Arg(0), *consistency, *idempotency, *pretend, *force)
+		plan, err := compiler.ScaffoldTarget(*repo, posArgs[0], *consistency, *idempotency, *pretend, *force)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
@@ -229,17 +317,27 @@ func cmdGenerate(args []string) int {
 
 func cmdDestroy(args []string) int {
 	fs := flag.NewFlagSet("destroy", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	pretend := fs.Bool("pretend", false, "Show reversible removal plan")
 	yes := fs.Bool("yes", false, "Confirm non-interactive quarantine removal")
-	if err := fs.Parse(args); err != nil {
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry destroy DEFINITION_DIR [--repo PATH] [--pretend] [--yes]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil {
 		return ExitValidation
 	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry destroy REL_DEF_DIR [--pretend] [--yes]")
+	if len(posArgs) != 1 {
+		fs.Usage()
 		return ExitValidation
 	}
-	plan, err := compiler.DestroyDefinition(*repo, fs.Arg(0), *pretend, *yes)
+	plan, err := compiler.DestroyDefinition(*repo, posArgs[0], *pretend, *yes)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
@@ -249,10 +347,24 @@ func cmdDestroy(args []string) int {
 
 func cmdCompile(args []string) int {
 	fs := flag.NewFlagSet("compile", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Target environment")
 	buildID := fs.String("build-id", "", "Optional release build ID")
-	if err := fs.Parse(args); err != nil {
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry compile [--repo PATH] [--environment ENV] [--build-id ID]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
 		return ExitValidation
 	}
 	// Ensure first-time bindings exist so package loading resolves cleanly
@@ -283,10 +395,24 @@ func cmdCompile(args []string) int {
 
 func cmdCheck(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Target environment")
 	release := fs.Bool("release", false, "Enforce release boundary checks")
-	if err := fs.Parse(args); err != nil {
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry check [--repo PATH] [--environment ENV] [--release]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
 		return ExitValidation
 	}
 	unit, stale, err := compiler.Check(compiler.CompileOptions{
@@ -314,9 +440,23 @@ func cmdCheck(args []string) int {
 
 func cmdManifest(args []string) int {
 	fs := flag.NewFlagSet("manifest", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	format := fs.String("format", "json", "Output format (json)")
-	if err := fs.Parse(args); err != nil {
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry manifest [--repo PATH] [--format json]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
 		return ExitValidation
 	}
 	if *format != "json" {
@@ -342,18 +482,29 @@ func cmdManifest(args []string) int {
 
 func cmdGraph(args []string) int {
 	fs := flag.NewFlagSet("graph", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	format := fs.String("format", "mermaid", "Output format: json|dot|mermaid")
 	runID := fs.String("run", "", "Optional run ID for execution overlay")
 	env := fs.String("environment", "", "Environment for store lookup")
-	if err := fs.Parse(args); err != nil {
+	allowMismatch := fs.Bool("allow-manifest-mismatch", false, "Allow overlaying a historical run whose definition_digest differs from current manifest")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry graph GRAPH_ID [--repo PATH] [--environment ENV] [--format json|dot|mermaid] [--run RUN_ID] [--allow-manifest-mismatch]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil {
 		return ExitValidation
 	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry graph GRAPH_ID [--format json|dot|mermaid] [--run RUN_ID]")
+	if len(posArgs) != 1 {
+		fs.Usage()
 		return ExitValidation
 	}
-	graphID := fs.Arg(0)
+	graphID := posArgs[0]
 	mPath := filepath.Join(*repo, "internal", "wayfoundrygen", "manifest.gen.json")
 	raw, err := os.ReadFile(mPath)
 	if err != nil {
@@ -378,6 +529,16 @@ func cmdGraph(args []string) int {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
+		}
+		if !*allowMismatch {
+			if rRec.GraphID != graphID {
+				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: run %s belongs to graph %q, not %q (pass --allow-manifest-mismatch to override)\n", rRec.RunID, rRec.GraphID, graphID)
+				return ExitCompatibility
+			}
+			if rRec.DefinitionDigest != "" && m.DefinitionDigest != "" && rRec.DefinitionDigest != m.DefinitionDigest {
+				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: manifest definition_digest mismatch (run=%s, current=%s); recompile matching version or pass --allow-manifest-mismatch\n", rRec.DefinitionDigest, m.DefinitionDigest)
+				return ExitCompatibility
+			}
 		}
 		evs, _ := st.ListEvents(*runID, 0)
 		apps, _ := st.ListApprovals(*runID, false)
@@ -421,19 +582,28 @@ func cmdGraph(args []string) int {
 
 func cmdInspect(args []string) int {
 	fs := flag.NewFlagSet("inspect", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
 	format := fs.String("format", "json", "Output format: json|table")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json]")
+		fs.PrintDefaults()
+	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
 	if helpReq {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry inspect RUN_ID [--repo PATH] [--format table|json]")
+		fs.Usage()
 		return ExitSuccess
 	}
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) < 1 {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry inspect RUN_ID [--repo PATH] [--format table|json]")
+	if len(posArgs) != 1 {
+		fs.Usage()
+		return ExitValidation
+	}
+	if *format != "json" && *format != "table" {
+		fmt.Fprintf(os.Stderr, "unsupported inspect format %q (expected json or table)\n", *format)
 		return ExitValidation
 	}
 	runID := posArgs[0]
@@ -467,19 +637,28 @@ func cmdInspect(args []string) int {
 
 func cmdEvents(args []string) int {
 	fs := flag.NewFlagSet("events", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
 	after := fs.Int64("after", 0, "Return events with sequence > after")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]")
+		fs.PrintDefaults()
+	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
 	if helpReq {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry events RUN_ID [--repo PATH] [--after SEQUENCE]")
+		fs.Usage()
 		return ExitSuccess
 	}
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) < 1 {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry events RUN_ID [--repo PATH] [--after SEQUENCE]")
+	if len(posArgs) != 1 {
+		fs.Usage()
+		return ExitValidation
+	}
+	if *after < 0 {
+		fmt.Fprintf(os.Stderr, "invalid --after %d (must be >= 0)\n", *after)
 		return ExitValidation
 	}
 	st, err := openReadOnlyStore(*repo, *env)
@@ -493,11 +672,18 @@ func cmdEvents(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
+	if evs == nil {
+		evs = []store.EventEnvelope{}
+	}
 	return writeJSON(evs)
 }
 
 func cmdApprovals(args []string) int {
-	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry approvals <list|show|approve|reject> ...")
+		return ExitValidation
+	}
+	if args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(os.Stderr, "usage: wayfoundry approvals <list|show|approve|reject> ...")
 		return ExitSuccess
 	}
@@ -506,12 +692,17 @@ func cmdApprovals(args []string) int {
 		return cmdApprovalDecide(sub, args[1:])
 	}
 	fs := flag.NewFlagSet("approvals "+sub, flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
 	runID := fs.String("run", "", "Filter by run ID")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "usage: wayfoundry approvals %s [APPROVAL_ID] [--repo PATH] [--environment ENV] [--run RUN_ID]\n", sub)
+		fs.PrintDefaults()
+	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args[1:])
 	if helpReq {
-		fmt.Fprintf(os.Stderr, "usage: wayfoundry approvals %s [APPROVAL_ID] [--repo PATH] [--run RUN_ID]\n", sub)
+		fs.Usage()
 		return ExitSuccess
 	}
 	if err != nil {
@@ -519,6 +710,11 @@ func cmdApprovals(args []string) int {
 	}
 	switch sub {
 	case "list":
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+			return ExitValidation
+		}
 		st, err := openReadOnlyStore(*repo, *env)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -530,10 +726,13 @@ func cmdApprovals(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitInternal
 		}
+		if apps == nil {
+			apps = []store.ApprovalRecord{}
+		}
 		return writeJSON(apps)
 	case "show":
-		if len(posArgs) < 1 {
-			fmt.Fprintln(os.Stderr, "usage: wayfoundry approvals show APPROVAL_ID [--repo PATH]")
+		if len(posArgs) != 1 {
+			fmt.Fprintln(os.Stderr, "usage: wayfoundry approvals show APPROVAL_ID [--repo PATH] [--environment ENV]")
 			return ExitValidation
 		}
 		st, err := openReadOnlyStore(*repo, *env)
@@ -554,16 +753,66 @@ func cmdApprovals(args []string) int {
 	}
 }
 
+func detectLocalGoVersion() string {
+	out, err := exec.Command("go", "env", "GOVERSION").Output()
+	if err == nil {
+		if v := strings.TrimSpace(string(out)); v != "" {
+			return v
+		}
+	}
+	return runtime.Version()
+}
+
+func checkConfiguredSecrets(cfg *config.Resolved) []string {
+	var missing []string
+	check := func(field, ref string) {
+		if !strings.HasPrefix(ref, "secret://env/") {
+			return
+		}
+		envName := strings.TrimPrefix(ref, "secret://env/")
+		if strings.TrimSpace(os.Getenv(envName)) == "" {
+			missing = append(missing, fmt.Sprintf("%s references unset env var %s", field, envName))
+		}
+	}
+	if cfg.Storage != nil && cfg.Storage.Metadata.DSNSecret != "" {
+		check("storage.metadata.dsn_secret", cfg.Storage.Metadata.DSNSecret)
+	}
+	for k, ad := range cfg.Application.Adapters {
+		check("adapters."+k+".credential", ad.Credential)
+	}
+	for k, mp := range cfg.Application.ModelProviders {
+		check("model_providers."+k+".credential", mp.Credential)
+	}
+	return missing
+}
+
 func cmdDoctor(args []string) int {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
-	if err := fs.Parse(args); err != nil {
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry doctor [--repo PATH] [--environment ENV]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
 		return ExitValidation
 	}
+	toolchainGo := detectLocalGoVersion()
 	checks := map[string]any{
-		"profile_identity": wayfoundry.ProfileIdentity,
-		"go_version":       runtime.Version(),
+		"profile_identity":     wayfoundry.ProfileIdentity,
+		"go_version":           toolchainGo,
+		"cli_go_version":       runtime.Version(),
+		"toolchain_go_version": toolchainGo,
 	}
 	cfg, err := config.Load(config.LoadOptions{RepoRoot: *repo, Environment: *env})
 	if err != nil {
@@ -574,6 +823,9 @@ func cmdDoctor(args []string) int {
 	checks["config"] = "ok"
 	checks["durability"] = cfg.Durability
 	checks["configuration_digest"] = cfg.ConfigurationDigest
+	if missingSecrets := checkConfiguredSecrets(cfg); len(missingSecrets) > 0 {
+		checks["secret_warnings"] = missingSecrets
+	}
 
 	_, stale, cerr := compiler.Check(compiler.CompileOptions{RepoRoot: *repo, Environment: *env})
 	if cerr != nil {
@@ -593,14 +845,29 @@ func cmdDoctor(args []string) int {
 
 func cmdConformance(args []string) int {
 	fs := flag.NewFlagSet("conformance", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
-	if err := fs.Parse(args); err != nil {
+	env := fs.String("environment", "", "Environment")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry conformance [--repo PATH] [--environment ENV]")
+		fs.PrintDefaults()
+	}
+	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
+	if helpReq {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil || len(posArgs) > 0 {
+		if len(posArgs) > 0 {
+			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
+			fs.Usage()
+		}
 		return ExitValidation
 	}
-	unit, stale, err := compiler.Check(compiler.CompileOptions{RepoRoot: *repo})
+	unit, stale, err := compiler.Check(compiler.CompileOptions{RepoRoot: *repo, Environment: *env})
 	status := "passed"
 	code := ExitSuccess
-	var issues []string
+	issues := []string{}
 	if err != nil {
 		status = "failed"
 		code = ExitValidation
@@ -611,12 +878,15 @@ func cmdConformance(args []string) int {
 		code = ExitCompatibility
 		issues = append(issues, stale...)
 	}
+	toolchainGo := detectLocalGoVersion()
 	res := map[string]any{
 		"profile_identity":     wayfoundry.ProfileIdentity,
 		"runtime_spec_version": wayfoundry.SpecVersion,
 		"core_spec_version":    wayfoundry.CoreSpecVersion,
 		"core_source_commit":   wayfoundry.CoreSourceCommit,
-		"go_version":           runtime.Version(),
+		"go_version":           toolchainGo,
+		"cli_go_version":       runtime.Version(),
+		"toolchain_go_version": toolchainGo,
 		"status":               status,
 		"issues":               issues,
 	}

@@ -1110,15 +1110,28 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 					NodeID:        n.NodeID,
 					Source:        n.Source,
 					Message:       fmt.Sprintf("router %s must have exactly 1 default edge, got %d", n.NodeID, defCount),
-					Hint:          fmt.Sprintf("Add exactly one fallback edge with flow.Edge(%s, Fallback).Default().", NodeShortName(n.NodeID)),
+					Hint:          fmt.Sprintf("Add exactly one fallback edge with flow.Edge(%s, Fallback).Default().", NodeSymbolName(n.NodeID)),
 				})
 			}
 		}
 	}
 
-	// Validate loop bounds (WF-FLOW-006)
+	// Validate loop bounds and uniqueness (WF-FLOW-002, WF-FLOW-006)
 	loopHeaders := make(map[string]bool)
+	seenLoopIDs := make(map[string]bool)
+	seenLoopHeaders := make(map[string]string)
 	for _, l := range g.Loops {
+		if seenLoopIDs[l.LoopID] {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-002",
+				GraphID:       g.GraphID,
+				LoopID:        l.LoopID,
+				Source:        g.Source,
+				Message:       fmt.Sprintf("duplicate loop_id %q in graph %s", l.LoopID, g.GraphID),
+				Hint:          fmt.Sprintf("Give each flow.Loop(...) in %s a unique name.", g.GraphID),
+			})
+		}
+		seenLoopIDs[l.LoopID] = true
 		if l.MaxVisits < 1 || l.MaxVisits > 256 {
 			issues = append(issues, ValidationIssue{
 				RequirementID: "WF-FLOW-006",
@@ -1140,6 +1153,18 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 				Hint:          fmt.Sprintf("Point flow.Loop(%q).Header(...) to a node declared in graph %s.", l.LoopID, g.GraphID),
 			})
 		} else {
+			if prevLoop, dup := seenLoopHeaders[l.Header]; dup {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-FLOW-006",
+					GraphID:       g.GraphID,
+					LoopID:        l.LoopID,
+					NodeID:        l.Header,
+					Source:        g.Source,
+					Message:       fmt.Sprintf("loop %q and loop %q share the same header %s", prevLoop, l.LoopID, l.Header),
+					Hint:          fmt.Sprintf("Declare at most one flow.Loop per header node (%s).", NodeSymbolName(l.Header)),
+				})
+			}
+			seenLoopHeaders[l.Header] = l.LoopID
 			loopHeaders[l.Header] = true
 		}
 	}
@@ -1225,7 +1250,7 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 					EdgeID:        e.EdgeID,
 					Source:        fromNode.Source,
 					Message:       fmt.Sprintf("unbounded cycle detected involving %s -> %s in %s", u, e.To, g.GraphID),
-					Hint:          fmt.Sprintf("Declare a bounded loop with flow.Loop(\"retry_loop\").Header(%s).MaxVisits(N) or remove the cyclic edge %s -> %s.", NodeShortName(e.To), NodeShortName(u), NodeShortName(e.To)),
+					Hint:          fmt.Sprintf("Declare a bounded loop with flow.Loop(\"retry_loop\").Header(%s).MaxVisits(N) or remove the cyclic edge %s -> %s.", NodeSymbolName(e.To), NodeSymbolName(u), NodeSymbolName(e.To)),
 				})
 				continue
 			}
@@ -1269,6 +1294,26 @@ func NodeShortName(nodeID string) string {
 		return name
 	}
 	return nodeID
+}
+
+// NodeSymbolName converts a canonical node_id's snake_case name to its UpperCamelCase Go handler symbol.
+func NodeSymbolName(nodeID string) string {
+	short := NodeShortName(nodeID)
+	parts := strings.Split(short, "_")
+	var b strings.Builder
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		b.WriteString(strings.ToUpper(p[:1]))
+		if len(p) > 1 {
+			b.WriteString(p[1:])
+		}
+	}
+	if b.Len() == 0 {
+		return short
+	}
+	return b.String()
 }
 
 // MarshalPretty returns deterministic indented JSON for manifest.gen.json.

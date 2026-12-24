@@ -103,29 +103,33 @@ type CompiledUnit struct {
 
 // CompiledGraphMeta holds Go import/package info for code generation.
 type CompiledGraphMeta struct {
-	Record     manifest.GraphRecord
-	RelDir     string // e.g. app/tasks/triage_issue/v1
-	ImportPath string
-	PkgName    string
-	NameSeg    string // lower_snake e.g. triage_issue
-	CatDir     string // orchestrators | tasks | contexts
-	Major      int
-	BindingRel string // internal/wayfoundrygen/bindings/<catDir>/<name>/v<major>
-	BindingPkg string
+	Record                 manifest.GraphRecord
+	RelDir                 string // e.g. app/tasks/triage_issue/v1
+	ImportPath             string
+	PkgName                string
+	NameSeg                string // lower_snake e.g. triage_issue
+	CatDir                 string // orchestrators | tasks | contexts
+	Major                  int
+	BindingRel             string // internal/wayfoundrygen/bindings/<catDir>/<name>/v<major>
+	BindingPkg             string
+	ExportedContractTypes  []string
+	ExportedContractConsts []string
 }
 
 // CompiledToolMeta holds Go import/package info for code generation.
 type CompiledToolMeta struct {
-	Record     manifest.ToolRecord
-	RelDir     string // e.g. app/tools/github/create_issue/v1
-	ImportPath string
-	PkgName    string
-	Namespace  string // lower_snake
-	NameSeg    string // lower_snake
-	Major      int
-	HasAdapter bool
-	BindingRel string
-	BindingPkg string
+	Record                 manifest.ToolRecord
+	RelDir                 string // e.g. app/tools/github/create_issue/v1
+	ImportPath             string
+	PkgName                string
+	Namespace              string // lower_snake
+	NameSeg                string // lower_snake
+	Major                  int
+	HasAdapter             bool
+	BindingRel             string
+	BindingPkg             string
+	ExportedContractTypes  []string
+	ExportedContractConsts []string
 }
 
 // CompiledTargetMeta holds Go import/package info for a reusable external target.
@@ -189,6 +193,7 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 		return nil, fmt.Errorf("WF-GO-001: read go.mod: %w", err)
 	}
 
+	// Validate the target environment config (overlay, policies, WAYFOUNDRY_* env vars).
 	cfg, err := config.Load(config.LoadOptions{
 		RepoRoot:     absRoot,
 		Environment:  opts.Environment,
@@ -198,11 +203,22 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Load environment-agnostic base config for manifest.gen.json & codegen (WF-MANIFEST-011)
+	// so one committed internal/wayfoundrygen/ satisfies check --release across all environments.
+	baseCfg, err := config.Load(config.LoadOptions{
+		RepoRoot:   absRoot,
+		Durability: opts.Durability,
+		BaseOnly:   true,
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	c := &compilerState{
 		absRoot:         absRoot,
 		modPath:         modPath,
 		cfg:             cfg,
+		baseCfg:         baseCfg,
 		opts:            opts,
 		contractSchemas: make(map[string][]byte),
 		promptSources:   make(map[string]string),
@@ -246,8 +262,8 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 		RuntimeSpecVersion:  wayfoundry.SpecVersion,
 		CoreSpecVersion:     wayfoundry.CoreSpecVersion,
 		CoreSourceCommit:    wayfoundry.CoreSourceCommit,
-		ApplicationID:       cfg.Application.ApplicationID,
-		ConfigurationDigest: cfg.ConfigurationDigest,
+		ApplicationID:       baseCfg.Application.ApplicationID,
+		ConfigurationDigest: baseCfg.ConfigurationDigest,
 		BuildID:             opts.BuildID,
 		Graphs:              make([]manifest.GraphRecord, 0, len(c.graphs)),
 		Tools:               make([]manifest.ToolRecord, 0, len(c.tools)),
@@ -309,6 +325,7 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 	if opts.Release {
 		c.checkReleaseRequirements(m)
 	}
+	c.checkPolicyWarnings(m)
 
 	if c.hasErrors() {
 		return nil, c.buildError()
@@ -377,6 +394,7 @@ type compilerState struct {
 	absRoot         string
 	modPath         string
 	cfg             *config.Resolved
+	baseCfg         *config.Resolved
 	opts            CompileOptions
 	diags           []Diagnostic
 	discGraphs      []discoveredGraph
@@ -794,7 +812,14 @@ func (c *compilerState) loadAndAnalyze() error {
 	for _, p := range pkgs {
 		byImport[p.PkgPath] = p
 		for _, pe := range p.Errors {
-			c.addErr(p.PkgPath, 0, 0, 0, "", "WF-COMPILER-002", pe.Error())
+			msg := pe.Error()
+			hint := ""
+			if strings.Contains(msg, `invalid package name: ""`) ||
+				strings.Contains(msg, "missing go.sum entry") ||
+				strings.Contains(msg, "no required module provides package") {
+				hint = `Run "go mod tidy" inside the application repository to populate go.sum before running "wayfoundry compile".`
+			}
+			c.addErrWithHint(p.PkgPath, 0, 0, 0, "", "WF-COMPILER-002", msg, hint)
 		}
 	}
 	if c.hasErrors() {
@@ -882,6 +907,7 @@ func (c *compilerState) analyzeCorePackage(pkg *packages.Package, relDir string)
 				c.addErr(relFile, 0, 0, 0, "", "WF-CONVENTION-006", "mutable package-level var is forbidden in app/core")
 			}
 		}
+		c.checkForbiddenTimeCalls(file, pkg.TypesInfo, pkg.Fset, relFile, "")
 	}
 }
 
@@ -914,6 +940,11 @@ func (c *compilerState) analyzeTarget(pkg *packages.Package, fset *token.FileSet
 		for _, decl := range file.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "init" {
 				c.addErr(relFile, 0, 0, 0, dt.targetID, "WF-COMPILER-004", "init() is forbidden in target package")
+			}
+			if filepath.Base(pkg.CompiledGoFiles[i]) != "target.go" {
+				if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+					c.addErr(relFile, 0, fset.Position(gd.Pos()).Line, 1, dt.targetID, "WF-COMPILER-004", "mutable package-level var is forbidden in target package")
+				}
 			}
 		}
 	}
@@ -1166,20 +1197,24 @@ func (c *compilerState) parseTargetProfileOptions(
 
 func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, dt discoveredTool, targetMetaByImport map[string]CompiledTargetMeta) CompiledToolMeta {
 	bindingRel := fmt.Sprintf("internal/wayfoundrygen/bindings/tools/%s/%s/v%d", dt.namespace, dt.name, dt.major)
+	extraToolTypes, extraToolConsts := discoverContractExports(dt.absDir, dt.major)
 	meta := CompiledToolMeta{
-		RelDir:     dt.relDir,
-		ImportPath: pkg.PkgPath,
-		PkgName:    pkg.Name,
-		Namespace:  dt.namespace,
-		NameSeg:    dt.name,
-		Major:      dt.major,
-		BindingRel: bindingRel,
-		BindingPkg: pkg.Name,
+		RelDir:                 dt.relDir,
+		ImportPath:             pkg.PkgPath,
+		PkgName:                pkg.Name,
+		Namespace:              dt.namespace,
+		NameSeg:                dt.name,
+		Major:                  dt.major,
+		BindingRel:             bindingRel,
+		BindingPkg:             pkg.Name,
+		ExportedContractTypes:  extraToolTypes,
+		ExportedContractConsts: extraToolConsts,
 	}
 
 	// Check package-level restrictions (WF-COMPILER-004, WF-COMPILER-013)
 	for i, file := range pkg.Syntax {
 		relFile := c.toRelPath(pkg.CompiledGoFiles[i])
+		base := filepath.Base(pkg.CompiledGoFiles[i])
 		for _, imp := range file.Imports {
 			p := strings.Trim(imp.Path.Value, `"`)
 			if imp.Name != nil && imp.Name.Name == "_" {
@@ -1192,6 +1227,11 @@ func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, 
 		for _, decl := range file.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "init" {
 				c.addErr(relFile, 0, 0, 0, dt.toolID, "WF-COMPILER-004", "init() is forbidden in tool package")
+			}
+			if base != "tool.go" {
+				if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+					c.addErr(relFile, 0, fset.Position(gd.Pos()).Line, 1, dt.toolID, "WF-COMPILER-004", "mutable package-level var is forbidden in tool package")
+				}
 			}
 		}
 	}
@@ -1593,15 +1633,18 @@ func (c *compilerState) analyzeGraph(
 	graphIDByBindingImport map[string]string,
 ) CompiledGraphMeta {
 	bindingRel := fmt.Sprintf("internal/wayfoundrygen/bindings/%s/%s/v%d", dg.catDir, dg.name, dg.major)
+	extraGraphTypes, extraGraphConsts := discoverContractExports(dg.absDir, dg.major)
 	meta := CompiledGraphMeta{
-		RelDir:     dg.relDir,
-		ImportPath: pkg.PkgPath,
-		PkgName:    pkg.Name,
-		NameSeg:    dg.name,
-		CatDir:     dg.catDir,
-		Major:      dg.major,
-		BindingRel: bindingRel,
-		BindingPkg: pkg.Name,
+		RelDir:                 dg.relDir,
+		ImportPath:             pkg.PkgPath,
+		PkgName:                pkg.Name,
+		NameSeg:                dg.name,
+		CatDir:                 dg.catDir,
+		Major:                  dg.major,
+		BindingRel:             bindingRel,
+		BindingPkg:             pkg.Name,
+		ExportedContractTypes:  extraGraphTypes,
+		ExportedContractConsts: extraGraphConsts,
 	}
 
 	// Enforce import and package-level restrictions (WF-FILE-005, WF-FILE-013, WF-COMPILER-004..005)
@@ -1648,7 +1691,13 @@ func (c *compilerState) analyzeGraph(
 					c.addErr(relFile, 0, fset.Position(fn.Pos()).Line, 1, dg.graphID, "WF-FILE-001", "graph.go must not contain handler implementations")
 				}
 			}
+			if base != "graph.go" {
+				if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+					c.addErr(relFile, 0, fset.Position(gd.Pos()).Line, 1, dg.graphID, "WF-COMPILER-004", "mutable package-level var is forbidden in graph package")
+				}
+			}
 		}
+		c.checkForbiddenTimeCalls(file, pkg.TypesInfo, fset, relFile, dg.graphID)
 	}
 
 	if graphFile == nil {
@@ -1660,43 +1709,57 @@ func (c *compilerState) analyzeGraph(
 	enumMap := schema.CollectPackageStringEnums(pkg.Types)
 	enumLookup := func(n *types.Named) []string { return enumMap[n] }
 
-	inContractID := fmt.Sprintf("%s/contract/%s/%s/input/v%d", c.cfg.Application.ApplicationID, dg.category, toKebab(dg.name), dg.major)
-	stContractID := fmt.Sprintf("%s/contract/%s/%s/state/v%d", c.cfg.Application.ApplicationID, dg.category, toKebab(dg.name), dg.major)
-	outContractID := fmt.Sprintf("%s/contract/%s/%s/output/v%d", c.cfg.Application.ApplicationID, dg.category, toKebab(dg.name), dg.major)
+	inContractID := fmt.Sprintf("%s/contract/%s/%s/input/v%d", c.baseCfg.Application.ApplicationID, dg.category, toKebab(dg.name), dg.major)
+	stContractID := fmt.Sprintf("%s/contract/%s/%s/state/v%d", c.baseCfg.Application.ApplicationID, dg.category, toKebab(dg.name), dg.major)
+	outContractID := fmt.Sprintf("%s/contract/%s/%s/output/v%d", c.baseCfg.Application.ApplicationID, dg.category, toKebab(dg.name), dg.major)
 
 	var inContract, stContract *schema.GeneratedContract
+	var inErrMsg string
+	contractFailed := false
 	if obj := pkg.Types.Scope().Lookup("Input"); obj != nil {
 		gc, err := schema.GenerateFromType(obj.Type(), contractURN(inContractID), dg.graphID+" Input", enumLookup)
 		if err != nil {
-			c.addErr(dg.relDir+"/contract.go", 0, 0, 0, dg.graphID, "WF-CONTRACT-002", err.Error())
+			inErrMsg = err.Error()
+			contractFailed = true
+			pos := fset.Position(obj.Pos())
+			c.addErr(c.toRelPath(pos.Filename), pos.Offset, pos.Line, pos.Column, dg.graphID, "WF-CONTRACT-002", "Input: "+err.Error())
 		} else {
 			inContract = gc
 			c.recordContract(inContractID, "graph_input", gc)
 		}
 	} else {
+		contractFailed = true
 		c.addErr(dg.relDir+"/contract.go", 0, 0, 0, dg.graphID, "WF-FILE-006", "missing exported Input struct")
 	}
 
 	if obj := pkg.Types.Scope().Lookup("State"); obj != nil {
 		gc, err := schema.GenerateFromType(obj.Type(), contractURN(stContractID), dg.graphID+" State", enumLookup)
 		if err != nil {
-			c.addErr(dg.relDir+"/contract.go", 0, 0, 0, dg.graphID, "WF-CONTRACT-002", err.Error())
+			contractFailed = true
+			if err.Error() != inErrMsg {
+				pos := fset.Position(obj.Pos())
+				c.addErr(c.toRelPath(pos.Filename), pos.Offset, pos.Line, pos.Column, dg.graphID, "WF-CONTRACT-002", "State: "+err.Error())
+			}
 		} else {
 			stContract = gc
 			c.recordContract(stContractID, "graph_state", gc)
 		}
 	} else {
+		contractFailed = true
 		c.addErr(dg.relDir+"/contract.go", 0, 0, 0, dg.graphID, "WF-FILE-006", "missing exported State struct")
 	}
 
 	if obj := pkg.Types.Scope().Lookup("Output"); obj != nil {
 		gc, err := schema.GenerateFromType(obj.Type(), contractURN(outContractID), dg.graphID+" Output", enumLookup)
 		if err != nil {
-			c.addErr(dg.relDir+"/contract.go", 0, 0, 0, dg.graphID, "WF-CONTRACT-002", err.Error())
+			contractFailed = true
+			pos := fset.Position(obj.Pos())
+			c.addErr(c.toRelPath(pos.Filename), pos.Offset, pos.Line, pos.Column, dg.graphID, "WF-CONTRACT-002", "Output: "+err.Error())
 		} else {
 			c.recordContract(outContractID, "graph_output", gc)
 		}
 	} else {
+		contractFailed = true
 		c.addErr(dg.relDir+"/contract.go", 0, 0, 0, dg.graphID, "WF-FILE-006", "missing exported Output struct")
 	}
 
@@ -1776,12 +1839,12 @@ func (c *compilerState) analyzeGraph(
 	var declaredModels []string
 	declaredGraphsSet := make(map[string]bool)
 	limits := manifest.GraphLimits{
-		WallClockMS: c.cfg.Limits.WallClockMS,
-		Transitions: c.cfg.Limits.Transitions,
-		ModelCalls:  c.cfg.Limits.ModelCalls,
-		ToolCalls:   c.cfg.Limits.ToolCalls,
-		Retries:     c.cfg.Limits.Retries,
-		Concurrency: c.cfg.Limits.Concurrency,
+		WallClockMS: c.baseCfg.Limits.WallClockMS,
+		Transitions: c.baseCfg.Limits.Transitions,
+		ModelCalls:  c.baseCfg.Limits.ModelCalls,
+		ToolCalls:   c.baseCfg.Limits.ToolCalls,
+		Retries:     c.baseCfg.Limits.Retries,
+		Concurrency: c.baseCfg.Limits.Concurrency,
 	}
 
 	var initSymbol string
@@ -1790,6 +1853,10 @@ func (c *compilerState) analyzeGraph(
 	nodeKindMap := make(map[string]string)
 	nodeUsesGraph := make(map[string]string)
 	nodeReducer := make(map[string]string)
+	collectionSelectorSyms := make(map[string]bool)
+	collectionItemSyms := make(map[string]bool)
+	seenLoopIDs := make(map[string]bool)
+	seenLoopHeaders := make(map[string]string)
 
 	type rawEdge struct {
 		from     string
@@ -2155,6 +2222,8 @@ func (c *compilerState) analyzeGraph(
 			itemSym := identName(chain[0].Args[3])
 			addNode(selSym, "deterministic")
 			addNode(itemSym, "deterministic")
+			collectionSelectorSyms[selSym] = true
+			collectionItemSyms[itemSym] = true
 			maxItems := int64(256)
 			effectMode := "pure_or_read"
 			joinSym := ""
@@ -2219,10 +2288,23 @@ func (c *compilerState) analyzeGraph(
 					fmt.Sprintf("loop %q requires Header and MaxVisits in 1..256", lName))
 				continue
 			}
+			headerNodeID := dg.graphID + "#" + flow.SymbolToSnake(headerSym)
+			if seenLoopIDs[lName] {
+				c.addErr(graphRelPath, 0, fset.Position(arg.Pos()).Line, 1, dg.graphID, "WF-FLOW-002",
+					fmt.Sprintf("duplicate flow.Loop name %q in graph %s", lName, dg.graphID))
+				continue
+			}
+			seenLoopIDs[lName] = true
+			if prevLoop, dup := seenLoopHeaders[headerNodeID]; dup {
+				c.addErr(graphRelPath, 0, fset.Position(arg.Pos()).Line, 1, dg.graphID, "WF-FLOW-006",
+					fmt.Sprintf("loop %q and loop %q share the same header %s", prevLoop, lName, headerSym))
+				continue
+			}
+			seenLoopHeaders[headerNodeID] = lName
 			c.loopLocs[dg.graphID+"|"+lName] = makeASTLoc(graphRelPath, fset, arg.Pos())
 			loops = append(loops, manifest.LoopRecord{
 				LoopID:    lName,
-				Header:    dg.graphID + "#" + flow.SymbolToSnake(headerSym),
+				Header:    headerNodeID,
 				MaxVisits: maxVisits,
 			})
 
@@ -2252,7 +2334,7 @@ func (c *compilerState) analyzeGraph(
 		effectiveEntry = initSymbol
 		// Ensure initSymbol is first in nodeOrder (WF-AUTHOR-050)
 		nodeOrder = moveToFront(nodeOrder, initSymbol)
-	} else {
+	} else if !contractFailed {
 		// Prove generated initialization (WF-AUTHOR-059)
 		mappings, err := proveAutoInit(inContract, stContract)
 		if err != nil {
@@ -2296,6 +2378,9 @@ func (c *compilerState) analyzeGraph(
 		if fn == nil {
 			c.addErr(graphRelPath, 0, 0, 0, dg.graphID, "WF-AUTHOR-012", fmt.Sprintf("handler symbol %s not found in graph package", sym))
 			continue
+		}
+		if !contractFailed {
+			c.validateHandlerSignature(pkg, fset, dg.graphID, sym, kind, collectionSelectorSyms[sym], collectionItemSyms[sym], hFile, fn)
 		}
 
 		var nodeDesc string
@@ -2395,7 +2480,7 @@ func (c *compilerState) analyzeGraph(
 	sort.Strings(terminalNodes)
 
 	recPolicy := manifest.RecoveryPolicy{CheckpointPolicy: "node_boundaries", ResumePolicy: "pinned_definition"}
-	if c.cfg.Durability == "L1" {
+	if c.baseCfg.Durability == "L1" {
 		recPolicy = manifest.RecoveryPolicy{CheckpointPolicy: "none", ResumePolicy: "restart_only"}
 	}
 
@@ -2452,10 +2537,12 @@ func inspectHandlerCalls(fn *ast.FuncDecl, info *types.Info, imports map[string]
 		if !ok {
 			return true
 		}
-		// Detect ctx.Now / ctx.RandomUint64
+		// Detect replay-safe ctx.Now / ctx.RandomUint64 (not time.Now which is caught globally by checkForbiddenTimeCalls)
 		if sel, ok := ce.Fun.(*ast.SelectorExpr); ok {
 			if sel.Sel.Name == "Now" || sel.Sel.Name == "RandomUint64" {
-				out.hasClockOrRand = true
+				if isFlowNodeContextCall(info, sel) {
+					out.hasClockOrRand = true
+				}
 			}
 			if pkgID, ok := sel.X.(*ast.Ident); ok {
 				pkgPath := imports[pkgID.Name]
@@ -2694,14 +2781,42 @@ func (c *compilerState) checkReleaseRequirements(m *manifest.ApplicationManifest
 	if !c.cfg.HasExplicitPolicies && c.cfg.Environment == "production" {
 		c.addErr("config/policies.yaml", 0, 0, 0, "", "WF-CONVENTION-022", "production release requires config/policies.yaml")
 	}
+	var testPatterns []string
 	for _, dg := range c.discGraphs {
 		if _, err := os.Stat(filepath.Join(dg.absDir, "graph_test.go")); err != nil {
 			c.addErr(dg.relDir+"/graph_test.go", 0, 0, 0, dg.graphID, "WF-CONVENTION-022", "release check requires graph_test.go")
+		} else {
+			testPatterns = append(testPatterns, "./"+dg.relDir)
 		}
 	}
 	for _, dt := range c.discTools {
 		if _, err := os.Stat(filepath.Join(dt.absDir, "tool_test.go")); err != nil {
 			c.addErr(dt.relDir+"/tool_test.go", 0, 0, 0, dt.toolID, "WF-CONVENTION-022", "release check requires tool_test.go")
+		} else {
+			testPatterns = append(testPatterns, "./"+dt.relDir)
+		}
+	}
+	// Type-check *_test.go files under --release so uncompilable tests fail WF-CONVENTION-022.
+	if len(testPatterns) > 0 {
+		tCfg := &packages.Config{
+			Mode:  packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedTypes | packages.NeedTypesInfo,
+			Dir:   c.absRoot,
+			Tests: true,
+			Env:   append(os.Environ(), "GOPROXY=off"),
+		}
+		if tpkgs, err := packages.Load(tCfg, testPatterns...); err != nil {
+			c.addErr("app", 0, 0, 0, "", "WF-CONVENTION-022", fmt.Sprintf("failed to load test packages: %v", err))
+		} else {
+			seenErr := make(map[string]bool)
+			for _, tp := range tpkgs {
+				for _, pe := range tp.Errors {
+					key := tp.PkgPath + "|" + pe.Error()
+					if !seenErr[key] {
+						seenErr[key] = true
+						c.addErr(tp.PkgPath, 0, 0, 0, "", "WF-CONVENTION-022", "test compile error: "+pe.Error())
+					}
+				}
+			}
 		}
 	}
 	for _, t := range m.Tools {
@@ -2710,6 +2825,239 @@ func (c *compilerState) checkReleaseRequirements(m *manifest.ApplicationManifest
 				c.addErr(t.Source.Path, 0, t.Source.StartLine, 1, t.ToolID, "WF-CONVENTION-022",
 					fmt.Sprintf("placeholder resource scope %q must be replaced before release", sc))
 			}
+		}
+	}
+}
+
+func (c *compilerState) checkPolicyWarnings(m *manifest.ApplicationManifest) {
+	if c.cfg == nil || c.cfg.Policies == nil || !c.cfg.HasExplicitPolicies {
+		return
+	}
+	graphIDs := make(map[string]bool, len(m.Graphs))
+	for _, g := range m.Graphs {
+		graphIDs[g.GraphID] = true
+	}
+	toolIDs := make(map[string]bool, len(m.Tools))
+	for _, t := range m.Tools {
+		toolIDs[t.ToolID] = true
+	}
+	for _, g := range c.cfg.Policies.Authorization.Grants {
+		for _, gid := range g.Graphs {
+			if !graphIDs[gid] {
+				c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-SECURITY-002",
+					fmt.Sprintf("authorization grant %q references unknown or decommissioned graph %q", g.RuleID, gid))
+			}
+		}
+		for _, tid := range g.Tools {
+			if !toolIDs[tid] {
+				c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-SECURITY-002",
+					fmt.Sprintf("authorization grant %q references unknown or decommissioned tool %q", g.RuleID, tid))
+			}
+		}
+	}
+	for _, r := range c.cfg.Policies.Approval.Rules {
+		if !graphIDs[r.Graph] {
+			c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-SECURITY-002",
+				fmt.Sprintf("approval rule %q references unknown or decommissioned graph %q", r.RuleID, r.Graph))
+		}
+		if !toolIDs[r.Tool] {
+			c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-SECURITY-002",
+				fmt.Sprintf("approval rule %q references unknown or decommissioned tool %q", r.RuleID, r.Tool))
+		}
+		if valMS, err := config.ParseDuration(r.Validity); err == nil && c.cfg.Limits.WallClockMS > 0 && valMS > c.cfg.Limits.WallClockMS {
+			c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-RECOVERY-012",
+				fmt.Sprintf("approval rule %q validity (%s) exceeds limits.wall_clock (%dms); per WF-RECOVERY-012 absolute deadlines continue during approval waits", r.RuleID, r.Validity, c.cfg.Limits.WallClockMS))
+		}
+	}
+}
+
+func isFlowNodeContextCall(info *types.Info, sel *ast.SelectorExpr) bool {
+	if info == nil {
+		return true
+	}
+	if tv, ok := info.Types[sel.X]; ok && tv.Type != nil {
+		ts := tv.Type.String()
+		return strings.Contains(ts, "/flow.NodeContext") || strings.Contains(ts, "/flow.ItemContext")
+	}
+	return false
+}
+
+var forbiddenTimeFuncs = map[string]bool{
+	"Now":       true,
+	"Since":     true,
+	"Until":     true,
+	"Sleep":     true,
+	"After":     true,
+	"AfterFunc": true,
+	"NewTimer":  true,
+	"NewTicker": true,
+	"Tick":      true,
+}
+
+func (c *compilerState) checkForbiddenTimeCalls(file *ast.File, info *types.Info, fset *token.FileSet, relFile, defID string) {
+	if file == nil || info == nil {
+		return
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		ce, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := ce.Fun.(*ast.SelectorExpr)
+		if !ok || !forbiddenTimeFuncs[sel.Sel.Name] {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		obj, ok := info.Uses[id].(*types.PkgName)
+		if ok && obj.Imported() != nil && obj.Imported().Path() == "time" {
+			line := 0
+			if fset != nil {
+				line = fset.Position(ce.Pos()).Line
+			}
+			c.addErrWithHint(relFile, 0, line, 1, defID, "WF-STATE-003",
+				fmt.Sprintf("direct wall-clock/timer call time.%s is forbidden in deterministic workflow packages", sel.Sel.Name),
+				"Use ctx.Now(key) from flow.NodeContext for replay-safe timestamps.")
+		}
+		return true
+	})
+}
+
+func (c *compilerState) validateHandlerSignature(
+	pkg *packages.Package,
+	fset *token.FileSet,
+	graphID, sym, kind string,
+	isCollectionSelector, isCollectionItem bool,
+	relFile string,
+	fn *ast.FuncDecl,
+) {
+	obj := pkg.Types.Scope().Lookup(sym)
+	fnObj, ok := obj.(*types.Func)
+	if !ok {
+		return
+	}
+	sig, ok := fnObj.Type().(*types.Signature)
+	if !ok {
+		return
+	}
+	inObj := pkg.Types.Scope().Lookup("Input")
+	stObj := pkg.Types.Scope().Lookup("State")
+	outObj := pkg.Types.Scope().Lookup("Output")
+	if inObj == nil || stObj == nil || outObj == nil {
+		return
+	}
+	inT := inObj.Type()
+	stT := stObj.Type()
+	outT := outObj.Type()
+
+	isErr := func(t types.Type) bool {
+		return t != nil && t.String() == "error"
+	}
+	isNodeCtx := func(t types.Type) bool {
+		return t != nil && strings.HasSuffix(t.String(), "/flow.NodeContext")
+	}
+	isRoute := func(t types.Type) bool {
+		return t != nil && strings.HasSuffix(t.String(), "/flow.Route")
+	}
+	isBranchesOfState := func(t types.Type) bool {
+		if t == nil {
+			return false
+		}
+		named, ok := t.(*types.Named)
+		if !ok || named.Obj() == nil || named.Obj().Pkg() == nil {
+			return false
+		}
+		if !strings.HasSuffix(named.Obj().Pkg().Path(), "/flow") || named.Obj().Name() != "Branches" {
+			return false
+		}
+		targs := named.TypeArgs()
+		return targs != nil && targs.Len() == 1 && types.Identical(targs.At(0), stT)
+	}
+	isApprovalReq := func(t types.Type) bool {
+		if t == nil {
+			return false
+		}
+		named, ok := t.(*types.Named)
+		return ok && named.Obj() != nil && named.Obj().Pkg() != nil &&
+			strings.HasSuffix(named.Obj().Pkg().Path(), "/flow") && named.Obj().Name() == "ApprovalRequest"
+	}
+	isItemCtx := func(t types.Type) bool {
+		if t == nil {
+			return false
+		}
+		named, ok := t.(*types.Named)
+		return ok && named.Obj() != nil && named.Obj().Pkg() != nil &&
+			strings.HasSuffix(named.Obj().Pkg().Path(), "/flow") && named.Obj().Name() == "ItemContext"
+	}
+
+	params := sig.Params()
+	results := sig.Results()
+	line := fset.Position(fn.Pos()).Line
+	failSig := func(expected string) {
+		c.addErr(relFile, 0, line, 1, graphID, "WF-AUTHOR-011",
+			fmt.Sprintf("handler %s (%s) has invalid signature %s; expected %s", sym, kind, sig.String(), expected))
+	}
+
+	if isCollectionSelector {
+		ok1 := params.Len() == 2 && isNodeCtx(params.At(0).Type()) && types.Identical(params.At(1).Type(), stT)
+		ok2 := params.Len() == 1 && types.Identical(params.At(0).Type(), stT)
+		resOK := results.Len() == 2 && isErr(results.At(1).Type())
+		if resOK {
+			_, isSlice := results.At(0).Type().Underlying().(*types.Slice)
+			resOK = isSlice
+		}
+		if (!ok1 && !ok2) || !resOK {
+			failSig("func(flow.NodeContext, State) ([]Item, error) or func(State) ([]Item, error)")
+		}
+		return
+	}
+	if isCollectionItem {
+		ok1 := params.Len() == 2 && isItemCtx(params.At(0).Type()) && types.Identical(params.At(1).Type(), stT)
+		ok2 := params.Len() == 3 && isNodeCtx(params.At(0).Type()) && types.Identical(params.At(1).Type(), stT)
+		resOK := results.Len() == 2 && types.Identical(results.At(0).Type(), stT) && isErr(results.At(1).Type())
+		if (!ok1 && !ok2) || !resOK {
+			failSig("func(flow.ItemContext[Item], State) (State, error) or func(flow.NodeContext, State, Item) (State, error)")
+		}
+		return
+	}
+
+	switch kind {
+	case "init":
+		if params.Len() != 2 || !isNodeCtx(params.At(0).Type()) || !types.Identical(params.At(1).Type(), inT) ||
+			results.Len() != 2 || !types.Identical(results.At(0).Type(), stT) || !isErr(results.At(1).Type()) {
+			failSig("func(flow.NodeContext, Input) (State, error)")
+		}
+	case "finish":
+		if params.Len() != 2 || !isNodeCtx(params.At(0).Type()) || !types.Identical(params.At(1).Type(), stT) ||
+			results.Len() != 2 || !types.Identical(results.At(0).Type(), outT) || !isErr(results.At(1).Type()) {
+			failSig("func(flow.NodeContext, State) (Output, error)")
+		}
+	case "router":
+		if params.Len() != 2 || !isNodeCtx(params.At(0).Type()) || !types.Identical(params.At(1).Type(), stT) ||
+			results.Len() != 2 || !isRoute(results.At(0).Type()) || !isErr(results.At(1).Type()) {
+			failSig("func(flow.NodeContext, State) (flow.Route, error)")
+		}
+	case "join":
+		if params.Len() != 2 || !isNodeCtx(params.At(0).Type()) || !isBranchesOfState(params.At(1).Type()) ||
+			results.Len() != 2 || !types.Identical(results.At(0).Type(), stT) || !isErr(results.At(1).Type()) {
+			failSig("func(flow.NodeContext, flow.Branches[State]) (State, error)")
+		}
+	case "approval":
+		if params.Len() != 2 || !isNodeCtx(params.At(0).Type()) || !types.Identical(params.At(1).Type(), stT) ||
+			results.Len() != 2 || !isApprovalReq(results.At(0).Type()) || !isErr(results.At(1).Type()) {
+			failSig("func(flow.NodeContext, State) (flow.ApprovalRequest[P], error)")
+		}
+	case "subgraph":
+		if params.Len() != 1 || !types.Identical(params.At(0).Type(), stT) ||
+			results.Len() != 2 || !isErr(results.At(1).Type()) {
+			failSig("func(State) (ChildInput, error)")
+		}
+	default:
+		if params.Len() != 2 || !isNodeCtx(params.At(0).Type()) || !types.Identical(params.At(1).Type(), stT) ||
+			results.Len() != 2 || !types.Identical(results.At(0).Type(), stT) || !isErr(results.At(1).Type()) {
+			failSig("func(flow.NodeContext, State) (State, error)")
 		}
 	}
 }
@@ -2779,6 +3127,24 @@ func proveAutoInit(in, st *schema.GeneratedContract) ([]manifest.FieldMapping, e
 			InputField: name,
 			StateField: name,
 		})
+	}
+	// Verify every extra required State field not copied from Input is zero-valid under its JSON Schema (WF-AUTHOR-059).
+	stNames := make([]string, 0, len(st.Fields))
+	for name := range st.Fields {
+		stNames = append(stNames, name)
+	}
+	sort.Strings(stNames)
+	for _, name := range stNames {
+		if _, fromInput := in.Fields[name]; fromInput {
+			continue
+		}
+		stField := st.Fields[name]
+		if !stField.Required {
+			continue
+		}
+		if err := schema.ValidateZeroValue(stField.Schema, "$."+name); err != nil {
+			return nil, fmt.Errorf("cannot auto-initialize: required State field %q is not zero-valid (%v); make it an optional pointer (*T with omitempty) or declare flow.Init", name, err)
+		}
 	}
 	sort.Slice(mappings, func(i, j int) bool { return mappings[i].InputField < mappings[j].InputField })
 	return mappings, nil

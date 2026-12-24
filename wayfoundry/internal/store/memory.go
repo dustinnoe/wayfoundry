@@ -183,7 +183,7 @@ func (m *MemoryStore) ListEvents(runID string, afterSeq int64) ([]EventEnvelope,
 		}
 		return []EventEnvelope{}, nil
 	}
-	var out []EventEnvelope
+	out := []EventEnvelope{}
 	for _, ev := range all {
 		if ev.Sequence > afterSeq {
 			out = append(out, ev)
@@ -299,7 +299,7 @@ func (m *MemoryStore) GetApproval(approvalID string) (ApprovalRecord, error) {
 func (m *MemoryStore) ListApprovals(runID string, onlyPending bool) ([]ApprovalRecord, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var out []ApprovalRecord
+	out := []ApprovalRecord{}
 	for _, a := range m.approvals {
 		if runID != "" && a.RunID != runID {
 			continue

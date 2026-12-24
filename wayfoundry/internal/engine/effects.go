@@ -264,6 +264,7 @@ type runState struct {
 	activeNodes     map[string]map[string]bool
 	doneNodes       map[string]map[string]bool
 	nodeAttempts    map[string]store.NodeAttemptSnap // nodeAttemptID -> latest snapshot
+	nodeCause       map[string]string                // nodeAttemptID -> latest event_id for true causal chaining (WF-EVENT-007)
 	readyWork       map[string]store.ReadyWorkItem   // graphInstanceID|nodeID -> ready item
 	attemptCounts   map[string]int64                 // graphInstanceID|nodeID -> attempt counter
 	loopVisits      map[string]int64                 // graphInstanceID|loopID -> count
@@ -284,6 +285,56 @@ func (rs *runState) nextSeqLocked() (int64, *string) {
 		cause = &c
 	}
 	return rs.run.LastSequence, cause
+}
+
+func (rs *runState) nextSeqForNodeLocked(nodeAttemptID string) (int64, *string) {
+	rs.run.LastSequence++
+	var causeID string
+	if nodeAttemptID != "" && rs.nodeCause != nil {
+		causeID = rs.nodeCause[nodeAttemptID]
+	}
+	if causeID == "" {
+		causeID = rs.run.LastEventID
+	}
+	var cause *string
+	if causeID != "" {
+		c := causeID
+		cause = &c
+	}
+	return rs.run.LastSequence, cause
+}
+
+func (rs *runState) recordNodeEventLocked(nodeAttemptID, evID string) {
+	rs.run.LastEventID = evID
+	if nodeAttemptID != "" {
+		if rs.nodeCause == nil {
+			rs.nodeCause = make(map[string]string)
+		}
+		rs.nodeCause[nodeAttemptID] = evID
+	}
+}
+
+func (n *nodeCtx) nextSeqLocked() (int64, *string) {
+	return n.rs.nextSeqForNodeLocked(n.nodeAttemptID)
+}
+
+func (n *nodeCtx) recordEventLocked(evID string) {
+	n.rs.recordNodeEventLocked(n.nodeAttemptID, evID)
+}
+
+func (n *nodeCtx) toolAttemptContext(toolID string) (context.Context, time.Time, context.CancelFunc) {
+	dl := n.rs.deadline
+	if ms, ok := n.eng.cfg.AdapterTimeoutForTool(toolID); ok {
+		adDL := n.eng.clock.Now().UTC().Add(time.Duration(ms) * time.Millisecond)
+		if dl.IsZero() || adDL.Before(dl) {
+			dl = adDL
+		}
+	}
+	if !dl.IsZero() {
+		ctx, cancel := context.WithDeadline(n.ctx, dl)
+		return ctx, dl, cancel
+	}
+	return n.ctx, dl, func() {}
 }
 
 // nodeCtx implements flow.NodeContext, tool.Invoker, model.Invoker, artifact.Invoker.
@@ -364,7 +415,7 @@ func (n *nodeCtx) Now(key string) (time.Time, error) {
 	valDigest := canon.DigestBytes(valJSON)
 
 	n.rs.mu.Lock()
-	seq, cause := n.rs.nextSeqLocked()
+	seq, cause := n.nextSeqLocked()
 	evID := n.eng.uuids.NewUUIDv7()
 	ev := store.EventEnvelope{
 		SchemaVersion: wayfoundry.SpecVersion,
@@ -386,7 +437,7 @@ func (n *nodeCtx) Now(key string) (time.Time, error) {
 		CorrelationID:    n.rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	n.rs.run.LastEventID = evID
+	n.recordEventLocked(evID)
 	err := n.eng.store.RecordNodeValue(store.RecordedNodeValue{
 		RunID:         n.rs.run.RunID,
 		NodeAttemptID: n.nodeAttemptID,
@@ -428,7 +479,7 @@ func (n *nodeCtx) RandomUint64(key string, upperExclusive uint64) (uint64, error
 	nowStr := canon.FormatTimestamp(n.eng.clock.Now().UTC())
 	valJSON, _ := json.Marshal(v)
 	valDigest := canon.DigestBytes(valJSON)
-	seq, cause := n.rs.nextSeqLocked()
+	seq, cause := n.nextSeqLocked()
 	evID := n.eng.uuids.NewUUIDv7()
 	ev := store.EventEnvelope{
 		SchemaVersion: wayfoundry.SpecVersion,
@@ -450,7 +501,7 @@ func (n *nodeCtx) RandomUint64(key string, upperExclusive uint64) (uint64, error
 		CorrelationID:    n.rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	n.rs.run.LastEventID = evID
+	n.recordEventLocked(evID)
 	err := n.eng.store.RecordNodeValue(store.RecordedNodeValue{
 		RunID:         n.rs.run.RunID,
 		NodeAttemptID: n.nodeAttemptID,
@@ -511,7 +562,7 @@ func (n *nodeCtx) CommitArtifactBytes(logicalRole, mediaType, sensitivity string
 			InputArtifactIDs: []string{},
 		},
 	}
-	seq, cause := n.rs.nextSeqLocked()
+	seq, cause := n.nextSeqLocked()
 	evID := n.eng.uuids.NewUUIDv7()
 	ev := store.EventEnvelope{
 		SchemaVersion: wayfoundry.SpecVersion,
@@ -537,7 +588,7 @@ func (n *nodeCtx) CommitArtifactBytes(logicalRole, mediaType, sensitivity string
 		CorrelationID:    n.rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: sensitivity, RedactedFields: []string{}},
 	}
-	n.rs.run.LastEventID = evID
+	n.recordEventLocked(evID)
 	if err := n.eng.triggerFault("before_artifact_commit"); err != nil {
 		n.rs.mu.Unlock()
 		return cap.ArtifactRefData{}, &cap.FailureData{Kind: "dependency", Code: "FAULT_INJECTED", Message: err.Error()}
@@ -786,7 +837,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		}
 
 		n.rs.mu.Lock()
-		seq, cause := n.rs.nextSeqLocked()
+		seq, cause := n.nextSeqLocked()
 		authzEvID := n.eng.uuids.NewUUIDv7()
 		authzEv := store.EventEnvelope{
 			SchemaVersion: wayfoundry.SpecVersion,
@@ -822,7 +873,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			CorrelationID:    n.rs.run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 		}
-		n.rs.run.LastEventID = authzEvID
+		n.recordEventLocked(authzEvID)
 		runSnap := n.rs.run
 
 		if !authz.Allowed {
@@ -852,7 +903,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		// Record effect.intent_recorded for non-pure tools (WF-TOOL-011, WF-EVENT-016)
 		eventsToPersist := []store.EventEnvelope{authzEv}
 		if !isPure {
-			seq2, cause2 := n.rs.nextSeqLocked()
+			seq2, cause2 := n.nextSeqLocked()
 			intentEvID := n.eng.uuids.NewUUIDv7()
 			intentEv := store.EventEnvelope{
 				SchemaVersion: wayfoundry.SpecVersion,
@@ -879,7 +930,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				CorrelationID:    n.rs.run.CorrelationID,
 				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 			}
-			n.rs.run.LastEventID = intentEvID
+			n.recordEventLocked(intentEvID)
 			n.rs.opIDsByRun = append(n.rs.opIDsByRun, opID)
 			runSnap = n.rs.run
 			eventsToPersist = append(eventsToPersist, intentEv)
@@ -965,7 +1016,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 					failPtr = &cap.FailureData{Kind: "authorization", Code: "FRESH_AUTHORIZATION_DENIED", Message: freshAuthz.Reason}
 				}
 				n.rs.mu.Lock()
-				seq, cause := n.rs.nextSeqLocked()
+				seq, cause := n.nextSeqLocked()
 				evID := n.eng.uuids.NewUUIDv7()
 				ev := store.EventEnvelope{
 					SchemaVersion: wayfoundry.SpecVersion,
@@ -1001,7 +1052,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 					CorrelationID:    n.rs.run.CorrelationID,
 					Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 				}
-				n.rs.run.LastEventID = evID
+				n.recordEventLocked(evID)
 				runSnap := n.rs.run
 				_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
 				n.rs.mu.Unlock()
@@ -1012,7 +1063,9 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			}
 		} else {
 			// Create approval request + preview, pause run in waiting_approval (WF-APPROVAL-001..011)
-			previewObj, previewDigest, prevFail := computeToolPreview(n.ctx, op.OperationID, n.rs.deadline, bound.Spec.PreviewFn, toolRec, toolID, scopes, canonIn, argsDigest)
+			prevCtx, prevDL, prevCancel := n.toolAttemptContext(toolID)
+			previewObj, previewDigest, prevFail := computeToolPreview(prevCtx, op.OperationID, prevDL, bound.Spec.PreviewFn, toolRec, toolID, scopes, canonIn, argsDigest)
+			prevCancel()
 			if prevFail != nil {
 				return cap.ToolOutcomeData{Status: "failed", Failure: prevFail}
 			}
@@ -1030,7 +1083,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 
 			apID := n.eng.uuids.NewUUIDv7()
 			n.rs.mu.Lock()
-			seq, cause := n.rs.nextSeqLocked()
+			seq, cause := n.nextSeqLocked()
 			apEvID := n.eng.uuids.NewUUIDv7()
 			apEv := store.EventEnvelope{
 				SchemaVersion: wayfoundry.SpecVersion,
@@ -1063,13 +1116,13 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				CorrelationID:    n.rs.run.CorrelationID,
 				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 			}
-			n.rs.run.LastEventID = apEvID
+			n.recordEventLocked(apEvID)
 			n.rs.pendingApps[apID] = true
 			prevStatus := n.rs.run.Status
 			n.rs.run.Status = "waiting_approval"
 			approvalEvs := []store.EventEnvelope{apEv}
 			if prevStatus != "waiting_approval" {
-				seq2, cause2 := n.rs.nextSeqLocked()
+				seq2, cause2 := n.nextSeqLocked()
 				scEvID := n.eng.uuids.NewUUIDv7()
 				scEv := store.EventEnvelope{
 					SchemaVersion:    wayfoundry.SpecVersion,
@@ -1085,7 +1138,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 					CorrelationID:    n.rs.run.CorrelationID,
 					Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 				}
-				n.rs.run.LastEventID = scEvID
+				n.recordEventLocked(scEvID)
 				approvalEvs = append(approvalEvs, scEv)
 			}
 			if na, ok := n.rs.nodeAttempts[n.nodeAttemptID]; ok {
@@ -1242,7 +1295,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		}
 		var startEvents []store.EventEnvelope
 		if !isPure {
-			seq, cause := n.rs.nextSeqLocked()
+			seq, cause := n.nextSeqLocked()
 			evID := n.eng.uuids.NewUUIDv7()
 			startData := map[string]any{
 				"operation_attempt": int64(op.Attempt),
@@ -1274,7 +1327,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				CorrelationID:    n.rs.run.CorrelationID,
 				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 			})
-			n.rs.run.LastEventID = evID
+			n.recordEventLocked(evID)
 		}
 		runSnap := n.rs.run
 
@@ -1294,9 +1347,11 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			}
 		}
 
-		// Invoke tool Run handler outside any store transaction (WF-EFFECT-004)
+		// Invoke tool Run handler outside any store transaction (WF-EFFECT-004),
+		// enforcing per-adapter timeout clamped to the run wall-clock deadline.
+		attemptCtx, attemptDL, attemptCancel := n.toolAttemptContext(toolID)
 		tctx := &toolCtx{
-			ctx:      n.ctx,
+			ctx:      attemptCtx,
 			opID:     op.OperationID,
 			attempt:  op.Attempt,
 			effects:  toToolEffects(toolRec.Effects),
@@ -1304,9 +1359,10 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			idemKey:  op.IdempotencyKey,
 			hasIdem:  op.IdempotencyKey != "",
 			adapter:  bound.Adapter,
-			deadline: n.rs.deadline,
+			deadline: attemptDL,
 		}
 		outcome := bound.Spec.RunFn(tctx, canonIn)
+		attemptCancel()
 
 		if err := n.eng.triggerFault("after_adapter_before_commit"); err != nil {
 			// Crash window after external effect succeeded before local commit (WF-FAULT-004)!
@@ -1406,9 +1462,11 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 		if canRetry {
 			if sleepErr := n.scheduleAndWaitRetry(op.OperationID, toolID, uint32(retryIdx+1), outcome.Failure); sleepErr != nil {
 				if errors.Is(sleepErr, context.DeadlineExceeded) {
-					return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted during retry backoff"}}
+					outcome = cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted during retry backoff"}}
+				} else {
+					outcome = cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "cancelled", Code: "RETRY_CANCELLED", Message: "execution cancelled during retry backoff"}}
 				}
-				return cap.ToolOutcomeData{Status: "failed", Failure: &cap.FailureData{Kind: "cancelled", Code: "RETRY_CANCELLED", Message: "execution cancelled during retry backoff"}}
+				return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, outcome)
 			}
 			continue
 		}
@@ -1479,7 +1537,7 @@ func (n *nodeCtx) persistTerminalToolOutcome(
 	var doneEvents []store.EventEnvelope
 	n.rs.mu.Lock()
 	if !isPure {
-		seq, cause := n.rs.nextSeqLocked()
+		seq, cause := n.nextSeqLocked()
 		evID := n.eng.uuids.NewUUIDv7()
 		doneEvents = append(doneEvents, store.EventEnvelope{
 			SchemaVersion: wayfoundry.SpecVersion,
@@ -1507,7 +1565,7 @@ func (n *nodeCtx) persistTerminalToolOutcome(
 			CorrelationID:    n.rs.run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 		})
-		n.rs.run.LastEventID = evID
+		n.recordEventLocked(evID)
 	}
 	runSnap := n.rs.run
 	_ = n.eng.store.UpsertOperation(*op, n.rs.ownerEpoch, doneEvents, &runSnap, nil)
@@ -1985,12 +2043,19 @@ func (n *nodeCtx) scheduleAndWaitRetry(opOrCallID, toolID string, retryAttempt u
 }
 
 func (n *nodeCtx) scheduleAndWaitRetryWithHint(opOrCallID, toolID string, retryAttempt uint32, fail *cap.FailureData, retryAfterHint time.Duration) error {
+	// Never emit node.retry_scheduled if the run context is already canceled or wall-clock deadline has expired (WF-LIMIT-002).
+	if err := n.ctx.Err(); err != nil {
+		return err
+	}
+	if !n.rs.deadline.IsZero() && !n.eng.clock.Now().UTC().Before(n.rs.deadline) {
+		return context.DeadlineExceeded
+	}
 	delayMS := canon.DeterministicRetryDelayMS(opOrCallID, retryAttempt)
 	if hintMS := retryAfterHint.Milliseconds(); hintMS > delayMS {
 		delayMS = hintMS
 	}
 	n.rs.mu.Lock()
-	seq, cause := n.rs.nextSeqLocked()
+	seq, cause := n.nextSeqLocked()
 	rEvID := n.eng.uuids.NewUUIDv7()
 	execMeta := store.EventExecution{
 		GraphID:         n.graphRec.GraphID,
@@ -2019,7 +2084,7 @@ func (n *nodeCtx) scheduleAndWaitRetryWithHint(opOrCallID, toolID string, retryA
 		CorrelationID:    n.rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	n.rs.run.LastEventID = rEvID
+	n.recordEventLocked(rEvID)
 	runSnap := n.rs.run
 	_ = n.eng.store.UpdateRunAndAppendEvents(runSnap, n.rs.ownerEpoch, []store.EventEnvelope{rEv}, nil)
 	n.rs.mu.Unlock()
@@ -2189,8 +2254,9 @@ func (n *nodeCtx) reconcileInline(
 		_ = n.eng.store.UpsertOperation(*op, n.rs.ownerEpoch, []store.EventEnvelope{ev1}, &runSnap, nil)
 		n.rs.mu.Unlock()
 
+		recCtx, recDL, recCancel := n.toolAttemptContext(toolRec.ToolID)
 		tctx := &toolCtx{
-			ctx:      n.ctx,
+			ctx:      recCtx,
 			opID:     op.OperationID,
 			attempt:  op.ReconcileAttempts,
 			effects:  toToolEffects(toolRec.Effects),
@@ -2198,9 +2264,10 @@ func (n *nodeCtx) reconcileInline(
 			idemKey:  op.IdempotencyKey,
 			hasIdem:  op.IdempotencyKey != "",
 			adapter:  adapter,
-			deadline: n.rs.deadline,
+			deadline: recDL,
 		}
 		status, outcome, pendingReason, fail := reconcileFn(tctx, op.OperationID, op.ArgumentsJSON, op.IdempotencyDigest, op.ReconcileAttempts)
+		recCancel()
 
 		if status == "absent" && isEventual {
 			status = "unknown"

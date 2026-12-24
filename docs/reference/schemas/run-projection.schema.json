@@ -204,6 +204,30 @@
           }
         }
       }
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "transitions_used",
+        "model_calls_used",
+        "tool_calls_used",
+        "retries_used"
+      ],
+      "properties": {
+        "transitions_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "model_calls_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "tool_calls_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "retries_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
+        }
+      }
     }
   },
   "$defs": {
@@ -296,6 +320,9 @@
               "type": "null"
             }
           ]
+        },
+        "retry_count": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
         }
       }
     },
@@ -341,6 +368,9 @@
               "type": "null"
             }
           ]
+        },
+        "retry_count": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
         }
       }
     },

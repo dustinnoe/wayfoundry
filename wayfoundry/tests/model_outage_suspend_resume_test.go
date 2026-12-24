@@ -607,6 +607,9 @@ func TestModelOutagePolicySuspend_NonRecoverableNeverSuspends(t *testing.T) {
 				Edges: []manifest.EdgeRecord{{EdgeID: "e1", From: gid + "#model_outage_single_node", To: gid + "#model_outage_finish", On: "succeeded"}},
 			}}, nil)
 			m.Graphs[0].Limits.ModelCalls = tc.modelCallLimit
+			if dig, derr := m.ComputeDefinitionDigest(); derr == nil {
+				m.DefinitionDigest = dig
+			}
 
 			cfg := newModelOutageL2Config("suspend", config.ModelProfile{
 				Provider: "mock", Model: "mock-1", Timeout: "5s", RetryCeiling: 0, TokenCeiling: tc.tokenCeiling, ResponseContract: "required",

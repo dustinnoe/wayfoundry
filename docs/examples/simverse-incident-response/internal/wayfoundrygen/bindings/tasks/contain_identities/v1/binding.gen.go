@@ -9,5 +9,6 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type TokenTarget = implementation.TokenTarget
 
 var V1 flow.GraphRef[Input, Output] = generated.GraphReference[Input, Output]("simops/task/contain-identities/v1")

@@ -5,7 +5,7 @@
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "hello",
   "definition_digest": "sha256:a99fde37a0e65105f79b443ecfd0a5d9551dc5319b0bba67bb72161500faa71e",
-  "configuration_digest": "sha256:d9df64a3f56726d8a11e19b8e102eb3fa4eb718739c696fc9e923517f57a65aa",
+  "configuration_digest": "sha256:131621a00aef0792586e2f5807076c0195ce0661abb0b61818ccecb6d947286f",
   "graphs": [
     {
       "graph_id": "hello/task/greet/v1",

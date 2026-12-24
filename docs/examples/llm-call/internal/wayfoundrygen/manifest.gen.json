@@ -5,7 +5,7 @@
   "core_source_commit": "66aeb8342ca2aa459479de80969793dfd946c2e0",
   "application_id": "demo",
   "definition_digest": "sha256:5abcdd6ab3bf8e642d927dc3c78590151a3db9991e98568f5d2d5505ecbd0ec5",
-  "configuration_digest": "sha256:ca6d5878d2986f41c7f57ef73a8ba71c76d8ce5d5665bfd528386effb197a86f",
+  "configuration_digest": "sha256:3040c8ccec729f3ba52f3902c79310b75cf7a35e185b053b52abcd68b4d5ba64",
   "graphs": [
     {
       "graph_id": "demo/context/ask-llm/v1",

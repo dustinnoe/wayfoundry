@@ -21,11 +21,63 @@ func (e *Engine) RecoverAll(ctx context.Context) error {
 		return err
 	}
 	for _, run := range runs {
+		if e.isAlreadySettledForRecovery(run) {
+			continue
+		}
 		if err := e.recoverOneRun(ctx, run); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// isAlreadySettledForRecovery prevents redundant recovery.started/recovery.completed
+// event-log bloat on unrelated CLI commands for runs that are already durably settled
+// (e.g. already suspended for the same INCOMPATIBLE_DEFINITION, or cleanly waiting_approval
+// with valid definition, unexpired deadline/approvals, and no crashed in-flight operations).
+func (e *Engine) isAlreadySettledForRecovery(run store.RunRecord) bool {
+	now := e.clock.Now().UTC()
+	switch run.Status {
+	case "suspended":
+		if run.Failure != nil && run.Failure.Code == "INCOMPATIBLE_DEFINITION" {
+			if e.checkRunCompatibility(run) != nil {
+				return true
+			}
+		}
+		return false
+	case "waiting_approval":
+		if e.checkRunCompatibility(run) != nil {
+			return false
+		}
+		if run.DeadlineAt != "" {
+			if dl, err := time.Parse(time.RFC3339Nano, run.DeadlineAt); err == nil && now.After(dl) {
+				return false
+			}
+		}
+		ops, err := e.store.ListOperations(run.RunID)
+		if err != nil {
+			return false
+		}
+		for _, op := range ops {
+			if op.Status == "started" || op.Status == "reconciling" {
+				return false
+			}
+		}
+		apps, err := e.store.ListApprovals(run.RunID, true)
+		if err != nil || len(apps) == 0 {
+			return false
+		}
+		for _, ap := range apps {
+			if ap.ExpiresAt != "" {
+				if exp, err := time.Parse(time.RFC3339Nano, ap.ExpiresAt); err == nil && now.After(exp) {
+					return false
+				}
+			}
+		}
+		return true
+	default:
+		return false
+	}
 }
 
 func (e *Engine) epochForRunRecord(run store.RunRecord) int64 {
@@ -649,6 +701,7 @@ type RunProjection struct {
 	Terminal                *ProjectionTerminal   `json:"terminal"`
 	HistoryComplete         bool                  `json:"history_complete"`
 	ObservationGaps         []ProjectionGap       `json:"observation_gaps"`
+	Budgets                 *store.BudgetUsage    `json:"budgets,omitempty"`
 }
 
 type ProjectionAttempt struct {
@@ -682,6 +735,7 @@ type ProjectionNodeVisit struct {
 	Status          string  `json:"status"`
 	StartedAt       string  `json:"started_at"`
 	CompletedAt     *string `json:"completed_at"`
+	RetryCount      int64   `json:"retry_count,omitempty"`
 }
 
 type ProjectionEdgeTrav struct {
@@ -738,6 +792,12 @@ func BuildProjection(
 		ArtifactRefs:    artifacts,
 		HistoryComplete: true,
 		ObservationGaps: []ProjectionGap{},
+		Budgets: &store.BudgetUsage{
+			TransitionsUsed: run.BudgetUsed.TransitionsUsed,
+			ModelCallsUsed:  run.BudgetUsed.ModelCallsUsed,
+			ToolCallsUsed:   run.BudgetUsed.ToolCallsUsed,
+			RetriesUsed:     run.BudgetUsed.RetriesUsed,
+		},
 	}
 	if proj.ArtifactRefs == nil {
 		proj.ArtifactRefs = []cap.ArtifactRefData{}
@@ -782,6 +842,18 @@ func BuildProjection(
 		case "run.status_changed":
 			if to, ok := ev.Data["to"].(string); ok {
 				proj.Status = to
+				if to == "running" {
+					for i := range proj.NodeVisits {
+						if proj.NodeVisits[i].Status == "waiting_approval" && proj.NodeVisits[i].CompletedAt == nil {
+							proj.NodeVisits[i].Status = "running"
+						}
+					}
+					for i := range proj.GraphInstances {
+						if proj.GraphInstances[i].Status == "waiting_approval" && proj.GraphInstances[i].CompletedAt == nil {
+							proj.GraphInstances[i].Status = "running"
+						}
+					}
+				}
 				if idx, ok := attemptsByNum[ev.Execution.Attempt]; ok {
 					if to == "suspended" || store.IsTerminalRunStatus(to) {
 						proj.Attempts[idx].Result = to
@@ -859,11 +931,30 @@ func BuildProjection(
 			}
 			proj.EdgeTraversals = append(proj.EdgeTraversals, et)
 
+		case "node.retry_scheduled":
+			if idx, ok := nodeIdx[ev.Execution.NodeAttemptID]; ok {
+				proj.NodeVisits[idx].RetryCount++
+			}
+
 		case "approval.requested":
 			waitingApps[ev.Subject.ID] = true
+			if idx, ok := nodeIdx[ev.Execution.NodeAttemptID]; ok && proj.NodeVisits[idx].CompletedAt == nil {
+				proj.NodeVisits[idx].Status = "waiting_approval"
+			}
+			if idx, ok := graphIdx[ev.Execution.GraphInstanceID]; ok && proj.GraphInstances[idx].CompletedAt == nil {
+				proj.GraphInstances[idx].Status = "waiting_approval"
+			}
 
 		case "approval.decided":
 			delete(waitingApps, ev.Subject.ID)
+			if st, _ := ev.Data["status"].(string); st == "approved" {
+				if idx, ok := nodeIdx[ev.Execution.NodeAttemptID]; ok && proj.NodeVisits[idx].Status == "waiting_approval" && proj.NodeVisits[idx].CompletedAt == nil {
+					proj.NodeVisits[idx].Status = "running"
+				}
+				if idx, ok := graphIdx[ev.Execution.GraphInstanceID]; ok && proj.GraphInstances[idx].Status == "waiting_approval" && proj.GraphInstances[idx].CompletedAt == nil {
+					proj.GraphInstances[idx].Status = "running"
+				}
+			}
 
 		case "checkpoint.committed":
 			if cid, ok := ev.Data["checkpoint_id"].(string); ok && cid != "" {

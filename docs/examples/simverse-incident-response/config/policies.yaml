@@ -2,6 +2,27 @@ schema_version: "0.1.0-alpha"
 authorization:
   default: deny
   grants:
+    # Pure risk-scoring tool
+    - rule_id: invoke_investigation_pure
+      principal_class: operator
+      graphs:
+        - simops/context/investigate-incident/v1
+      tools:
+        - simops/tool/intel/score-risk/v1
+      effects:
+        - pure
+      scopes:
+        - intel:*
+      environments:
+        - development
+        - test
+        - openai
+        - anthropic
+        - gemini
+        - production
+      actions:
+        - invoke
+
     # Read-only investigation tools (ContextGraph + Network Verification Loop)
     - rule_id: invoke_investigation_reads
       principal_class: operator
@@ -9,17 +30,14 @@ authorization:
         - simops/context/investigate-incident/v1
         - simops/task/contain-network/v1
       tools:
-        - simops/tool/intel/score-risk/v1
         - simops/tool/github/inspect-org/v1
         - simops/tool/jira/read-issue/v1
         - simops/tool/slack/read-channel/v1
         - simops/tool/paloalto/read-policy/v1
         - simops/tool/cisco/read-interfaces/v1
       effects:
-        - pure
         - read
       scopes:
-        - intel:*
         - github:org/*
         - jira:issue/*
         - slack:channel/*
@@ -193,6 +211,7 @@ approval:
       definition: current
       decision: trusted_waiver
       validity: 24h
+      self_approval: false
 
     - rule_id: waive_slack_alerts_dev
       requester_principal_class: operator
@@ -206,6 +225,7 @@ approval:
       definition: current
       decision: trusted_waiver
       validity: 24h
+      self_approval: false
 
     # High-impact network writes require independent human approver (self_approval: false)
     - rule_id: review_paloalto_block_dev

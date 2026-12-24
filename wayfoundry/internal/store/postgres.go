@@ -640,7 +640,7 @@ func (s *PostgresStore) ListEvents(runID string, afterSeq int64) ([]EventEnvelop
 		return nil, err
 	}
 	defer rows.Close()
-	var out []EventEnvelope
+	out := []EventEnvelope{}
 	for rows.Next() {
 		var raw []byte
 		if err := rows.Scan(&raw); err != nil {
@@ -895,7 +895,7 @@ func (s *PostgresStore) ListApprovals(runID string, onlyPending bool) ([]Approva
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ApprovalRecord
+	out := []ApprovalRecord{}
 	for rows.Next() {
 		var raw []byte
 		if err := rows.Scan(&raw); err != nil {

@@ -9,5 +9,7 @@ import (
 
 type Input = implementation.Input
 type Output = implementation.Output
+type RepoSummary = implementation.RepoSummary
+type TokenSummary = implementation.TokenSummary
 
 var V1 tool.Ref[Input, Output] = generated.ToolReference[Input, Output]("simops/tool/github/inspect-org/v1")
