@@ -69,8 +69,11 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | --- | --- |
 | `wayfoundry manifest [--repo PATH] [--format json]` | Validates and prints the compiled `internal/wayfoundrygen/manifest.gen.json` on `stdout`. |
 | `wayfoundry graph GRAPH_ID [--repo PATH] [--environment ENV] [--format mermaid\|dot\|json] [--run RUN_ID] [--allow-manifest-mismatch]` | Renders a graph diagram from the manifest (and optionally overlays execution status from a persisted `L2`/`L3` run; fails closed with exit `4` on digest mismatch unless `--allow-manifest-mismatch` is set). |
-| `wayfoundry inspect RUN_ID [--repo PATH] [--environment ENV] [--format json\|table]` | Reconstructs and prints a run's current projection directly from the `L2`/`L3` event journal. |
-| `wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir\|zip\|tar.gz] [--allow-manifest-mismatch]` | Exports a self-contained offline inspection bundle (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, and optional `failure.json`) for `wayfoundry-ui --bundle`. |
+| `wayfoundry inspect RUN_ID [--repo PATH] [--environment ENV] [--format json\|table]` | Reconstructs and prints a run's current projection directly from the `L2`/`L3` event journal (`--format table` includes run summary, budgets, terminal failure details, and per-node status/retries). |
+| `wayfoundry runs list [--repo PATH] [--environment ENV] [--status STATUS] [--graph GRAPH_ID] [--limit N] [--format json\|table]` | Lists persisted `L2`/`L3` runs newest-first with optional status, graph, and limit filters. |
+| `wayfoundry artifacts list [--run RUN_ID] [--repo PATH] [--environment ENV] [--format json\|table]` | Lists committed artifact references for a run (or across all runs when `--run` is omitted). |
+| `wayfoundry artifacts get ARTIFACT_ID [--version N] [--run RUN_ID] [--out PATH] [--repo PATH] [--environment ENV]` | Reads and SHA-256-verifies a committed artifact's bytes, writing to `stdout` or `--out`. |
+| `wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir\|zip\|tar.gz] [--include-artifacts] [--allow-manifest-mismatch]` | Exports a self-contained offline inspection bundle (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, optional `failure.json`, and with `--include-artifacts`, `artifacts.json` + verified `artifacts/` payloads) for `wayfoundry-ui --bundle`. |
 | `wayfoundry events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]` | Lists immutable canonical events for an `L2`/`L3` run, optionally resuming after a specific sequence number. |
 
 ### 2.4 Executing, Approving, and Resuming Runs
@@ -82,6 +85,7 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 | `wayfoundry approvals show APPROVAL_ID [--repo PATH] [--environment ENV]` | Shows the full approval proposal, preview, scope, and `binding_digest`. |
 | `wayfoundry approvals approve\|reject APPROVAL_ID --principal ID --principal-class CLASS --reason TEXT [--resume] [--fixed-clock RFC3339] [--repo PATH] [--environment ENV]` | Records an authenticated approval or rejection decision and optionally resumes the paused run immediately. |
 | `wayfoundry resume RUN_ID [--repo PATH] [--environment ENV] [--events] [--fixed-clock RFC3339]` | Resumes a queued, suspended, or approved `L2`/`L3` run from its last committed checkpoint. |
+| `wayfoundry cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--events]` | Durably cancels an active or waiting `L2`/`L3` run and any pending approvals. |
 | `wayfoundry worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]` | Runs a distributed multi-worker lease polling loop (**requires `L3` PostgreSQL durability**). |
 
 !!! warning "Non-Interactive Commands Fail Closed"

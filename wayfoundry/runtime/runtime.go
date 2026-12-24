@@ -228,6 +228,11 @@ func (r *Runtime) GetRun(runID string) (RunRecord, error) {
 	return r.eng.GetRun(runID)
 }
 
+// ListRuns returns all persisted RunRecords in the configured store.
+func (r *Runtime) ListRuns() ([]RunRecord, error) {
+	return r.eng.ListRuns()
+}
+
 // CancelRun durably cancels a run and any pending approvals (WF-API-001).
 func (r *Runtime) CancelRun(runID string, principal Principal, idempotencyKey, reason string) (RunRecord, error) {
 	return r.eng.CancelRun(runID, principal, idempotencyKey, reason)

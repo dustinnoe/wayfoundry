@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/engine"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
@@ -30,9 +31,10 @@ func cmdExport(args []string) int {
 	env := fs.String("environment", "", "Environment for store lookup")
 	outPath := fs.String("out", "", "Destination directory or archive path (.zip, .tar.gz, .tgz)")
 	format := fs.String("format", "", "Output format: dir|zip|tar.gz (auto-detected from --out extension if omitted)")
+	includeArtifacts := fs.Bool("include-artifacts", false, "Include SHA-256-verified artifact payload files under artifacts/")
 	allowMismatch := fs.Bool("allow-manifest-mismatch", false, "Allow exporting a historical run whose definition_digest differs from current manifest")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--allow-manifest-mismatch]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--allow-manifest-mismatch]")
 		fs.PrintDefaults()
 	}
 
@@ -170,6 +172,30 @@ func cmdExport(args []string) int {
 		files = append(files, exportedFile{Name: "failure.json", Data: data})
 		hasFailure = true
 	}
+	exportedArtifacts := 0
+	if *includeArtifacts {
+		if arts == nil {
+			arts = []cap.ArtifactRefData{}
+		}
+		idxData, merr := marshalPrettyJSON(arts)
+		if merr != nil {
+			fmt.Fprintln(os.Stderr, merr)
+			return ExitInternal
+		}
+		files = append(files, exportedFile{Name: "artifacts.json", Data: idxData})
+		const maxExportArtifactBytes uint64 = 64 * 1024 * 1024
+		for _, a := range arts {
+			raw, _, rerr := st.ReadArtifact(a.ArtifactID, a.Version, a.Digest, maxExportArtifactBytes)
+			if rerr != nil {
+				fmt.Fprintf(os.Stderr, "failed to read verified artifact %s (v%d): %v\n", a.ArtifactID, a.Version, rerr)
+				return ExitInternal
+			}
+			ext := artifactFileExtension(a.MediaType)
+			name := fmt.Sprintf("artifacts/%s_v%d%s", a.ArtifactID, a.Version, ext)
+			files = append(files, exportedFile{Name: name, Data: raw})
+			exportedArtifacts++
+		}
+	}
 
 	absOut, err := filepath.Abs(*outPath)
 	if err != nil {
@@ -207,8 +233,25 @@ func cmdExport(args []string) int {
 		"approval_count":     len(apps),
 		"operation_count":    len(ops),
 		"tool_outcome_count": len(outs),
+		"artifact_count":     exportedArtifacts,
 		"has_failure":        hasFailure,
 	})
+}
+
+func artifactFileExtension(mediaType string) string {
+	mt := strings.ToLower(strings.TrimSpace(mediaType))
+	switch {
+	case mt == "application/json" || strings.HasSuffix(mt, "+json"):
+		return ".json"
+	case strings.HasPrefix(mt, "text/plain"):
+		return ".txt"
+	case mt == "text/markdown":
+		return ".md"
+	case mt == "text/csv":
+		return ".csv"
+	default:
+		return ".bin"
+	}
 }
 
 func resolveExportFormat(explicit, outPath string) (string, error) {
@@ -252,7 +295,10 @@ func writeBundleDir(dir string, files []exportedFile) error {
 		return fmt.Errorf("create export directory: %w", err)
 	}
 	for _, f := range files {
-		target := filepath.Join(dir, f.Name)
+		target := filepath.Join(dir, filepath.FromSlash(f.Name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return fmt.Errorf("create parent dir for %s: %w", f.Name, err)
+		}
 		if err := os.WriteFile(target, f.Data, 0o644); err != nil {
 			return fmt.Errorf("write %s: %w", f.Name, err)
 		}
