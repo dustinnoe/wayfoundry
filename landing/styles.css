@@ -1636,6 +1636,220 @@ pre,
 }
 
 /* ========================================================
+   DIRECT GITHUB RELEASES DOWNLOAD PANEL
+   ======================================================== */
+.download-panel {
+  border-radius: var(--radius-xl);
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  background:
+    radial-gradient(ellipse 70% 60% at 100% 0%, rgba(14, 165, 233, 0.12), transparent 65%),
+    rgba(7, 13, 24, 0.92);
+  padding: clamp(1.3rem, 2.6vw, 1.85rem);
+  margin-bottom: 1.85rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.download-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.15rem;
+  margin-bottom: 1.35rem;
+}
+
+.download-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.download-title-row h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+  color: var(--ink-0);
+}
+
+.release-channel-pill {
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  background: rgba(251, 191, 36, 0.11);
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.release-channel-pill.is-stable {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--emerald);
+}
+
+.release-channel-pill.hidden {
+  display: none;
+}
+
+.download-sub {
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  max-width: 64ch;
+}
+
+.download-platform-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 245px;
+}
+
+.download-platform-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.download-platform-select {
+  appearance: none;
+  padding: 0.55rem 2.1rem 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--line-1);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--teal-bright) 50%) calc(100% - 16px) center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--teal-bright) 50%, transparent 50%) calc(100% - 11px) center / 5px 5px no-repeat,
+    rgba(15, 25, 43, 0.94);
+  color: var(--ink-0);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.download-platform-select:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.download-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-0);
+  background: rgba(11, 19, 34, 0.8);
+}
+
+.download-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.download-card-top h4 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink-0);
+}
+
+.download-card-top p {
+  margin: 0.25rem 0 0;
+  font-size: 0.83rem;
+  color: var(--ink-2);
+  line-height: 1.48;
+}
+
+.download-size {
+  padding: 0.16rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--line-0);
+  background: rgba(15, 25, 43, 0.85);
+  color: var(--ink-2);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.download-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.download-filename {
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.download-go-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.75rem;
+  border-radius: 9px;
+  border: 1px solid var(--line-0);
+  background: rgba(5, 9, 17, 0.78);
+}
+
+.download-go-cmd {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-1);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.download-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  margin-top: 1.15rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--line-0);
+  font-size: 0.82rem;
+}
+
+.download-verify-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.download-verify-links a {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.download-verify-links a:hover {
+  color: var(--teal-bright);
+}
+
+.download-all-link {
+  font-weight: 600;
+  color: var(--teal-bright);
+}
+
+/* ========================================================
    QUICKSTART TERMINAL & GUIDES GATEWAY
    ======================================================== */
 .cli-panel {
@@ -1839,7 +2053,8 @@ pre,
   .guides-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .code-compare {
+  .code-compare,
+  .download-grid {
     grid-template-columns: 1fr;
   }
 }

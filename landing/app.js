@@ -1737,6 +1737,273 @@ go build -o ../wayfoundry-ui ./cmd/wayfoundry-ui
   }
 
   /* =========================================================================
+     7. LIVE GITHUB RELEASES DOWNLOADS & VERSION SYNC
+     ========================================================================= */
+  const GITHUB_REPO = "dustinnoe/wayfoundry";
+  const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
+  const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=10`;
+  const GITHUB_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
+  const RELEASE_CACHE_KEY = "wayfoundry_latest_release_v1";
+  const RELEASE_CACHE_TTL_MS = 5 * 60 * 1000;
+
+  const PLATFORM_LABELS = {
+    darwin_arm64: "macOS (arm64)",
+    darwin_amd64: "macOS (amd64)",
+    windows_amd64: "Windows (amd64)",
+    windows_arm64: "Windows (arm64)",
+    linux_amd64: "Linux (amd64)",
+    linux_arm64: "Linux (arm64)"
+  };
+
+  function isSafeGitHubReleaseURL(url, prefix) {
+    return typeof url === "string" && url.startsWith(prefix);
+  }
+
+  function formatBytes(bytes) {
+    if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+    if (bytes >= 1024) return `${Math.round(bytes / 1024)} KiB`;
+    return `${bytes} B`;
+  }
+
+  async function detectPlatformKey() {
+    const ua = (navigator.userAgent || "").toLowerCase();
+    const plat = (navigator.platform || "").toLowerCase();
+    let os = "linux";
+    let arch = "amd64";
+
+    if (ua.includes("win") || plat.includes("win")) {
+      os = "windows";
+    } else if (ua.includes("mac") || plat.includes("mac")) {
+      os = "darwin";
+    }
+
+    if (ua.includes("arm64") || ua.includes("aarch64")) {
+      arch = "arm64";
+    } else if (os === "darwin") {
+      // Most modern Macs are Apple Silicon; UA hints below refine this when supported.
+      arch = "arm64";
+    }
+
+    if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+      try {
+        const hints = await navigator.userAgentData.getHighEntropyValues(["architecture", "platform"]);
+        const hPlat = (hints.platform || "").toLowerCase();
+        const hArch = (hints.architecture || "").toLowerCase();
+        if (hPlat.includes("win")) os = "windows";
+        else if (hPlat.includes("mac")) os = "darwin";
+        else if (hPlat.includes("linux")) os = "linux";
+
+        if (hArch === "arm") arch = "arm64";
+        else if (hArch === "x86") arch = "amd64";
+      } catch {
+        // Ignore User-Agent Client Hints rejection and keep UA fallback.
+      }
+    }
+
+    const key = `${os}_${arch}`;
+    return PLATFORM_LABELS[key] ? key : "linux_amd64";
+  }
+
+  function readCachedRelease() {
+    try {
+      const raw = sessionStorage.getItem(RELEASE_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.ts !== "number" || Date.now() - parsed.ts > RELEASE_CACHE_TTL_MS) {
+        return null;
+      }
+      return parsed.release || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCachedRelease(release) {
+    try {
+      sessionStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({ ts: Date.now(), release }));
+    } catch {
+      // Ignore private-mode storage errors.
+    }
+  }
+
+  function selectLatestRelease(list) {
+    if (!Array.isArray(list)) return null;
+    const published = list.filter((r) => r && !r.draft && typeof r.tag_name === "string" && r.tag_name.length > 0);
+    if (published.length === 0) return null;
+    // Prefer the newest stable release when available; otherwise show the newest pre-release.
+    return published.find((r) => !r.prerelease) || published[0];
+  }
+
+  async function fetchLatestGitHubRelease() {
+    const cached = readCachedRelease();
+    if (cached) return cached;
+
+    const resp = await fetch(GITHUB_RELEASES_API, {
+      headers: { Accept: "application/vnd.github+json" }
+    });
+    if (!resp.ok) {
+      throw new Error(`GitHub API HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    const chosen = selectLatestRelease(data);
+    if (!chosen) return null;
+
+    const normalized = {
+      tag: chosen.tag_name,
+      prerelease: Boolean(chosen.prerelease),
+      publishedAt: chosen.published_at || "",
+      htmlUrl: isSafeGitHubReleaseURL(chosen.html_url, GITHUB_RELEASES_PAGE) ? chosen.html_url : GITHUB_RELEASES_PAGE,
+      assets: Array.isArray(chosen.assets)
+        ? chosen.assets
+            .filter((a) => a && typeof a.name === "string" && isSafeGitHubReleaseURL(a.browser_download_url, GITHUB_DOWNLOAD_PREFIX))
+            .map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size }))
+        : []
+    };
+    writeCachedRelease(normalized);
+    return normalized;
+  }
+
+  function findReleaseAsset(release, component, platformKey) {
+    if (!release || !Array.isArray(release.assets)) return null;
+    const ext = platformKey.startsWith("windows_") ? ".zip" : ".tar.gz";
+    const expected = `${component}_${release.tag}_${platformKey}${ext}`;
+    return release.assets.find((a) => a.name === expected) || null;
+  }
+
+  async function initLatestReleaseDownloads() {
+    const platformSelect = document.getElementById("download-platform-select");
+    const heroBtn = document.getElementById("hero-download-btn");
+    const heroLabel = document.getElementById("hero-download-label");
+    const channelPill = document.getElementById("release-channel-pill");
+    const releaseSummary = document.getElementById("release-summary");
+
+    const wfLink = document.getElementById("dl-wf-link");
+    const wfBtnLabel = document.getElementById("dl-wf-btn-label");
+    const wfFilename = document.getElementById("dl-wf-filename");
+    const wfSize = document.getElementById("dl-wf-size");
+    const wfGo = document.getElementById("dl-wf-go");
+
+    const uiLink = document.getElementById("dl-ui-link");
+    const uiBtnLabel = document.getElementById("dl-ui-btn-label");
+    const uiFilename = document.getElementById("dl-ui-filename");
+    const uiSize = document.getElementById("dl-ui-size");
+    const uiGo = document.getElementById("dl-ui-go");
+
+    const checksumsLink = document.getElementById("dl-checksums-link");
+    const sbomWfLink = document.getElementById("dl-sbom-wf-link");
+    const sbomUiLink = document.getElementById("dl-sbom-ui-link");
+    const notesLink = document.getElementById("dl-release-notes-link");
+
+    const detected = await detectPlatformKey();
+    if (platformSelect && PLATFORM_LABELS[detected]) {
+      platformSelect.value = detected;
+    }
+
+    let activeRelease = null;
+
+    function applyPlatformSelection() {
+      const platformKey = (platformSelect && platformSelect.value) || detected;
+      const platLabel = PLATFORM_LABELS[platformKey] || platformKey;
+      if (!activeRelease) return;
+
+      const wfAsset = findReleaseAsset(activeRelease, "wayfoundry", platformKey);
+      const uiAsset = findReleaseAsset(activeRelease, "wayfoundry-ui", platformKey);
+
+      if (heroBtn && heroLabel) {
+        if (wfAsset) {
+          heroBtn.href = wfAsset.url;
+          heroBtn.title = `Direct GitHub download: ${wfAsset.name}`;
+          heroLabel.textContent = `Download ${activeRelease.tag} (${platLabel})`;
+        } else {
+          heroBtn.href = activeRelease.htmlUrl;
+          heroLabel.textContent = `Download ${activeRelease.tag}`;
+        }
+      }
+
+      if (wfLink && wfBtnLabel && wfFilename && wfSize) {
+        if (wfAsset) {
+          wfLink.href = wfAsset.url;
+          wfBtnLabel.textContent = `Download for ${platLabel}`;
+          wfFilename.textContent = wfAsset.name;
+          wfSize.textContent = formatBytes(wfAsset.size) || "GitHub Release";
+        } else {
+          wfLink.href = activeRelease.htmlUrl;
+          wfBtnLabel.textContent = "Download on GitHub";
+          wfFilename.textContent = `${activeRelease.tag} (${platLabel})`;
+          wfSize.textContent = "GitHub Release";
+        }
+      }
+
+      if (uiLink && uiBtnLabel && uiFilename && uiSize) {
+        if (uiAsset) {
+          uiLink.href = uiAsset.url;
+          uiBtnLabel.textContent = `Download for ${platLabel}`;
+          uiFilename.textContent = uiAsset.name;
+          uiSize.textContent = formatBytes(uiAsset.size) || "GitHub Release";
+        } else {
+          uiLink.href = activeRelease.htmlUrl;
+          uiBtnLabel.textContent = "Download on GitHub";
+          uiFilename.textContent = `${activeRelease.tag} (${platLabel})`;
+          uiSize.textContent = "GitHub Release";
+        }
+      }
+    }
+
+    if (platformSelect) {
+      platformSelect.addEventListener("change", applyPlatformSelection);
+    }
+
+    try {
+      const release = await fetchLatestGitHubRelease();
+      if (!release) return;
+      activeRelease = release;
+
+      // Sync every version badge on the page (header, download card, footer) with GitHub's latest release tag.
+      document.querySelectorAll("[data-latest-release-version]").forEach((el) => {
+        el.textContent = release.tag;
+      });
+
+      if (channelPill) {
+        channelPill.textContent = release.prerelease ? "Pre-release" : "Latest";
+        channelPill.classList.toggle("is-stable", !release.prerelease);
+        channelPill.classList.remove("hidden");
+      }
+
+      if (releaseSummary && release.publishedAt) {
+        const dt = new Date(release.publishedAt);
+        if (!Number.isNaN(dt.getTime())) {
+          const dateStr = dt.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+          releaseSummary.textContent = `Published ${dateStr} on GitHub Releases — zero-dependency binaries streamed directly from GitHub with SHA-256 checksums and SLSA provenance.`;
+        }
+      }
+
+      if (wfGo) {
+        wfGo.textContent = `go install github.com/${GITHUB_REPO}/wayfoundry/cmd/wayfoundry@${release.tag}`;
+      }
+      if (uiGo) {
+        uiGo.textContent = `go install github.com/${GITHUB_REPO}/wayfoundry-ui/cmd/wayfoundry-ui@${release.tag}`;
+      }
+
+      const checksumsAsset = release.assets.find((a) => a.name === "checksums.txt");
+      const sbomWfAsset = release.assets.find((a) => a.name === `wayfoundry_${release.tag}_sbom.spdx.json`);
+      const sbomUiAsset = release.assets.find((a) => a.name === `wayfoundry-ui_${release.tag}_sbom.spdx.json`);
+
+      if (checksumsLink) checksumsLink.href = checksumsAsset ? checksumsAsset.url : release.htmlUrl;
+      if (sbomWfLink) sbomWfLink.href = sbomWfAsset ? sbomWfAsset.url : release.htmlUrl;
+      if (sbomUiLink) sbomUiLink.href = sbomUiAsset ? sbomUiAsset.url : release.htmlUrl;
+      if (notesLink) {
+        notesLink.href = release.htmlUrl;
+        notesLink.innerHTML = `All ${release.tag} assets &amp; release notes on GitHub &rarr;`;
+      }
+
+      applyPlatformSelection();
+    } catch {
+      // Graceful fallback: keep static links pointing straight to GitHub Releases.
+    }
+  }
+
+  /* =========================================================================
      BOOTSTRAP
      ========================================================================= */
   document.addEventListener("DOMContentLoaded", () => {
@@ -1747,5 +2014,6 @@ go build -o ../wayfoundry-ui ./cmd/wayfoundry-ui
     initArchitectureExplorer();
     initCodeCompare();
     initCLIAndCopy();
+    initLatestReleaseDownloads();
   });
 })();
