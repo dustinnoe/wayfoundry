@@ -91,7 +91,12 @@ Wayfoundry avoids both traps by writing the tool **intent** (with a stable logic
 | **`tool.EventualConsistency(window, MaxProbes)` + `tool.VerifyWith(fn)`** | Runs immediate probe #1 during startup recovery; if `ReconcilePending`, leaves the run `suspended` so `ResumeRun` finishes bounded backoff probes without blocking boot. **Forbids `Absent` from auto-retrying the write.** | Converges cleanly to `Reconciled` once remote replicas settle, or lands honestly in `outcome_unknown` if the settle window/probe budget runs out — zero duplicate writes. |
 | **`tool.Unverifiable()` / `tool.NeverAutoRetry()`** (default) | Does **not** re-call the mutating API. | Ends honestly as **`outcome_unknown`** with safe diagnostic evidence for an operator. |
 
-Read-only (`pure`, `read`) tools and AI model calls are automatically eligible for up to 2 retries on transient errors within the run-wide `32` retry ceiling.
+Read-only (`pure`, `read`) tools and AI model calls are automatically eligible for up to 2 retries on transient errors within the run-wide `32` retry ceiling. Built-in HTTP model providers also honor `Retry-After` headers on `429`/`5xx` responses (up to 60 seconds inline).
+
+When `outage_policy: suspend` is enabled (globally in `config/application.yaml` / `config/environments/<env>.yaml`, or per profile in `config/models.yaml`) under `L2` or `L3`:
+
+- **Tool outages:** Exhausting retries or reconciliation probes on a recoverable outage (`dependency`, `timeout`, `rate_limited`) checkpoints settled work and suspends the run (`reason: dependency_outage`) for later `ResumeRun`. `never_auto_retry` tools still end as `outcome_unknown`.
+- **LLM provider outages:** Exhausting `retry_ceiling` (or receiving a `Retry-After` cooldown longer than 60 seconds) on retryable provider errors (`rate_limited`, `timeout`, `unavailable`) checkpoints settled work and suspends the run (`reason: model_outage`) as long as remaining `wall_clock`, `model_calls`, token, and cost budgets allow a future attempt. Non-retryable errors (`refused`, `invalid_response`, `internal`, schema validation failures, and budget exhaustion) always fail immediately rather than suspending.
 
 ---
 

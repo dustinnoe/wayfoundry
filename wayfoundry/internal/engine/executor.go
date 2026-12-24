@@ -2617,7 +2617,7 @@ func (e *Engine) ensureWaitingApprovalStatus(rs *runState, graphInstID string, p
 		return
 	}
 
-	// Recoverable dependency outage suspension (outage_policy: suspend).
+	// Recoverable dependency/model outage suspension (outage_policy: suspend).
 	// Keep graph position status as "running" (per checkpoint schema) while marking the run "suspended".
 	if paused.SuspendedOutage != nil {
 		fCopy := *paused.SuspendedOutage
@@ -2627,6 +2627,10 @@ func (e *Engine) ensureWaitingApprovalStatus(rs *runState, graphInstID string, p
 			rs.run.Status = "suspended"
 			seq, cause := rs.nextSeqLocked()
 			evID := e.uuids.NewUUIDv7()
+			reason := paused.OutageReason
+			if reason == "" {
+				reason = "dependency_outage"
+			}
 			ev := store.EventEnvelope{
 				SchemaVersion:    wayfoundry.SpecVersion,
 				EventID:          evID,
@@ -2636,7 +2640,7 @@ func (e *Engine) ensureWaitingApprovalStatus(rs *runState, graphInstID string, p
 				Type:             "run.status_changed",
 				Subject:          store.EventSubject{Kind: "run", ID: rs.run.RunID},
 				Execution:        store.EventExecution{GraphID: rs.run.GraphID, Attempt: rs.run.AttemptNumber},
-				Data:             map[string]any{"from": prevStatus, "to": "suspended", "attempt_id": rs.run.AttemptID, "reason": "dependency_outage", "failure": paused.SuspendedOutage},
+				Data:             map[string]any{"from": prevStatus, "to": "suspended", "attempt_id": rs.run.AttemptID, "reason": reason, "failure": paused.SuspendedOutage},
 				CausationEventID: cause,
 				CorrelationID:    rs.run.CorrelationID,
 				Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},

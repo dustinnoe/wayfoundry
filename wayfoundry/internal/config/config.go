@@ -174,6 +174,7 @@ type ModelProfile struct {
 	TokenCeiling          int64            `yaml:"token_ceiling" json:"token_ceiling"`
 	CostCeilingMicrounits int64            `yaml:"cost_ceiling_microunits" json:"cost_ceiling_microunits"`
 	ResponseContract      string           `yaml:"response_contract" json:"response_contract"`
+	OutagePolicy          string           `yaml:"outage_policy,omitempty" json:"outage_policy,omitempty"`
 }
 
 // ModelParameters models the closed parameter object in models.yaml.
@@ -542,6 +543,19 @@ func Load(opts LoadOptions) (*Resolved, error) {
 			outagePolicy = "fail"
 		} else {
 			return nil, errors.New("WF-CONFIG-008: outage_policy \"suspend\" requires durability L2 or L3")
+		}
+	}
+	if models != nil && durability == "L1" {
+		for _, name := range SortedKeys(models.Profiles) {
+			prof := models.Profiles[name]
+			if prof.OutagePolicy == "suspend" {
+				if opts.Durability == "L1" && origDurability != "L1" {
+					prof.OutagePolicy = "fail"
+					models.Profiles[name] = prof
+				} else {
+					return nil, fmt.Errorf("WF-CONFIG-008: model profile %q outage_policy \"suspend\" requires durability L2 or L3", name)
+				}
+			}
 		}
 	}
 
@@ -996,8 +1010,27 @@ func validateModelsConfig(m *ModelsConfig) error {
 		if p.ResponseContract != "required" {
 			return fmt.Errorf("profile %q: response_contract must be 'required'", name)
 		}
+		if p.OutagePolicy != "" && p.OutagePolicy != "fail" && p.OutagePolicy != "suspend" {
+			return fmt.Errorf("profile %q: outage_policy must be \"fail\" or \"suspend\", got %q", name, p.OutagePolicy)
+		}
 	}
 	return nil
+}
+
+// EffectiveModelOutagePolicy returns the effective outage policy ("fail" or "suspend")
+// for a model profile, preferring the per-profile override over the app/environment default
+// and forcing "fail" under L1 durability.
+func (r *Resolved) EffectiveModelOutagePolicy(prof ModelProfile) string {
+	if r == nil || r.Durability == "L1" {
+		return "fail"
+	}
+	if prof.OutagePolicy != "" {
+		return prof.OutagePolicy
+	}
+	if r.OutagePolicy != "" {
+		return r.OutagePolicy
+	}
+	return "fail"
 }
 
 func validatePoliciesConfig(p *PoliciesConfig) error {
@@ -1340,9 +1373,15 @@ func (r *Resolved) GraphConfigurationDigest(reachableGraphs, reachableTools, rea
 		}
 	}
 
+	effectiveOutagePolicy := r.OutagePolicy
+	if effectiveOutagePolicy == "" {
+		effectiveOutagePolicy = "fail"
+	}
+
 	proj := map[string]any{
 		"environment":             r.Environment,
 		"durability":              r.Durability,
+		"outage_policy":           effectiveOutagePolicy,
 		"limits":                  r.Limits,
 		"storage":                 r.Storage,
 		"models":                  scopedModels,

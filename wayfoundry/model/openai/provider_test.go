@@ -81,6 +81,7 @@ func TestOpenAIErrorAndRefusalHandling(t *testing.T) {
 		secret := "sk-super-secret-xyz"
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("x-request-id", "req_429")
+			w.Header().Set("Retry-After", "4")
 			w.WriteHeader(http.StatusTooManyRequests)
 			_, _ = w.Write([]byte(`{"error":{"message":"rate limit exceeded for ` + secret + `"}}`))
 		}))
@@ -90,6 +91,9 @@ func TestOpenAIErrorAndRefusalHandling(t *testing.T) {
 		_, perr := p.Invoke(context.Background(), model.Request{ProviderModel: "gpt-4o", Prompt: "hi"})
 		if perr == nil || perr.Kind != model.ErrRateLimited || !perr.Retryable {
 			t.Fatalf("expected retryable ErrRateLimited, got %+v", perr)
+		}
+		if perr.RetryAfter != 4*time.Second {
+			t.Fatalf("expected RetryAfter=4s, got %v", perr.RetryAfter)
 		}
 		if strings.Contains(perr.SafeMessage, secret) {
 			t.Fatalf("secret leaked in SafeMessage: %q", perr.SafeMessage)

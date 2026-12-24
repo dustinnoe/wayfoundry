@@ -200,8 +200,8 @@ func (p *Provider) Invoke(ctx context.Context, req model.Request) (model.Respons
 		if json.Unmarshal(respBytes, &parsedErr) == nil && parsedErr.Error != nil {
 			detail = parsedErr.Error.Message
 		}
-		// Anthropic returns 529 for overloaded API; MapHTTPStatusError maps >=500 to ErrUnavailable (Retryable: true).
-		return model.Response{}, providerhttp.MapHTTPStatusError("anthropic", httpResp.StatusCode, detail, reqID, p.apiKey)
+		// Anthropic returns 529 for overloaded API; MapHTTPStatusErrorWithHeaders maps >=500 to ErrUnavailable (Retryable: true) and parses Retry-After.
+		return model.Response{}, providerhttp.MapHTTPStatusErrorWithHeaders("anthropic", httpResp.StatusCode, httpResp.Header, detail, reqID, p.apiKey)
 	}
 
 	var parsed messagesResponse

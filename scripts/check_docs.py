@@ -871,6 +871,40 @@ def check_schema_guards(
         l1_storage_overlay,
         "L1 environment overlay that also configures persistent storage",
     )
+    l1_suspend_application = deepcopy(l1_application)
+    l1_suspend_application["outage_policy"] = "suspend"
+    expect_invalid(
+        "application-config.schema.json",
+        l1_suspend_application,
+        "L1 application with outage_policy suspend",
+    )
+    l2_suspend_application = deepcopy(application)
+    l2_suspend_application["outage_policy"] = "suspend"
+    if not validator("application-config.schema.json").is_valid(l2_suspend_application):
+        errors.append("application-config.schema.json: rejects L2 application with outage_policy suspend")
+    l1_suspend_overlay = {
+        "schema_version": "0.1.0-alpha",
+        "durability": "L1",
+        "outage_policy": "suspend",
+    }
+    expect_invalid(
+        "environment-config.schema.json",
+        l1_suspend_overlay,
+        "L1 environment overlay with outage_policy suspend",
+    )
+    models_cfg = load_closed_yaml(SOURCE_FIXTURE / "config" / "models.yaml")
+    models_with_suspend = deepcopy(models_cfg)
+    first_profile = next(iter(models_with_suspend["profiles"]))
+    models_with_suspend["profiles"][first_profile]["outage_policy"] = "suspend"
+    if not validator("models-config.schema.json").is_valid(models_with_suspend):
+        errors.append("models-config.schema.json: rejects profile with outage_policy suspend")
+    models_bad_policy = deepcopy(models_cfg)
+    models_bad_policy["profiles"][first_profile]["outage_policy"] = "retry_forever"
+    expect_invalid(
+        "models-config.schema.json",
+        models_bad_policy,
+        "model profile with unsupported outage_policy value",
+    )
     insecure_adapter_endpoint = deepcopy(application)
     insecure_adapter_endpoint["adapters"]["search/code/v1"]["endpoint"] = (
         "http://user:secret@search.example.invalid/code?token=secret#fragment"

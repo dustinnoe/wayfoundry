@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/internal/providerhttp"
@@ -154,10 +155,15 @@ func (p *Provider) Invoke(ctx context.Context, req model.Request) (model.Respons
 		if json.Unmarshal(respBytes, &errBody) == nil && errBody.Error != "" {
 			msg = fmt.Sprintf("ollama HTTP %d: %s", httpResp.StatusCode, errBody.Error)
 		}
+		var retryAfter time.Duration
+		if retryable {
+			retryAfter = providerhttp.ParseRetryAfterHeaders(httpResp.Header, time.Now().UTC())
+		}
 		return model.Response{}, &model.ProviderError{
 			Kind:        kind,
 			SafeMessage: msg,
 			Retryable:   retryable,
+			RetryAfter:  retryAfter,
 			Usage:       model.UnavailableUsage(),
 		}
 	}

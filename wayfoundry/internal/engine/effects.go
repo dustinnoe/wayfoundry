@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -25,17 +26,26 @@ func validateSchemaMap(sch map[string]any, raw []byte) error {
 	return schema.ValidateJSON(sch, raw)
 }
 
+// maxInlineRetryAfter bounds server-supplied Retry-After sleeps during inline retries.
+// Longer Retry-After hints suspend immediately when outage_policy is "suspend".
+const maxInlineRetryAfter = 60 * time.Second
+
 // errApprovalPaused is an internal sentinel indicating execution cleanly paused
-// either for one or more durable approval gates or for a recoverable dependency outage.
+// either for one or more durable approval gates or for a recoverable dependency/model outage.
 type errApprovalPaused struct {
 	ApprovalID      string
 	OperationID     string
+	ModelCallID     string
 	ApprovalIDs     []string
 	SuspendedOutage *cap.FailureData
+	OutageReason    string // "dependency_outage" | "model_outage"
 }
 
 func (e *errApprovalPaused) Error() string {
 	if e.SuspendedOutage != nil && e.ApprovalID == "" && len(e.ApprovalIDs) == 0 {
+		if e.OutageReason == "model_outage" {
+			return "suspended on model outage: " + e.SuspendedOutage.Message
+		}
 		return "suspended on dependency outage: " + e.SuspendedOutage.Message
 	}
 	return "waiting for approval " + e.ApprovalID
@@ -48,7 +58,9 @@ func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
 	seen := make(map[string]bool, len(list))
 	var ids []string
 	var firstOp string
+	var firstModelCall string
 	var firstOutage *cap.FailureData
+	var firstOutageReason string
 	for _, p := range list {
 		if p == nil {
 			continue
@@ -56,9 +68,13 @@ func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
 		if firstOp == "" && p.OperationID != "" {
 			firstOp = p.OperationID
 		}
+		if firstModelCall == "" && p.ModelCallID != "" {
+			firstModelCall = p.ModelCallID
+		}
 		if firstOutage == nil && p.SuspendedOutage != nil {
 			fCopy := *p.SuspendedOutage
 			firstOutage = &fCopy
+			firstOutageReason = p.OutageReason
 		}
 		if len(p.ApprovalIDs) > 0 {
 			for _, id := range p.ApprovalIDs {
@@ -82,8 +98,10 @@ func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
 	return &errApprovalPaused{
 		ApprovalID:      firstID,
 		OperationID:     firstOp,
+		ModelCallID:     firstModelCall,
 		ApprovalIDs:     ids,
 		SuspendedOutage: firstOutage,
+		OutageReason:    firstOutageReason,
 	}
 }
 
@@ -92,6 +110,18 @@ func isRecoverableOutageFailure(f *cap.FailureData) bool {
 		return false
 	}
 	return f.Kind == "dependency" || f.Kind == "timeout" || f.Kind == "rate_limited"
+}
+
+func isRecoverableModelOutage(pErr *model.ProviderError, fail *cap.FailureData) bool {
+	if pErr == nil || !pErr.Retryable || fail == nil {
+		return false
+	}
+	switch pErr.Kind {
+	case model.ErrUnavailable, model.ErrTimeout, model.ErrRateLimited:
+		return true
+	default:
+		return false
+	}
 }
 
 func (n *nodeCtx) shouldSuspendOnOutage(toolRec manifest.ToolRecord, fail *cap.FailureData) bool {
@@ -105,6 +135,41 @@ func (n *nodeCtx) shouldSuspendOnOutage(toolRec manifest.ToolRecord, fail *cap.F
 		return false
 	}
 	return isRecoverableOutageFailure(fail)
+}
+
+func (n *nodeCtx) canResumeModelCall(profileName string, prof config.ModelProfile) bool {
+	if n.ctx.Err() != nil {
+		return false
+	}
+	n.rs.mu.Lock()
+	defer n.rs.mu.Unlock()
+	if n.eng.clock.Now().UTC().After(n.rs.deadline) {
+		return false
+	}
+	if n.rs.run.BudgetUsed.ModelCallsUsed >= n.rs.run.Limits.ModelCalls {
+		return false
+	}
+	if prof.TokenCeiling > 0 && n.rs.modelTokensUsed[profileName] >= prof.TokenCeiling {
+		return false
+	}
+	if (prof.CostCeilingMicrounits > 0 && n.rs.modelCostUsed[profileName] >= prof.CostCeilingMicrounits) ||
+		(prof.CostCeilingMicrounits == 0 && n.rs.modelCostUsed[profileName] > 0) {
+		return false
+	}
+	return true
+}
+
+func (n *nodeCtx) shouldSuspendOnModelOutage(profileName string, prof config.ModelProfile, pErr *model.ProviderError, fail *cap.FailureData) bool {
+	if n.eng.cfg == nil || n.rs.run.Durability == "L1" {
+		return false
+	}
+	if n.eng.cfg.EffectiveModelOutagePolicy(prof) != "suspend" {
+		return false
+	}
+	if !isRecoverableModelOutage(pErr, fail) {
+		return false
+	}
+	return n.canResumeModelCall(profileName, prof)
 }
 
 func (n *nodeCtx) suspendForOutage(op *store.OperationRecord, nextOpStatus string, fail *cap.FailureData) cap.ToolOutcomeData {
@@ -122,8 +187,29 @@ func (n *nodeCtx) suspendForOutage(op *store.OperationRecord, nextOpStatus strin
 	n.pausedApproval = &errApprovalPaused{
 		OperationID:     op.OperationID,
 		SuspendedOutage: fail,
+		OutageReason:    "dependency_outage",
 	}
 	return cap.ToolOutcomeData{Status: "failed", Failure: fail}
+}
+
+func (n *nodeCtx) suspendForModelOutage(modelCallID string, fail *cap.FailureData) ([]byte, *cap.FailureData) {
+	if fail != nil {
+		fCopy := *fail
+		fCopy.Message, _ = canon.RedactString(fCopy.Message)
+		if len(fail.Details) > 0 {
+			fCopy.Details = make(map[string]string, len(fail.Details))
+			for k, v := range fail.Details {
+				fCopy.Details[k] = v
+			}
+		}
+		fail = &fCopy
+	}
+	n.pausedApproval = &errApprovalPaused{
+		ModelCallID:     modelCallID,
+		SuspendedOutage: fail,
+		OutageReason:    "model_outage",
+	}
+	return nil, fail
 }
 
 // concurrentScopeGuard proves pairwise disjoint resource scopes across concurrent mutating branches (WF-DSL-011).
@@ -1639,6 +1725,11 @@ func (n *nodeCtx) InvokeModel(profileName string, viewJSON []byte, _ []byte) ([]
 				Message:   msg,
 				Retryable: pErr.Retryable,
 			}
+			if pErr.RetryAfter > 0 {
+				failData.Details = map[string]string{
+					"retry_after_ms": strconv.FormatInt(pErr.RetryAfter.Milliseconds(), 10),
+				}
+			}
 		} else {
 			usage = resp.Usage
 			if usage.Source == "" {
@@ -1750,14 +1841,30 @@ func (n *nodeCtx) InvokeModel(profileName string, viewJSON []byte, _ []byte) ([]
 		if statusStr == "succeeded" {
 			return validRespBytes, nil
 		}
-		if failData != nil && failData.Retryable && attempt <= uint32(prof.RetryCeiling) && n.hasRetryBudget() {
-			if sleepErr := n.scheduleAndWaitRetry(modelCallID, "", attempt, failData); sleepErr != nil {
+		// If the provider advertised a Retry-After longer than our inline wait cap and
+		// this profile's outage policy is "suspend", suspend immediately rather than sleeping
+		// or retrying prematurely.
+		if pErr != nil && pErr.RetryAfter > maxInlineRetryAfter && n.shouldSuspendOnModelOutage(profileName, prof, pErr, failData) {
+			return n.suspendForModelOutage(modelCallID, failData)
+		}
+		if failData != nil && failData.Retryable && attempt <= uint32(prof.RetryCeiling) && n.hasRetryBudget() && n.hasModelCallBudget() {
+			var retryAfterHint time.Duration
+			if pErr != nil && pErr.RetryAfter > 0 {
+				retryAfterHint = pErr.RetryAfter
+				if retryAfterHint > maxInlineRetryAfter {
+					retryAfterHint = maxInlineRetryAfter
+				}
+			}
+			if sleepErr := n.scheduleAndWaitRetryWithHint(modelCallID, "", attempt, failData, retryAfterHint); sleepErr != nil {
 				if errors.Is(sleepErr, context.DeadlineExceeded) {
 					return nil, &cap.FailureData{Kind: "budget_exhausted", Code: "WALL_CLOCK_EXHAUSTED", Message: "wall-clock budget exhausted during model retry backoff"}
 				}
 				return nil, &cap.FailureData{Kind: "cancelled", Code: "RETRY_CANCELLED", Message: "execution cancelled during model retry backoff"}
 			}
 			continue
+		}
+		if n.shouldSuspendOnModelOutage(profileName, prof, pErr, failData) {
+			return n.suspendForModelOutage(modelCallID, failData)
 		}
 		return nil, failData
 	}
@@ -1867,8 +1974,21 @@ func (n *nodeCtx) hasRetryBudget() bool {
 	return n.rs.run.BudgetUsed.RetriesUsed < n.rs.run.Limits.Retries
 }
 
+func (n *nodeCtx) hasModelCallBudget() bool {
+	n.rs.mu.Lock()
+	defer n.rs.mu.Unlock()
+	return n.rs.run.BudgetUsed.ModelCallsUsed < n.rs.run.Limits.ModelCalls
+}
+
 func (n *nodeCtx) scheduleAndWaitRetry(opOrCallID, toolID string, retryAttempt uint32, fail *cap.FailureData) error {
+	return n.scheduleAndWaitRetryWithHint(opOrCallID, toolID, retryAttempt, fail, 0)
+}
+
+func (n *nodeCtx) scheduleAndWaitRetryWithHint(opOrCallID, toolID string, retryAttempt uint32, fail *cap.FailureData, retryAfterHint time.Duration) error {
 	delayMS := canon.DeterministicRetryDelayMS(opOrCallID, retryAttempt)
+	if hintMS := retryAfterHint.Milliseconds(); hintMS > delayMS {
+		delayMS = hintMS
+	}
 	n.rs.mu.Lock()
 	seq, cause := n.rs.nextSeqLocked()
 	rEvID := n.eng.uuids.NewUUIDv7()

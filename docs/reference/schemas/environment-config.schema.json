@@ -8,6 +8,7 @@
   "properties": {
     "schema_version": { "const": "0.1.0-alpha" },
     "durability": { "enum": ["L1", "L2", "L3"] },
+    "outage_policy": { "enum": ["fail", "suspend"] },
     "limits": { "$ref": "application-config.schema.json#/$defs/limits" },
     "storage": { "$ref": "application-config.schema.json#/$defs/storage" },
     "adapters": {
@@ -38,7 +39,14 @@
         "properties": { "durability": { "const": "L1" } },
         "required": ["durability"]
       },
-      "then": { "not": { "required": ["storage"] } }
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["storage"] },
+            { "properties": { "outage_policy": { "const": "suspend" } }, "required": ["outage_policy"] }
+          ]
+        }
+      }
     }
   ]
 }

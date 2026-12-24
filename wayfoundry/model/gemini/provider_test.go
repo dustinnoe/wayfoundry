@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
 )
@@ -101,6 +102,21 @@ func TestGeminiSafetyBlockAndErrors(t *testing.T) {
 		}
 		if strings.Contains(perr.SafeMessage, secret) {
 			t.Fatalf("secret leaked: %q", perr.SafeMessage)
+		}
+	})
+
+	t.Run("rate_limited_retry_after", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "6")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"error":{"code":429,"message":"quota exceeded"}}`))
+		}))
+		defer srv.Close()
+
+		p, _ := New(Options{BaseURL: srv.URL, APIKey: "AIza1"})
+		_, perr := p.Invoke(context.Background(), model.Request{ProviderModel: "gemini-2.5-flash", Prompt: "hi"})
+		if perr == nil || perr.Kind != model.ErrRateLimited || !perr.Retryable || perr.RetryAfter != 6*time.Second {
+			t.Fatalf("expected retryable ErrRateLimited with RetryAfter=6s, got %+v", perr)
 		}
 	})
 }

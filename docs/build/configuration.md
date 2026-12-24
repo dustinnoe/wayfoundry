@@ -59,6 +59,7 @@ schema_version: "0.1.0-alpha"
 application_id: demo
 runtime_spec_version: "0.1.0-alpha"
 durability: L2
+outage_policy: suspend # "fail" (default) or "suspend" (L2/L3 only)
 limits:
   wall_clock: 3m
   transitions: 64
@@ -73,6 +74,8 @@ model_providers:
     allow_insecure_connection: true
     timeout: 2m
 ```
+
+Setting `outage_policy: suspend` on `L2` or `L3` tells Wayfoundry to checkpoint and suspend a run on recoverable external tool or LLM provider outages (`rate_limited`, `timeout`, or retryable `dependency` errors) after retries are exhausted, rather than terminating it as `failed`. `outage_policy: suspend` is rejected under `L1` durability.
 
 ### 2.1 Duration and Path Syntax
 
@@ -147,9 +150,10 @@ profiles:
     token_ceiling: 4096
     cost_ceiling_microunits: 0
     response_contract: required
+    outage_policy: suspend # optional per-profile override ("fail" or "suspend")
 ```
 
-Your graph code only ever names the logical profile (`"assistant"`), so you can swap models, adjust temperatures, or tighten token ceilings in `config/models.yaml` (and re-run `wayfoundry compile`) without touching Go code.
+Your graph code only ever names the logical profile (`"assistant"`), so you can swap models, adjust temperatures, tighten token ceilings, or override `outage_policy` per profile in `config/models.yaml` (and re-run `wayfoundry compile`) without touching Go code. When `outage_policy` is omitted on a profile, it inherits the resolved application/environment `outage_policy` (default `fail`). Built-in HTTP model providers also honor `Retry-After` (and `retry-after-ms`) headers on retryable responses, capping inline sleeps at 60 seconds and suspending immediately on longer cooldowns when `outage_policy: suspend` is active.
 
 ---
 

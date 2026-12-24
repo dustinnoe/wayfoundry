@@ -182,7 +182,7 @@ func (p *Provider) Invoke(ctx context.Context, req model.Request) (model.Respons
 		if json.Unmarshal(respBytes, &parsedErr) == nil && parsedErr.Error != nil {
 			detail = parsedErr.Error.Message
 		}
-		return model.Response{}, providerhttp.MapHTTPStatusError("gemini", httpResp.StatusCode, detail, reqID, p.apiKey)
+		return model.Response{}, providerhttp.MapHTTPStatusErrorWithHeaders("gemini", httpResp.StatusCode, httpResp.Header, detail, reqID, p.apiKey)
 	}
 
 	var parsed generateResponse
