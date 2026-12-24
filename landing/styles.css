@@ -139,6 +139,8 @@ pre,
   font-weight: 800;
   font-size: 1.08rem;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -157,12 +159,15 @@ pre,
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.45rem;
+  flex-shrink: 0;
 }
 
 .nav-link {
@@ -171,6 +176,7 @@ pre,
   color: var(--ink-2);
   font-size: 0.9rem;
   font-weight: 500;
+  white-space: nowrap;
   transition: color 0.15s ease, background 0.15s ease;
 }
 
@@ -184,6 +190,7 @@ pre,
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  flex-shrink: 0;
 }
 
 /* Buttons */
@@ -439,7 +446,6 @@ pre,
 
 .section-header p {
   margin: 0;
-  max-width: 66ch;
   color: var(--ink-2);
   font-size: 1rem;
 }
@@ -1512,7 +1518,7 @@ pre,
   margin: 0;
   font-size: 0.9rem;
   color: var(--ink-1);
-  max-width: 72ch;
+  flex: 1 1 320px;
 }
 
 .arch-detail-bar code {
@@ -1694,11 +1700,14 @@ pre,
   display: none;
 }
 
+.download-meta {
+  flex: 1 1 320px;
+}
+
 .download-sub {
   margin: 0.4rem 0 0;
   font-size: 0.88rem;
   color: var(--ink-2);
-  max-width: 64ch;
 }
 
 .download-platform-wrap {
@@ -2059,10 +2068,13 @@ pre,
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .nav-links {
     display: none;
   }
+}
+
+@media (max-width: 760px) {
   .hero-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
