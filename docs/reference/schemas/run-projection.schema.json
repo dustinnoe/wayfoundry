@@ -180,6 +180,9 @@
     "history_complete": {
       "type": "boolean"
     },
+    "suspension_failure": {
+      "$ref": "failure.schema.json"
+    },
     "observation_gaps": {
       "type": "array",
       "items": {

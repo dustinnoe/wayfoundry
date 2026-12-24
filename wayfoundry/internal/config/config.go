@@ -6,6 +6,8 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -324,6 +326,13 @@ func DecodeStrictYAML(raw []byte, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		return fmt.Errorf("YAML schema decode error: %w", err)
 	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return errors.New("multi-document YAML (---) is forbidden; configuration files must contain a single YAML document")
+		}
+		return fmt.Errorf("YAML parse error after document end: %w", err)
+	}
 	return nil
 }
 
@@ -606,11 +615,9 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		"models":      models,
 		"policies":    policies,
 	}
-	if !opts.BaseOnly {
+	if !opts.BaseOnly && envCfg != nil {
 		cfgProj["environment"] = env
-		if envCfg != nil {
-			cfgProj["environment_overlay"] = envCfg
-		}
+		cfgProj["environment_overlay"] = envCfg
 	}
 	cfgDigest, _, err := canon.DigestJSON(cfgProj)
 	if err != nil {
@@ -854,6 +861,9 @@ func validateApplicationConfig(a *ApplicationConfig, isProduction bool) error {
 		}
 	}
 	for k, ad := range a.Adapters {
+		if err := validateAdapterKey(k); err != nil {
+			return err
+		}
 		if err := validateAdapterConfig("adapters."+k, ad, isProduction); err != nil {
 			return err
 		}
@@ -898,14 +908,34 @@ func validateEnvironmentConfig(e *EnvironmentConfig, isProduction bool) error {
 		}
 	}
 	for k, ad := range e.Adapters {
+		if err := validateAdapterKey(k); err != nil {
+			return err
+		}
 		if err := validateAdapterConfig("adapters."+k, ad, isProduction); err != nil {
 			return err
 		}
 	}
 	for k, ad := range e.ModelProviders {
+		if !profileNameRe.MatchString(k) {
+			return fmt.Errorf("invalid model_providers key %q", k)
+		}
 		if err := validateAdapterConfig("model_providers."+k, ad, isProduction); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+var adapterKeyRe = regexp.MustCompile(`^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*/[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*/v([1-9][0-9]*)$`)
+
+func validateAdapterKey(k string) error {
+	m := adapterKeyRe.FindStringSubmatch(k)
+	if m == nil {
+		return fmt.Errorf("invalid adapters key %q (expected <namespace>/<name>/v<major>)", k)
+	}
+	major, err := strconv.Atoi(m[1])
+	if err != nil || major < 1 || major > 65535 {
+		return fmt.Errorf("invalid adapters key %q: major version must be 1..65535", k)
 	}
 	return nil
 }
@@ -1176,6 +1206,32 @@ func validateModelsConfig(m *ModelsConfig) error {
 		}
 		if p.OutagePolicy != "" && p.OutagePolicy != "fail" && p.OutagePolicy != "suspend" {
 			return fmt.Errorf("profile %q: outage_policy must be \"fail\" or \"suspend\", got %q", name, p.OutagePolicy)
+		}
+		if p.Parameters != nil {
+			if p.Parameters.Temperature != nil {
+				t := *p.Parameters.Temperature
+				if math.IsNaN(t) || math.IsInf(t, 0) || t < 0 || t > 2 {
+					return fmt.Errorf("profile %q: parameters.temperature must be in [0, 2], got %v", name, t)
+				}
+			}
+			if p.Parameters.TopP != nil {
+				tp := *p.Parameters.TopP
+				if math.IsNaN(tp) || math.IsInf(tp, 0) || tp <= 0 || tp > 1 {
+					return fmt.Errorf("profile %q: parameters.top_p must be in (0, 1], got %v", name, tp)
+				}
+			}
+			if p.Parameters.MaxOutputTokens != nil {
+				mot := *p.Parameters.MaxOutputTokens
+				if mot < 1 || mot > 1048576 {
+					return fmt.Errorf("profile %q: parameters.max_output_tokens must be in [1, 1048576], got %d", name, mot)
+				}
+			}
+			if p.Parameters.Seed != nil {
+				s := *p.Parameters.Seed
+				if s < 0 || s > wayfoundry.MaxIJSONInt {
+					return fmt.Errorf("profile %q: parameters.seed out of range [0, %d], got %d", name, wayfoundry.MaxIJSONInt, s)
+				}
+			}
 		}
 	}
 	return nil

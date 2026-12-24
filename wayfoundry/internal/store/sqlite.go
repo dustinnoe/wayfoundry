@@ -126,8 +126,22 @@ func (s *SQLiteStore) verifySchemaVersion() error {
 	if err != nil {
 		return fmt.Errorf("verify store schema_version: %w", err)
 	}
-	if ver > CurrentStoreSchemaVersion {
-		return fmt.Errorf("%w: store version %d > supported %d", ErrUnsupportedSchema, ver, CurrentStoreSchemaVersion)
+	if ver < 1 || ver > CurrentStoreSchemaVersion {
+		return fmt.Errorf("%w: store version %d (supported 1..%d)", ErrUnsupportedSchema, ver, CurrentStoreSchemaVersion)
+	}
+	return nil
+}
+
+// IntegrityCheck runs SQLite PRAGMA quick_check to detect database corruption.
+func (s *SQLiteStore) IntegrityCheck() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var res string
+	if err := s.db.QueryRow(`PRAGMA quick_check;`).Scan(&res); err != nil {
+		return fmt.Errorf("sqlite integrity check: %w", err)
+	}
+	if strings.ToLower(strings.TrimSpace(res)) != "ok" {
+		return fmt.Errorf("sqlite integrity check failed: %s", res)
 	}
 	return nil
 }
@@ -401,7 +415,7 @@ func (s *SQLiteStore) CreateRun(rec RunRecord, idempScope, idempKey, idempReqDig
 		if _, err := tx.Exec(`INSERT INTO idempotency(scope, principal_id, key, req_digest, result_json) VALUES(?, ?, ?, ?, ?)`,
 			idempScope, rec.Principal.PrincipalID, idempKey, idempReqDigest, idempResult); err != nil {
 			if isSQLiteUniqueErr(err) {
-				return fmt.Errorf("%w: %v", ErrConflict, err)
+				return fmt.Errorf("%w: duplicate idempotency key %q", ErrConflict, idempKey)
 			}
 			return err
 		}
@@ -409,13 +423,13 @@ func (s *SQLiteStore) CreateRun(rec RunRecord, idempScope, idempKey, idempReqDig
 	if _, err := tx.Exec(`INSERT INTO runs(run_id, workflow_id, status, created_at, owner_epoch, last_sequence, last_event_id, payload_json) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.RunID, rec.WorkflowID, rec.Status, rec.CreatedAt, rec.OwnerEpoch, rec.LastSequence, rec.LastEventID, rawRun); err != nil {
 		if isSQLiteUniqueErr(err) {
-			return fmt.Errorf("%w: %v", ErrConflict, err)
+			return fmt.Errorf("%w: run_id %s already exists in store (when reusing --fixed-clock with --deterministic-ids on L2/L3, use an isolated store, omit --deterministic-ids, or pass --idempotency-key)", ErrConflict, rec.RunID)
 		}
 		return err
 	}
 	if err := s.appendEventsTx(tx, rec.RunID, events); err != nil {
 		if isSQLiteUniqueErr(err) {
-			return fmt.Errorf("%w: %v", ErrConflict, err)
+			return fmt.Errorf("%w: duplicate event sequence for run %s", ErrConflict, rec.RunID)
 		}
 		return err
 	}

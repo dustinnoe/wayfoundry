@@ -546,7 +546,7 @@
         `var Graph = flow.Task[Input, State, Output](`,
         `  flow.Chain(`,
         `    InitGreeting,`,
-        `    FormatMessage, // uses replay-safe ctx.Now()`,
+        `    FormatMessage, // uses replay-safe ctx.Now(key)`,
         `    flow.Finish(FinishGreeting),`,
         `  ),`,
         `)`
@@ -572,7 +572,7 @@
         {
           id: "format_message",
           label: "format_message",
-          sub: "Replay-Safe ctx.Now()",
+          sub: "Replay-Safe ctx.Now(key)",
           kind: "pure",
           effect: "pure",
           graph: "hello/task/greet/v1",
@@ -1334,7 +1334,7 @@
         {
           nodes: ["format_message"],
           inEdges: ["h1"],
-          startEvent: ["node.entered", "FormatMessage reading deterministic timestamp from ctx.Now()"],
+          startEvent: ["node.entered", "FormatMessage reading deterministic timestamp from ctx.Now(key)"],
           endEvent: ["node.succeeded", "Generated deterministic greeting payload"]
         },
         {
@@ -1671,34 +1671,34 @@
      6. QUICKSTART CLI TABS + COPY TO CLIPBOARD
      ========================================================================= */
   const CLI_SNIPPETS = {
-    scaffold: `# Build the WayFoundry CLI from the monorepo
-cd wayfoundry
-go build -o ../wayfoundry ./cmd/wayfoundry
+    scaffold: `# Scaffold a new convention-first application (lower_snake APP_ID + PATH)
+wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app
+wayfoundry generate graph task greet --major 1 --repo ./my-triage-app
 
-# Scaffold a new convention-first application
-../wayfoundry new my-triage-app --module example.com/my-triage-app`,
+# Resolve Go SDK module dependencies
+go -C ./my-triage-app mod tidy`,
     compile: `# Statically compile graphs, tools, prompts & typed bindings
-./wayfoundry compile --repo docs/examples/issue-triage
+wayfoundry compile --repo ./my-triage-app
 
 # Run strict release conformance checks before shipping
-./wayfoundry check --repo docs/examples/issue-triage --release
+wayfoundry check --repo ./my-triage-app --release
 
 # Render a compiled graph to Mermaid
-./wayfoundry graph --repo docs/examples/issue-triage --format mermaid acme/orchestrator/issue-triage/v1`,
+wayfoundry graph --repo ./my-triage-app --format mermaid my_triage_app/task/greet/v1`,
     run: `# Start the Issue Triage orchestrator (pauses in waiting_approval)
-./wayfoundry run acme/orchestrator/issue-triage/v1 \\
+wayfoundry run acme/orchestrator/issue-triage/v1 \\
   --repo docs/examples/issue-triage \\
   --input docs/examples/issue-triage/input.json --wait
 
 # Inspect pending approval & approve as an independent approver
-./wayfoundry approvals list --repo docs/examples/issue-triage
-./wayfoundry approvals decide <APPROVAL_ID> --decision approve --principal approver`,
-    inspect: `# Build & launch the standalone run inspector (zero runtime coupling)
-cd wayfoundry-ui
-go build -o ../wayfoundry-ui ./cmd/wayfoundry-ui
+wayfoundry approvals list --repo docs/examples/issue-triage
+wayfoundry approvals approve <APPROVAL_ID> --repo docs/examples/issue-triage \\
+  --principal user:reviewer --principal-class approver --reason "Verified" --resume`,
+    inspect: `# Launch the standalone run inspector (zero runtime coupling)
+wayfoundry-ui serve --demo
 
-# Explore the embedded Issue Triage multi-graph run immediately
-../wayfoundry-ui serve --demo`
+# Or inspect a local SQLite repo or exported audit zip bundle
+wayfoundry-ui serve --repo ./my-triage-app`
   };
 
   function showToast(msg) {

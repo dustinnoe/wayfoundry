@@ -120,3 +120,57 @@ func TestNodeContext_ClockRandomArtifactsToolsAndModels(t *testing.T) {
 		t.Fatalf("unexpected Branches helper state")
 	}
 }
+
+type fakeHTTPAdapter interface {
+	Fetch(path string) (string, error)
+}
+
+type stubHTTPAdapter struct {
+	body string
+}
+
+func (s *stubHTTPAdapter) Fetch(path string) (string, error) {
+	return s.body + ":" + path, nil
+}
+
+func TestNewToolContextAndPreviewContext(t *testing.T) {
+	dl := time.Date(2026, 12, 24, 15, 0, 0, 0, time.UTC)
+	tctx := flowtest.NewToolContext(
+		flowtest.WithAdapter(&stubHTTPAdapter{body: "ok"}),
+		flowtest.WithOperationID("op-test-001"),
+		flowtest.WithAttempt(2),
+		flowtest.WithIdempotencyKey("idem-42"),
+		flowtest.WithToolDeadline(dl),
+		flowtest.WithToolEffects(tool.EffectWrite),
+		flowtest.WithToolScopes("ticket:123"),
+	)
+	ad := tool.Adapter[fakeHTTPAdapter](tctx)
+	got, err := ad.Fetch("/items")
+	if err != nil || got != "ok:/items" {
+		t.Fatalf("adapter Fetch = %q, %v", got, err)
+	}
+	if tctx.OperationID() != "op-test-001" || tctx.Attempt() != 2 {
+		t.Fatalf("unexpected op/attempt: %s / %d", tctx.OperationID(), tctx.Attempt())
+	}
+	if key, ok := tctx.IdempotencyKey(); !ok || key != "idem-42" {
+		t.Fatalf("unexpected idempotency key: %q, %v", key, ok)
+	}
+	if gotDL, ok := tctx.Deadline(); !ok || !gotDL.Equal(dl) {
+		t.Fatalf("unexpected deadline: %v, %v", gotDL, ok)
+	}
+	if len(tctx.Effects()) != 1 || tctx.Effects()[0] != tool.EffectWrite {
+		t.Fatalf("unexpected effects: %v", tctx.Effects())
+	}
+	if len(tctx.Scopes()) != 1 || tctx.Scopes()[0] != "ticket:123" {
+		t.Fatalf("unexpected scopes: %v", tctx.Scopes())
+	}
+
+	pctx := flowtest.NewPreviewContext(
+		flowtest.WithOperationID("op-prev-001"),
+		flowtest.WithToolEffects(tool.EffectDestroy),
+		flowtest.WithToolScopes("record:99"),
+	)
+	if pctx.OperationID() != "op-prev-001" || len(pctx.Scopes()) != 1 || pctx.Scopes()[0] != "record:99" {
+		t.Fatalf("unexpected PreviewContext: op=%s scopes=%v", pctx.OperationID(), pctx.Scopes())
+	}
+}

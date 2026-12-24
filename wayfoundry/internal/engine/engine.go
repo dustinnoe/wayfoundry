@@ -49,6 +49,7 @@ type Options struct {
 	RandomSeed            uint64
 	AcknowledgeL1DataLoss bool
 	SkipStartupRecovery   bool
+	SkipRegistryCheck     bool // allow metadata-only operations (e.g. CancelRun) without compiled Go adapters/handlers
 	FaultHook             FaultHook
 	RetrySleepFn          func(context.Context, time.Duration) error
 	MaxToolRetries        *int
@@ -129,26 +130,28 @@ func New(opts Options) (*Engine, error) {
 	}
 
 	// Verify every manifest graph, tool, and referenced model provider is bound in Registry (WF-GENERATOR-007)
-	for _, g := range m.Graphs {
-		if _, ok := opts.Registry.Graphs[g.GraphID]; !ok {
-			return nil, fmt.Errorf("WF-GENERATOR-007: manifest graph %s missing from registry", g.GraphID)
+	if !opts.SkipRegistryCheck {
+		for _, g := range m.Graphs {
+			if _, ok := opts.Registry.Graphs[g.GraphID]; !ok {
+				return nil, fmt.Errorf("WF-GENERATOR-007: manifest graph %s missing from registry", g.GraphID)
+			}
+			for _, profName := range g.DeclaredModels {
+				if opts.Config.Models == nil {
+					return nil, fmt.Errorf("WF-MODEL-002: graph %s uses model profile %q but models config is missing", g.GraphID, profName)
+				}
+				prof, ok := opts.Config.Models.Profiles[profName]
+				if !ok {
+					return nil, fmt.Errorf("WF-MODEL-002: model profile %q missing from models config", profName)
+				}
+				if _, bound := opts.Registry.ModelProviders[prof.Provider]; !bound {
+					return nil, fmt.Errorf("WF-GENERATOR-007: model provider %q required by profile %q is unbound", prof.Provider, profName)
+				}
+			}
 		}
-		for _, profName := range g.DeclaredModels {
-			if opts.Config.Models == nil {
-				return nil, fmt.Errorf("WF-MODEL-002: graph %s uses model profile %q but models config is missing", g.GraphID, profName)
+		for _, t := range m.Tools {
+			if _, ok := opts.Registry.Tools[t.ToolID]; !ok {
+				return nil, fmt.Errorf("WF-GENERATOR-007: manifest tool %s missing from registry", t.ToolID)
 			}
-			prof, ok := opts.Config.Models.Profiles[profName]
-			if !ok {
-				return nil, fmt.Errorf("WF-MODEL-002: model profile %q missing from models config", profName)
-			}
-			if _, bound := opts.Registry.ModelProviders[prof.Provider]; !bound {
-				return nil, fmt.Errorf("WF-GENERATOR-007: model provider %q required by profile %q is unbound", prof.Provider, profName)
-			}
-		}
-	}
-	for _, t := range m.Tools {
-		if _, ok := opts.Registry.Tools[t.ToolID]; !ok {
-			return nil, fmt.Errorf("WF-GENERATOR-007: manifest tool %s missing from registry", t.ToolID)
 		}
 	}
 

@@ -1058,7 +1058,69 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 		outEdges[e.From] = append(outEdges[e.From], e)
 	}
 
-	// Validate routers have unique literal routes and exactly one Default edge (WF-DSL-007, WF-FLOW-003).
+	// Validate parallel groups: unique group IDs, valid fork/join/branches, no duplicate branch handlers (WF-FLOW-002, WF-AUTHOR-018)
+	parallelForks := make(map[string]bool)
+	parallelBranchJoin := make(map[string]string)
+	seenParallelGroups := make(map[string]bool)
+	for _, pg := range g.ParallelGroups {
+		if seenParallelGroups[pg.GroupID] {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-002",
+				GraphID:       g.GraphID,
+				Source:        g.Source,
+				Message:       fmt.Sprintf("duplicate parallel group_id %q in graph %s", pg.GroupID, g.GraphID),
+				Hint:          fmt.Sprintf("Give each flow.Parallel(...) in %s a unique name.", g.GraphID),
+			})
+		}
+		seenParallelGroups[pg.GroupID] = true
+		parallelForks[pg.ForkNode] = true
+		if _, ok := nodeMap[pg.ForkNode]; !ok {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-AUTHOR-018",
+				GraphID:       g.GraphID,
+				NodeID:        pg.ForkNode,
+				Source:        g.Source,
+				Message:       fmt.Sprintf("parallel group %s fork node %s not found", pg.GroupID, pg.ForkNode),
+			})
+		}
+		if _, ok := nodeMap[pg.JoinNode]; !ok {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-AUTHOR-018",
+				GraphID:       g.GraphID,
+				NodeID:        pg.JoinNode,
+				Source:        g.Source,
+				Message:       fmt.Sprintf("parallel group %s join node %s not found", pg.GroupID, pg.JoinNode),
+			})
+		}
+		seenBranches := make(map[string]bool)
+		for _, bID := range pg.BranchEntryNodes {
+			if _, ok := nodeMap[bID]; !ok {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-AUTHOR-018",
+					GraphID:       g.GraphID,
+					NodeID:        bID,
+					Source:        g.Source,
+					Message:       fmt.Sprintf("parallel group %s branch node %s not found", pg.GroupID, bID),
+				})
+				continue
+			}
+			if seenBranches[bID] {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-FLOW-002",
+					GraphID:       g.GraphID,
+					NodeID:        bID,
+					Source:        nodeMap[bID].Source,
+					Message:       fmt.Sprintf("parallel group %s contains duplicate branch handler %s", pg.GroupID, bID),
+					Hint:          fmt.Sprintf("Use distinct branch handlers in flow.Parallel(...) instead of repeating %s.", NodeSymbolName(bID)),
+				})
+				continue
+			}
+			seenBranches[bID] = true
+			parallelBranchJoin[bID] = pg.JoinNode
+		}
+	}
+
+	// Validate routers (WF-DSL-007, WF-FLOW-003) and reject ambiguous outgoing edges on non-router / parallel-branch nodes (WF-AUTHOR-046).
 	for _, n := range g.Nodes {
 		if n.Kind == "router" {
 			seenKeys := make(map[string]bool)
@@ -1113,6 +1175,42 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 					Hint:          fmt.Sprintf("Add exactly one fallback edge with flow.Edge(%s, Fallback).Default().", NodeSymbolName(n.NodeID)),
 				})
 			}
+			continue
+		}
+		if joinNode, isParBranch := parallelBranchJoin[n.NodeID]; isParBranch {
+			for _, e := range outEdges[n.NodeID] {
+				if e.To != joinNode {
+					issues = append(issues, ValidationIssue{
+						RequirementID: "WF-AUTHOR-046",
+						GraphID:       g.GraphID,
+						NodeID:        n.NodeID,
+						EdgeID:        e.EdgeID,
+						Source:        n.Source,
+						Message:       fmt.Sprintf("parallel branch node %s cannot declare outgoing edge %s to %s (only implicit branch->join edge to %s is executed)", n.NodeID, e.EdgeID, e.To, joinNode),
+						Hint:          fmt.Sprintf("Remove explicit outgoing edges from parallel branch %s; for multi-step parallel branches, extract a child graph and invoke it with flow.Call.", NodeSymbolName(n.NodeID)),
+					})
+				}
+			}
+			continue
+		}
+		if parallelForks[n.NodeID] {
+			continue
+		}
+		seenTrigger := make(map[string]string)
+		for _, e := range outEdges[n.NodeID] {
+			if prevTarget, dup := seenTrigger[e.On]; dup {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-AUTHOR-046",
+					GraphID:       g.GraphID,
+					NodeID:        n.NodeID,
+					EdgeID:        e.EdgeID,
+					Source:        n.Source,
+					Message:       fmt.Sprintf("ambiguous outgoing edges from non-router node %s on %q (targets %s and %s)", n.NodeID, e.On, prevTarget, e.To),
+					Hint:          fmt.Sprintf("Use flow.Router(%s) for conditional branching, flow.Parallel(...) for fan-out, or keep a single outgoing edge per outcome.", NodeSymbolName(n.NodeID)),
+				})
+			} else {
+				seenTrigger[e.On] = e.To
+			}
 		}
 	}
 
@@ -1142,7 +1240,7 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 				Hint:          fmt.Sprintf("Set flow.Loop(%q).MaxVisits(N) to a value between 1 and 256.", l.LoopID),
 			})
 		}
-		if _, ok := nodeMap[l.Header]; !ok {
+		if hNode, ok := nodeMap[l.Header]; !ok {
 			issues = append(issues, ValidationIssue{
 				RequirementID: "WF-FLOW-006",
 				GraphID:       g.GraphID,
@@ -1151,6 +1249,16 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 				Source:        g.Source,
 				Message:       fmt.Sprintf("loop %s header %s not found", l.LoopID, l.Header),
 				Hint:          fmt.Sprintf("Point flow.Loop(%q).Header(...) to a node declared in graph %s.", l.LoopID, g.GraphID),
+			})
+		} else if hNode.Kind == "finish" {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-006",
+				GraphID:       g.GraphID,
+				LoopID:        l.LoopID,
+				NodeID:        l.Header,
+				Source:        hNode.Source,
+				Message:       fmt.Sprintf("loop %s header %s cannot be a terminal finish node", l.LoopID, l.Header),
+				Hint:          fmt.Sprintf("Point flow.Loop(%q).Header(...) to a non-terminal node participating in a cycle.", l.LoopID),
 			})
 		} else {
 			if prevLoop, dup := seenLoopHeaders[l.Header]; dup {
@@ -1162,6 +1270,45 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 					Source:        g.Source,
 					Message:       fmt.Sprintf("loop %q and loop %q share the same header %s", prevLoop, l.LoopID, l.Header),
 					Hint:          fmt.Sprintf("Declare at most one flow.Loop per header node (%s).", NodeSymbolName(l.Header)),
+				})
+			}
+			// Verify the declared loop header actually participates in a directed cycle.
+			inCycle := false
+			seen := make(map[string]bool)
+			var q []string
+			for _, e := range outEdges[l.Header] {
+				if e.To == l.Header {
+					inCycle = true
+					break
+				}
+				if !seen[e.To] {
+					seen[e.To] = true
+					q = append(q, e.To)
+				}
+			}
+			for !inCycle && len(q) > 0 {
+				cur := q[0]
+				q = q[1:]
+				for _, e := range outEdges[cur] {
+					if e.To == l.Header {
+						inCycle = true
+						break
+					}
+					if !seen[e.To] {
+						seen[e.To] = true
+						q = append(q, e.To)
+					}
+				}
+			}
+			if !inCycle {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-FLOW-006",
+					GraphID:       g.GraphID,
+					LoopID:        l.LoopID,
+					NodeID:        l.Header,
+					Source:        hNode.Source,
+					Message:       fmt.Sprintf("loop %s header %s does not participate in any cycle", l.LoopID, l.Header),
+					Hint:          fmt.Sprintf("Remove unused flow.Loop(%q) or point .Header(...) to a node that lies on a back-edge cycle.", l.LoopID),
 				})
 			}
 			seenLoopHeaders[l.Header] = l.LoopID

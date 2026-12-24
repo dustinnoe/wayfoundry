@@ -475,3 +475,128 @@ func NewItemContext[I any](item I, key string, index int, opts ...Option) flow.I
 		index:       index,
 	}
 }
+
+// ToolOption configures a flowtest.ToolContext or flowtest.PreviewContext.
+type ToolOption func(*ToolContext)
+
+// WithAdapter injects a fake or stub external Adapter implementation for tool.Adapter[A](ctx).
+func WithAdapter(adapter any) ToolOption {
+	return func(t *ToolContext) {
+		t.adapter = adapter
+	}
+}
+
+// WithToolContext sets the underlying context.Context for cancellation/deadline propagation.
+func WithToolContext(ctx context.Context) ToolOption {
+	return func(t *ToolContext) {
+		if ctx != nil {
+			t.ctx = ctx
+		}
+	}
+}
+
+// WithToolDeadline sets an explicit deadline returned by ctx.Deadline().
+func WithToolDeadline(deadline time.Time) ToolOption {
+	return func(t *ToolContext) {
+		t.deadline = deadline.UTC()
+	}
+}
+
+// WithOperationID sets the operation ID returned by ctx.OperationID().
+func WithOperationID(opID string) ToolOption {
+	return func(t *ToolContext) {
+		if opID != "" {
+			t.opID = opID
+		}
+	}
+}
+
+// WithAttempt sets the 1-based execution attempt number returned by ctx.Attempt().
+func WithAttempt(attempt uint32) ToolOption {
+	return func(t *ToolContext) {
+		if attempt > 0 {
+			t.attempt = attempt
+		}
+	}
+}
+
+// WithIdempotencyKey sets the idempotency key returned by ctx.IdempotencyKey().
+func WithIdempotencyKey(key string) ToolOption {
+	return func(t *ToolContext) {
+		t.idemKey = key
+		t.hasIdem = key != ""
+	}
+}
+
+// WithToolEffects sets the declared effects returned by ctx.Effects().
+func WithToolEffects(effects ...tool.Effect) ToolOption {
+	return func(t *ToolContext) {
+		t.effects = append([]tool.Effect(nil), effects...)
+	}
+}
+
+// WithToolScopes sets the resolved resource scopes returned by ctx.Scopes().
+func WithToolScopes(scopes ...string) ToolOption {
+	return func(t *ToolContext) {
+		t.scopes = append([]string(nil), scopes...)
+	}
+}
+
+// ToolContext is a deterministic test double implementing both tool.Context and tool.PreviewContext
+// so adapter-backed tool Run, Reconcile, and Preview handlers can be unit-tested directly under `go test`.
+type ToolContext struct {
+	ctx      context.Context
+	opID     string
+	attempt  uint32
+	effects  []tool.Effect
+	scopes   []string
+	idemKey  string
+	hasIdem  bool
+	adapter  any
+	deadline time.Time
+}
+
+// NewToolContext constructs a deterministic tool.Context for unit-testing tool Run and Reconcile handlers.
+func NewToolContext(opts ...ToolOption) *ToolContext {
+	tc := &ToolContext{
+		ctx:     context.Background(),
+		opID:    "01900000-0000-7000-8000-000000000010",
+		attempt: 1,
+		effects: []tool.Effect{tool.EffectRead},
+		scopes:  []string{},
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(tc)
+		}
+	}
+	return tc
+}
+
+// NewPreviewContext constructs a deterministic tool.PreviewContext for unit-testing tool Preview handlers.
+func NewPreviewContext(opts ...ToolOption) tool.PreviewContext {
+	return NewToolContext(opts...)
+}
+
+func (t *ToolContext) Deadline() (time.Time, bool) {
+	if !t.deadline.IsZero() {
+		return t.deadline, true
+	}
+	return t.ctx.Deadline()
+}
+func (t *ToolContext) Done() <-chan struct{}                              { return t.ctx.Done() }
+func (t *ToolContext) Err() error                                         { return t.ctx.Err() }
+func (t *ToolContext) Cancellation() context.Context                      { return t.ctx }
+func (t *ToolContext) OperationID() string                                { return t.opID }
+func (t *ToolContext) Attempt() uint32                                    { return t.attempt }
+func (t *ToolContext) Effects() []tool.Effect                             { return append([]tool.Effect(nil), t.effects...) }
+func (t *ToolContext) Scopes() []string                                   { return append([]string(nil), t.scopes...) }
+func (t *ToolContext) IdempotencyKey() (string, bool)                     { return t.idemKey, t.hasIdem }
+func (t *ToolContext) ToolContextRuntime(cap.Seal) cap.ToolContextRuntime { return t }
+func (t *ToolContext) AdapterInstance() any                               { return t.adapter }
+func (t *ToolContext) PreviewContextSeal(cap.Seal)                        {}
+
+var (
+	_ tool.Context        = (*ToolContext)(nil)
+	_ tool.PreviewContext = (*ToolContext)(nil)
+)

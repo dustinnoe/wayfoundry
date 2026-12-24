@@ -117,9 +117,11 @@ resp, err := rt.StartRun(ctx, runtime.StartRunRequest{
 	IdempotencyKey: "start-ISSUE-1042",
 	Wait:           true,
 })
-rec, err := rt.GetRun(resp.RunID)        // takes runID only
+rec, err := rt.GetRun(resp.RunID)        // takes runID only; returns runtime.RunRecord (RunID, Status, OutputJSON, Failure, LastSequence, BudgetUsed)
 events, err := rt.StreamEvents(resp.RunID, 0)
 ```
+
+For deterministic tests and custom retry ceilings, `runtime.OpenOptions` also exposes `Clock`, `UUIDs`, `RandomSeed`, `MaxToolRetries` (`*int`, default `2`), and `RetrySleepFn` (`func(context.Context, time.Duration) error` to fast-forward retry backoff in unit tests).
 
 ### 5.1 API Conformance Vector
 

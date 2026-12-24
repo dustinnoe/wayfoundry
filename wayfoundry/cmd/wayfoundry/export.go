@@ -32,9 +32,11 @@ func cmdExport(args []string) int {
 	outPath := fs.String("out", "", "Destination directory or archive path (.zip, .tar.gz, .tgz)")
 	format := fs.String("format", "", "Output format: dir|zip|tar.gz (auto-detected from --out extension if omitted)")
 	includeArtifacts := fs.Bool("include-artifacts", false, "Include SHA-256-verified artifact payload files under artifacts/")
+	principalID := fs.String("principal", "", "Optional principal ID for authorizing restricted artifact export")
+	principalClass := fs.String("principal-class", "", "Optional principal class (e.g. approver, auditor, admin) for restricted artifact export")
 	allowMismatch := fs.Bool("allow-manifest-mismatch", false, "Allow exporting a historical run whose definition_digest differs from current manifest")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--allow-manifest-mismatch]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--principal ID] [--principal-class CLASS] [--allow-manifest-mismatch]")
 		fs.PrintDefaults()
 	}
 
@@ -47,6 +49,11 @@ func cmdExport(args []string) int {
 		return ExitValidation
 	}
 	if len(posArgs) != 1 || strings.TrimSpace(*outPath) == "" {
+		if strings.TrimSpace(*outPath) == "" {
+			fmt.Fprintln(os.Stderr, "missing required flag --out")
+		} else {
+			fmt.Fprintln(os.Stderr, "expected positional argument RUN_ID")
+		}
 		fs.Usage()
 		return ExitValidation
 	}
@@ -74,7 +81,7 @@ func cmdExport(args []string) int {
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return ExitUnavailable
+		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 
@@ -88,8 +95,8 @@ func cmdExport(args []string) int {
 			fmt.Fprintf(os.Stderr, "WF-INSPECT-003: graph %q for run %s is absent from current manifest (pass --allow-manifest-mismatch to override)\n", rRec.GraphID, rRec.RunID)
 			return ExitCompatibility
 		}
-		if rRec.DefinitionDigest != "" && m.DefinitionDigest != "" && rRec.DefinitionDigest != m.DefinitionDigest {
-			fmt.Fprintf(os.Stderr, "WF-INSPECT-003: manifest definition_digest mismatch (run=%s, current=%s); export before upgrading or pass --allow-manifest-mismatch\n", rRec.DefinitionDigest, m.DefinitionDigest)
+		if err := checkRunManifestDigestCompat(rRec, m); err != nil {
+			fmt.Fprintf(os.Stderr, "WF-INSPECT-003: %v; export before upgrading or pass --allow-manifest-mismatch\n", err)
 			return ExitCompatibility
 		}
 	}
@@ -185,6 +192,18 @@ func cmdExport(args []string) int {
 		files = append(files, exportedFile{Name: "artifacts.json", Data: idxData})
 		const maxExportArtifactBytes uint64 = 64 * 1024 * 1024
 		for _, a := range arts {
+			if a.SensitivityClassification == "restricted" && !isAuthorizedForRestrictedArtifact(*principalID, *principalClass) {
+				redacted, _ := marshalPrettyJSON(map[string]any{
+					"artifact_id": a.ArtifactID,
+					"version":     a.Version,
+					"sensitivity": a.SensitivityClassification,
+					"redacted":    true,
+					"reason":      "WF-ARTIFACT-005: restricted artifact bytes omitted (pass authorized --principal and --principal-class to include)",
+				})
+				name := fmt.Sprintf("artifacts/%s_v%d.redacted.json", a.ArtifactID, a.Version)
+				files = append(files, exportedFile{Name: name, Data: redacted})
+				continue
+			}
 			raw, _, rerr := st.ReadArtifact(a.ArtifactID, a.Version, a.Digest, maxExportArtifactBytes)
 			if rerr != nil {
 				fmt.Fprintf(os.Stderr, "failed to read verified artifact %s (v%d): %v\n", a.ArtifactID, a.Version, rerr)

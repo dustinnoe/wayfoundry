@@ -124,7 +124,17 @@ Set `durability: L2`:
 - If you **omit** `storage:`, Wayfoundry automatically uses its integrated local pair:
   - SQLite database at `var/wayfoundry/runtime.db` configured with **Write-Ahead Logging (WAL)**, synchronous commits, foreign keys, and an exclusive owner epoch lock.
   - Content-addressed local artifact directory at `var/wayfoundry/artifacts/` using staged write-fsync-rename commits so no reference ever points to a half-written file.
-- You can optionally customize those two repository-relative paths inside `storage:`, but you cannot cross-pair incompatible backends.
+- You can optionally customize those two repository-relative paths inside `storage:`, but you cannot cross-pair incompatible backends:
+
+```yaml
+storage:
+  metadata:
+    kind: sqlite
+    path: var/wayfoundry/runtime.db
+  artifacts:
+    kind: filesystem
+    root: var/wayfoundry/artifacts
+```
 
 ### 3.3 `L3` — Distributed Multi-Worker Storage (PostgreSQL)
 
@@ -198,9 +208,24 @@ approval:
       action: invoke
       definition: current
       decision: authenticated_human
-      validity: 24h
+      validity: 10m
+      self_approval: false
+    # Optional: narrow unattended waiver for scheduled/service principals
+    - rule_id: automated_report_waiver
+      requester_principal_class: service
+      graph: acme/task/resolve-issue/v1
+      tool: acme/tool/issues/create/v1
+      effects: [write]
+      scope: issues:acme/wayfoundry
+      environment: development
+      action: invoke
+      definition: current
+      decision: trusted_waiver
+      validity: 10m
       self_approval: false
 ```
+
+Note that `decision: trusted_waiver` requires `self_approval: false` and omits `decider_principal_classes` (because no human approver is involved). For human approval rules (`authenticated_human`), keep `validity` within your configured `limits.wall_clock` (default `15m`) or raise `limits.wall_clock` so `wayfoundry check --release` does not flag `WF-RECOVERY-012`.
 
 ---
 
@@ -237,9 +262,22 @@ Environment overlays use **typed field-specific replacement** (not recursive YAM
 
 Once resolved and secret-redacted, Wayfoundry canonically encodes the effective configuration and hashes it into `configuration_digest`. Every started run pins its graph's `graph_configuration_digest`: editing `config/` affects *new* runs, while any paused or suspended run whose active graph closure's configuration changed is safely transitioned to `suspended` (`INCOMPATIBLE_DEFINITION`) rather than resuming under mismatched limits or policies (see [Versioning & Drain](../reference/versioning-and-drain.md)).
 
-Note on `adapters.<namespace>/<name>/v<major>.timeout`: when set, the runtime enforces this per-attempt timeout on `tool.Context` (clamped to the run's overall `wall_clock` deadline). Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
+### 7.3 Configuring Tool Adapters (`adapters:`)
 
-### 7.3 Narrowing Only
+Configure external tool adapters in `config/application.yaml` (or environment overlays) under `adapters.<namespace>/<name>/v<major>`:
+
+```yaml
+adapters:
+  issues/create/v1:
+    driver: http
+    endpoint: https://api.example.com/v1
+    credential: secret://env/ISSUES_API_TOKEN
+    timeout: 5s
+```
+
+When `timeout` is set, the runtime automatically enforces that per-attempt deadline on `tool.Context` (clamped to the run's remaining `limits.wall_clock`). Custom Go adapters wired via `wayfoundrygen.Adapters` read any endpoint or resolved secret they need at startup in `cmd/<app>/main.go`. Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
+
+### 7.4 Narrowing Only
 
 Configuration can disable graphs or tools and tighten budgets, scopes, or approval requirements — it can **never** grant a graph a tool, effect, or model profile that was not compiled into its manifest.
 

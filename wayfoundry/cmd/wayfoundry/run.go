@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -20,9 +21,12 @@ import (
 
 	"golang.org/x/mod/modfile"
 
+	"github.com/dustinnoe/wayfoundry/wayfoundry/generated"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/compiler"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/engine"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
 )
 
@@ -85,6 +89,11 @@ func cmdRun(args []string) int {
 		return ExitValidation
 	}
 	if len(posArgs) != 1 || *inputPath == "" {
+		if *inputPath == "" {
+			fmt.Fprintln(os.Stderr, "missing required flag --input (provide a JSON file path or '-' for stdin)")
+		} else {
+			fmt.Fprintln(os.Stderr, "expected positional argument GRAPH_ID")
+		}
 		fs.Usage()
 		return ExitValidation
 	}
@@ -103,15 +112,27 @@ func cmdRun(args []string) int {
 		return ExitInternal
 	}
 
-	// Load and validate JSON input payload.
+	// Load and validate JSON input payload (stripping UTF-8 BOM if present on Windows).
 	inputRaw, err := readRunInput(*inputPath, absRepo)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "read --input: %v\n", err)
 		return ExitValidation
 	}
+	inputRaw = bytes.TrimPrefix(inputRaw, []byte{0xEF, 0xBB, 0xBF})
 	inputRaw = bytes.TrimSpace(inputRaw)
-	if !json.Valid(inputRaw) {
-		fmt.Fprintln(os.Stderr, "invalid JSON in --input")
+	if len(inputRaw) == 0 {
+		fmt.Fprintln(os.Stderr, "invalid JSON in --input: empty input")
+		return ExitValidation
+	}
+	var parsedAny any
+	if err := json.Unmarshal(inputRaw, &parsedAny); err != nil {
+		var synErr *json.SyntaxError
+		if errors.As(err, &synErr) {
+			line, col := byteOffsetToLineCol(inputRaw, synErr.Offset)
+			fmt.Fprintf(os.Stderr, "invalid JSON in --input at line %d, column %d (byte offset %d): %v\n", line, col, synErr.Offset, synErr)
+		} else {
+			fmt.Fprintf(os.Stderr, "invalid JSON in --input: %v\n", err)
+		}
 		return ExitValidation
 	}
 
@@ -252,11 +273,12 @@ func cmdCancel(args []string) int {
 	env := fs.String("environment", "", "Target environment (default: development)")
 	reason := fs.String("reason", "", "Human reason recorded on the cancellation")
 	idempKey := fs.String("idempotency-key", "", "Idempotency key (default: deterministic per-run CLI key)")
-	principalID := fs.String("principal", "cli-operator", "Principal ID performing the cancellation")
+	principalID := fs.String("principal", "user:local", "Principal ID performing the cancellation")
 	principalClass := fs.String("principal-class", "operator", "Principal class performing the cancellation")
+	fixedClock := fs.String("fixed-clock", "", "Optional fixed RFC3339 UTC clock for deterministic tests")
 	events := fs.Bool("events", false, "Include the canonical event stream in output")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--events]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--fixed-clock RFC3339] [--events]")
 		fs.PrintDefaults()
 	}
 
@@ -269,14 +291,92 @@ func cmdCancel(args []string) int {
 		return ExitValidation
 	}
 	if len(posArgs) != 1 {
+		fmt.Fprintln(os.Stderr, "expected positional argument RUN_ID")
 		fs.Usage()
 		return ExitValidation
+	}
+	var clk engine.Clock
+	if *fixedClock != "" {
+		t, perr := time.Parse(time.RFC3339Nano, *fixedClock)
+		if perr != nil {
+			fmt.Fprintf(os.Stderr, "invalid --fixed-clock %q (expected RFC3339 UTC timestamp): %v\n", *fixedClock, perr)
+			return ExitValidation
+		}
+		clk = cliFixedClock{t: t.UTC()}
 	}
 	runID := posArgs[0]
 	absRepo, err := filepath.Abs(*repo)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitInternal
+	}
+	if resolved, err := filepath.EvalSymlinks(absRepo); err == nil {
+		absRepo = resolved
+	}
+	cfg, err := config.Load(config.LoadOptions{
+		RepoRoot:     absRepo,
+		Environment:  *env,
+		IsProduction: *env == "production",
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return ExitValidation
+	}
+	if cfg.Durability == "L1" || cfg.Storage == nil {
+		fmt.Fprintln(os.Stderr, "L1 store is process-local and cannot be cancelled out-of-process")
+		return ExitValidation
+	}
+	manifestPath := filepath.Join(absRepo, "internal", "wayfoundrygen", "manifest.gen.json")
+	manifestRaw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "compiled manifest not found at %s; run \"wayfoundry compile\" first\n", filepath.Join("internal", "wayfoundrygen", "manifest.gen.json"))
+		return ExitCompatibility
+	}
+	m, err := manifest.ParseAndValidate(manifestRaw)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid compiled manifest: %v\n", err)
+		return ExitCompatibility
+	}
+	var st store.Store
+	if cfg.Durability == "L3" || cfg.Storage.Metadata.Kind == "postgres" {
+		dsn, serr := providers.ResolveSecret(cfg.Storage.Metadata.DSNSecret)
+		if serr != nil {
+			fmt.Fprintf(os.Stderr, "resolve postgres dsn_secret: %v\n", serr)
+			return ExitUnavailable
+		}
+		artRoot := ""
+		if cfg.Storage.Artifacts.Kind == "filesystem" && cfg.Storage.Artifacts.Root != "" {
+			artRoot = filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		}
+		st, err = store.OpenPostgres(context.Background(), store.PostgresOptions{
+			DSN:          dsn,
+			Schema:       cfg.Storage.Metadata.Schema,
+			ArtifactKind: cfg.Storage.Artifacts.Kind,
+			ArtifactRoot: artRoot,
+			MaxOpenConns: int32(cfg.Storage.Metadata.MaxOpenConns),
+		})
+	} else {
+		dbPath := filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Metadata.Path))
+		artRoot := filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		st, err = store.OpenSQLite(dbPath, artRoot, false)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitCodeForStoreError(err)
+	}
+	defer st.Close()
+
+	eng, err := engine.New(engine.Options{
+		Config:            cfg,
+		Manifest:          m,
+		Registry:          generated.Registry{DefinitionDigest: m.DefinitionDigest},
+		Store:             st,
+		Clock:             clk,
+		SkipRegistryCheck: true,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitCodeForStoreError(err)
 	}
 	key := strings.TrimSpace(*idempKey)
 	if key == "" {
@@ -286,17 +386,79 @@ func cmdCancel(args []string) int {
 	if r == "" {
 		r = "cancelled via CLI"
 	}
-	return executeViaTempRunner(absRepo, *env, "", runEnvelopeConfig{
-		Action:         "cancel",
-		RepoRoot:       absRepo,
-		Environment:    *env,
-		RunID:          runID,
-		IdempotencyKey: key,
-		Reason:         r,
-		PrincipalID:    *principalID,
-		PrincipalClass: *principalClass,
-		IncludeEvents:  *events,
-	})
+	rec, cerr := eng.CancelRun(runID, config.Principal{
+		PrincipalID:          *principalID,
+		PrincipalClass:       *principalClass,
+		AuthenticationMethod: "local",
+		Assurance:            "substantial",
+	}, key, r)
+	if cerr != nil {
+		fmt.Fprintln(os.Stderr, cerr)
+		var pe *engine.PublicError
+		if errors.As(cerr, &pe) {
+			switch pe.Failure.Kind {
+			case "validation", "conflict", "not_found":
+				return ExitValidation
+			case "authentication", "authorization", "approval_required":
+				return ExitAuthorization
+			case "incompatible_definition":
+				return ExitCompatibility
+			case "dependency", "unavailable":
+				return ExitUnavailable
+			default:
+				return ExitRunFailure
+			}
+		}
+		return ExitInternal
+	}
+	evs, _ := st.ListEvents(rec.RunID, 0)
+	summary := map[string]any{
+		"graph_id":          rec.GraphID,
+		"definition_digest": rec.DefinitionDigest,
+		"workflow_id":       rec.WorkflowID,
+		"run_id":            rec.RunID,
+		"status":            rec.Status,
+		"event_count":       len(evs),
+	}
+	if rec.Failure != nil {
+		summary["failure"] = rec.Failure
+	}
+	if len(rec.OutputJSON) > 0 {
+		summary["output"] = json.RawMessage(rec.OutputJSON)
+	}
+	if *events {
+		summary["events"] = evs
+	}
+	writeJSON(summary)
+	if rec.Status != "cancelled" {
+		fmt.Fprintf(os.Stderr, "cannot cancel run %s: run is already in terminal status %q\n", rec.RunID, rec.Status)
+		return ExitValidation
+	}
+	return ExitSuccess
+}
+
+type cliFixedClock struct{ t time.Time }
+
+func (c cliFixedClock) Now() time.Time { return c.t }
+
+func byteOffsetToLineCol(data []byte, offset int64) (int, int) {
+	line, col := 1, 1
+	if offset < 0 {
+		return line, col
+	}
+	limit := int(offset)
+	if limit > len(data) {
+		limit = len(data)
+	}
+	for i := 0; i < limit; i++ {
+		if data[i] == '\n' {
+			line++
+			col = 1
+		} else {
+			col++
+		}
+	}
+	return line, col
 }
 
 func cmdWorker(args []string) int {
@@ -356,6 +518,10 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 	if resolvedCfg.Durability == "L1" && envCfg.Action == "run" && envCfg.FixedClock != "" {
 		envCfg.UseDeterministicUUIDs = true
 	}
+	if envCfg.Action == "worker" && resolvedCfg.Durability != "L3" {
+		fmt.Fprintf(os.Stderr, "WF-PROFILE-005: wayfoundry worker requires an L3 PostgreSQL durability profile (got profile %s)\n", resolvedCfg.Durability)
+		return ExitCompatibility
+	}
 
 	// Verify compiled manifest exists, is fresh (WF-GENERATOR-006), and (when starting a run) contains the requested graph.
 	manifestPath := filepath.Join(absRepo, "internal", "wayfoundrygen", "manifest.gen.json")
@@ -376,6 +542,7 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		for _, s := range stale {
 			fmt.Fprintln(os.Stderr, "WF-GENERATOR-006:", s)
 		}
+		fmt.Fprintln(os.Stderr, `Hint: run "wayfoundry compile" to refresh generated files.`)
 		return ExitCompatibility
 	}
 	if verifyGraphID != "" {
@@ -804,8 +971,14 @@ func exitCodeForError(err error) int {
 		}
 	}
 	msg := err.Error()
-	if strings.Contains(msg, "WF-CONFORMANCE-") || strings.Contains(msg, "WF-GRAPH-") {
+	if strings.Contains(msg, "WF-CONFORMANCE-") || strings.Contains(msg, "WF-GRAPH-") ||
+		strings.Contains(msg, "WF-PROFILE-005") || strings.Contains(msg, "unsupported newer store schema") {
 		return 4
+	}
+	if strings.Contains(msg, "WF-PERSIST-009") || strings.Contains(msg, "open sqlite") ||
+		strings.Contains(msg, "file is not a database") || strings.Contains(msg, "store locked") ||
+		strings.Contains(msg, "database is locked") || strings.Contains(msg, "verify store schema_version") {
+		return 5
 	}
 	if strings.Contains(msg, "WF-PERSIST-008") || strings.Contains(msg, "WF-CONFIG-") {
 		return 2
@@ -983,6 +1156,12 @@ func main() {
 		writeOut(summary)
 
 	case "resume":
+		if preRec, perr := rt.GetRun(cfg.RunID); perr == nil {
+			switch preRec.Status {
+			case "succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "cancelled":
+				fmt.Fprintf(os.Stderr, "run %%s is already in terminal status %%q and cannot be resumed (returning recorded terminal result; start a new run to re-execute)\n", preRec.RunID, preRec.Status)
+			}
+		}
 		rec, rerr := rt.ResumeRun(context.Background(), cfg.RunID)
 		if rerr != nil {
 			fmt.Fprintln(os.Stderr, rerr)

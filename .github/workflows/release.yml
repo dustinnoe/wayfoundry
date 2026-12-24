@@ -181,7 +181,78 @@ jobs:
                   "$cmd_pkg"
               )
 
-              cp "${GITHUB_WORKSPACE}/${mod_dir}/README.md" "${stage_dir}/README.md"
+              if [ "$bin_base" = "wayfoundry" ]; then
+                cat <<EOF > "${stage_dir}/README.md"
+# WayFoundry CLI (${VERSION})
+
+Pre-compiled WayFoundry compiler, conformance checker, and durable runtime CLI.
+
+- **Documentation & Guides:** https://wayfoundry.dev/docs/
+- **Getting Started:** https://wayfoundry.dev/docs/learn/getting-started/
+- **Releases & Changelog:** https://github.com/dustinnoe/wayfoundry/releases/tag/${VERSION}
+
+## Quick Start
+
+\`\`\`bash
+# Verify the installed binary
+./wayfoundry version
+
+# Scaffold a new application
+./wayfoundry new my_app ./my-app --module example.com/my-app
+./wayfoundry generate graph task greet --major 1 --repo ./my-app
+
+# Resolve Go SDK dependencies, compile, and run
+go -C ./my-app mod tidy
+./wayfoundry compile --repo ./my-app
+echo '{"message":"hello"}' | ./wayfoundry run my_app/task/greet/v1 --repo ./my-app --input - --wait
+\`\`\`
+
+## Common Commands
+
+- \`wayfoundry compile --repo ./my-app\` — Compile contracts, graphs, tools, prompts, and typed bindings
+- \`wayfoundry check --repo ./my-app --release\` — Verify generated freshness and release governance checks
+- \`wayfoundry doctor --repo ./my-app\` — Verify toolchain, config, compiled files, and L2 SQLite store health
+- \`wayfoundry runs list --repo ./my-app --format table\` — List recorded runs
+- \`wayfoundry inspect <RUN_ID> --repo ./my-app --format table\` — Inspect run status, budgets, and node visits
+- \`wayfoundry export <RUN_ID> --repo ./my-app --out ./bundle.zip --include-artifacts\` — Export offline audit bundle
+
+## Go SDK / Install via Go
+
+\`\`\`bash
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@${VERSION}
+go get github.com/dustinnoe/wayfoundry/wayfoundry@${VERSION}
+\`\`\`
+EOF
+              else
+                cat <<EOF > "${stage_dir}/README.md"
+# WayFoundry-UI (${VERSION})
+
+Standalone offline execution inspector for WayFoundry SQLite repositories and exported audit bundles.
+
+- **Documentation:** https://wayfoundry.dev/docs/operate/run-viewer/
+- **Releases:** https://github.com/dustinnoe/wayfoundry/releases/tag/${VERSION}
+
+## Quick Start
+
+\`\`\`bash
+# Verify the installed binary
+./wayfoundry-ui version
+
+# Explore the embedded Issue Triage multi-graph demo
+./wayfoundry-ui serve --demo
+
+# Inspect a local WayFoundry application repository or exported bundle
+./wayfoundry-ui serve --repo ./my-app
+./wayfoundry-ui serve --bundle ./bundle.zip
+\`\`\`
+
+## Install via Go
+
+\`\`\`bash
+go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@${VERSION}
+\`\`\`
+EOF
+              fi
               cp "${GITHUB_WORKSPACE}/LICENSE" "${stage_dir}/LICENSE"
 
               if [ "$goos" = "windows" ]; then
@@ -414,16 +485,22 @@ jobs:
           VERSION: ${{ needs.validate.outputs.version }}
           IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
         run: |
+          PREV_TAG="$(git tag --sort=-v:refname | grep -E '^v[0-9]+' | grep -v "^${VERSION}$" | head -n 1 || true)"
+          COMPARE_LINE=""
+          if [ -n "$PREV_TAG" ]; then
+            COMPARE_LINE="**Compare since ${PREV_TAG}:** https://github.com/dustinnoe/wayfoundry/compare/${PREV_TAG}...${VERSION}"
+          fi
           cat <<EOF > "${RUNNER_TEMP}/release-body.md"
           ## WayFoundry & WayFoundry-UI ${VERSION}
 
           **Specification & wire contract:** \`WAYFOUNDRY-RUNTIME 0.1.0-alpha\` · **License:** Apache-2.0
+          ${COMPARE_LINE}
 
-          $(if [ "$IS_PRERELEASE" = "true" ]; then echo "> **Pre-release notice:** This is an early alpha pre-release intended for testing and feedback. Binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may show a warning on first run)."; fi)
+          $(if [ "$IS_PRERELEASE" = "true" ]; then echo "> **Pre-release notice:** This is an early pre-release intended for testing and feedback. Binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may show a warning on first run)."; fi)
 
           ### Pre-Compiled Downloads
 
-          Download the archive matching your OS and CPU architecture below (\`linux\`, \`darwin\`/macOS, \`windows\` for \`amd64\` and \`arm64\`), extract it, and run \`wayfoundry\` or \`wayfoundry-ui\` directly — zero runtime dependencies required.
+          Download the archive matching your OS and CPU architecture below (\`linux\`, \`darwin\`/macOS, \`windows\` for \`amd64\` and \`arm64\`). Each archive extracts into a versioned directory (e.g. \`wayfoundry_${VERSION}_windows_amd64/wayfoundry.exe\`) with zero runtime dependencies.
 
           ### Install via Go
 
@@ -441,11 +518,20 @@ jobs:
           ### Verify Integrity & Build Provenance
 
           \`\`\`bash
-          # Verify SHA-256 checksum
+          # Linux (GNU coreutils)
           sha256sum -c checksums.txt --ignore-missing
 
-          # Verify GitHub SLSA build provenance attestation
+          # macOS
+          shasum -a 256 -c checksums.txt --ignore-missing
+
+          # GitHub SLSA build provenance attestation
           gh attestation verify wayfoundry_${VERSION}_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+          \`\`\`
+
+          \`\`\`powershell
+          # Windows PowerShell (built-in, no extra tools required)
+          Get-FileHash .\wayfoundry_${VERSION}_windows_amd64.zip -Algorithm SHA256
+          Select-String "wayfoundry_${VERSION}_windows_amd64.zip" .\checksums.txt
           \`\`\`
           EOF
 

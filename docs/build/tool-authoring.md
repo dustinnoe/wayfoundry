@@ -201,7 +201,7 @@ Inside `Run(ctx tool.Context, in Input) tool.Outcome[Output]`, invoke your adapt
 | `tool.Fail[Output](failure)` | `failed` | The operation failed cleanly before mutating external state. |
 | `tool.Unknown[Output](failure)` | `unknown` | A mutating call timed out or crashed mid-flight and completion cannot be proved. |
 
-When constructing a failure, always use `tool.NewFailure` with a stable machine code, a closed failure kind, a safe human-readable message, and optional bounded string details (never raw secrets or HTML dumps):
+When constructing a failure, always use `tool.NewFailure` with a stable machine code (`^[A-Z][A-Z0-9_]{2,63}$`), a closed failure kind, a safe human-readable message, and optional bounded string details or `tool.Because(cause)` (never raw secrets or HTML dumps):
 
 ```go
 failure := tool.NewFailure(
@@ -213,11 +213,50 @@ failure := tool.NewFailure(
 )
 ```
 
+### 6.1 Closed Failure Kinds and Default Retryability
+
+Every `tool.FailureKind` has an explicit default retryability (`DefaultRetryable()`). Notably, `tool.FailureDependency` defaults to **`false`**, so pass `tool.Retryable(true)` explicitly for transient HTTP 5xx or upstream outages. Read-only (`pure`, `read`) tools and idempotent write tools automatically retry retryable failures up to the retry ceiling (default `2` retries, configurable via `runtime.OpenOptions.MaxToolRetries`) with jittered ~4x exponential backoff (~250ms, ~1s, ~4s) clamped to remaining `wall_clock`:
+
+| Constant | Default Retryable | Typical Use |
+| --- | :---: | --- |
+| `tool.FailureValidation` | `false` | Invalid input or schema violation |
+| `tool.FailureAuthentication` | `false` | Missing or invalid credentials |
+| `tool.FailureAuthorization` | `false` | Caller denied by policy or remote ACL |
+| `tool.FailureApprovalRequired` | `false` | Human approval gate denied or expired |
+| `tool.FailurePolicyDenied` | `false` | Policy rule blocked operation |
+| `tool.FailureNotFound` | `false` | Missing resource when not modeled as `tool.Empty` |
+| `tool.FailureConflict` | `false` | Version or idempotency key conflict |
+| `tool.FailureRateLimited` | **`true`** | Upstream HTTP 429 / quota throttling |
+| `tool.FailureTimeout` | **`true`** | Per-attempt adapter or network timeout |
+| `tool.FailureDependency` | `false` | Upstream service error (add `tool.Retryable(true)` for transient HTTP 5xx) |
+| `tool.FailureBudgetExhausted` | `false` | Run transition/retry/wall-clock ceiling hit |
+| `tool.FailureCancelled` | `false` | Context or run cancelled |
+| `tool.FailureIncompatibleDef` | `false` | Manifest or contract version mismatch |
+| `tool.FailureBug` | `false` | Unexpected internal error or recovered panic |
+
+Note: keep only one package-level `var Tool` declaration in `tool.go` (`WF-COMPILER-004`). Place shared fixtures or read-only lookup helpers inside functions or `app/core/`.
+
 ---
 
 ## 7. Testing Tools (`tool_test.go`)
 
-Release checks (`wayfoundry check --release`) require `tool_test.go`. A thorough tool test suite covers:
+Release checks (`wayfoundry check --release`) require `tool_test.go`. Use `flowtest.NewToolContext` and `flowtest.NewPreviewContext` to inject fake adapters, attempt counters, deadlines, and idempotency keys directly under `go test` without booting `runtime.Open`:
+
+```go
+func TestRunWithFakeAdapter(t *testing.T) {
+	ctx := flowtest.NewToolContext(
+		flowtest.WithAdapter(&fakeClient{status: 200}),
+		flowtest.WithAttempt(1),
+		flowtest.WithIdempotencyKey("req-001"),
+	)
+	out := Run(ctx, Input{Query: "timeout"})
+	if out.Status() != tool.StatusOK {
+		t.Fatalf("expected ok, got %s", out.Status())
+	}
+}
+```
+
+A thorough tool test suite covers:
 
 - Valid and invalid `Input` / `Output` contracts.
 - Canonical normalized resource scope resolution.

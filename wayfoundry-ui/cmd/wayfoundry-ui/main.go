@@ -38,7 +38,7 @@ func run(args []string) int {
 		case "help", "-h", "--help":
 			printHelp()
 			return 0
-		case "version":
+		case "version", "--version", "-v":
 			return cmdVersion()
 		case "serve":
 			return cmdServe(args[1:])

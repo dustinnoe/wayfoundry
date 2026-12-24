@@ -253,15 +253,16 @@ func (g *concurrentScopeGuard) claim(branchOrd int, effects []string, scopes []s
 
 // runState holds in-memory coordination for one active run attempt.
 type runState struct {
-	mu              sync.Mutex
-	run             store.RunRecord
-	ownerEpoch      int64
-	graphStates     map[string][]byte // graphInstanceID -> canonical state JSON
-	graphStatuses   map[string]string // graphInstanceID -> status
-	graphParents    map[string]*string
-	graphIDs        map[string]string                // graphInstanceID -> graphID
-	graphCallPaths  map[string][]store.CallPathFrame // graphInstanceID -> call path frames
-	activeNodes     map[string]map[string]bool
+	mu                sync.Mutex
+	run               store.RunRecord
+	ownerEpoch        int64
+	graphStates       map[string][]byte // graphInstanceID -> canonical state JSON
+	graphStatuses     map[string]string // graphInstanceID -> status
+	graphParents      map[string]*string
+	graphIDs          map[string]string                // graphInstanceID -> graphID
+	graphCallPaths    map[string][]store.CallPathFrame // graphInstanceID -> call path frames
+	claimedGraphInsts map[string]bool                  // graphInstanceIDs already claimed by this active run attempt
+	activeNodes       map[string]map[string]bool
 	doneNodes       map[string]map[string]bool
 	nodeAttempts    map[string]store.NodeAttemptSnap // nodeAttemptID -> latest snapshot
 	nodeCause       map[string]string                // nodeAttemptID -> latest event_id for true causal chaining (WF-EVENT-007)
@@ -667,7 +668,7 @@ func (p *previewCtx) Err() error                  { return p.ctx.Err() }
 func (p *previewCtx) OperationID() string         { return p.opID }
 func (p *previewCtx) Effects() []tool.Effect      { return append([]tool.Effect(nil), p.effects...) }
 func (p *previewCtx) Scopes() []string            { return append([]string(nil), p.scopes...) }
-func (p *previewCtx) previewContextSeal(cap.Seal) {}
+func (p *previewCtx) PreviewContextSeal(cap.Seal) {}
 
 // InvokeTool executes the full durable external-effect protocol (WF-TOOL-001..013, WF-EFFECT-001..018, WF-APPROVAL-001..013).
 func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeData {
@@ -1160,7 +1161,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				Environment:         n.eng.cfg.Environment,
 				RequestingPrincipal: n.rs.run.Principal,
 				RequestedBy:         store.ApprovalRequester{GraphID: n.graphRec.GraphID, NodeID: n.nodeRec.NodeID},
-				DefinitionDigest:    defDigest,
+				DefinitionDigest:    n.eng.manifest.DefinitionDigest,
 				BuildID:             n.eng.manifest.BuildID,
 				ConfigurationDigest: n.eng.cfg.ConfigurationDigest,
 				PolicyDigest:        n.eng.cfg.PolicyDigest,
