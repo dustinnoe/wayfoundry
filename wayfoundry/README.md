@@ -49,10 +49,7 @@ Running `wayfoundry compile` automatically generates `internal/wayfoundrygen/` i
 Export canonical JSON files from any compiled `L2` WayFoundry application for read-only inspection in `wayfoundry-ui`:
 
 ```powershell
-mkdir bundle
-.\wayfoundry.exe manifest --repo ..\docs\examples\issue-triage > bundle\manifest.json
-.\wayfoundry.exe events <RUN_ID> --repo ..\docs\examples\issue-triage > bundle\events.json
-.\wayfoundry.exe inspect <RUN_ID> --repo ..\docs\examples\issue-triage > bundle\run-projection.json
+.\wayfoundry.exe export <RUN_ID> --repo ..\docs\examples\issue-triage --out bundle
 ```
 
 ## Pre-Compiled Downloads & Synchronized Releases
@@ -60,7 +57,7 @@ mkdir bundle
 Download pre-compiled binaries for Linux, macOS, and Windows (`amd64` / `arm64`) from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases), or install via Go:
 
 ```bash
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.1
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.3
 ```
 
 Releases are cut on a synchronized SemVer 2.0.0 cadence by pushing root tag `vX.Y.Z[-prerelease]`, which triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish both `wayfoundry` and `wayfoundry-ui` binaries together and sync the `wayfoundry/vX.Y.Z[-prerelease]` Go module tag. See [`../RELEASING.md`](../RELEASING.md) for details.
