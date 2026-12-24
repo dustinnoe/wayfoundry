@@ -57,7 +57,7 @@ Export canonical JSON files from any compiled `L2` WayFoundry application for re
 Download pre-compiled binaries for Linux, macOS, and Windows (`amd64` / `arm64`) from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases), or install via Go:
 
 ```bash
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.3
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.4
 ```
 
 Releases are cut on a synchronized SemVer 2.0.0 cadence by pushing root tag `vX.Y.Z[-prerelease]`, which triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) to publish both `wayfoundry` and `wayfoundry-ui` binaries together and sync the `wayfoundry/vX.Y.Z[-prerelease]` Go module tag. See [`../RELEASING.md`](../RELEASING.md) for details.

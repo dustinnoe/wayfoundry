@@ -35,16 +35,22 @@ flowchart TB
 Pre-compiled, zero-dependency executables for **Linux**, **macOS**, and **Windows** (`amd64` and `arm64`) are published together on the [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) page alongside SHA-256 `checksums.txt`, SPDX SBOMs, and GitHub SLSA build provenance attestations.
 
 ```bash
-# Verify downloaded archive integrity (example: v0.1.0-alpha.3)
+# Verify downloaded archive integrity (example: v0.1.0-alpha.4)
 sha256sum -c checksums.txt --ignore-missing
-gh attestation verify wayfoundry_v0.1.0-alpha.3_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+gh attestation verify wayfoundry_v0.1.0-alpha.4_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+```
+
+```powershell
+# Windows PowerShell checksum verification
+Get-FileHash .\wayfoundry_v0.1.0-alpha.4_windows_amd64.zip -Algorithm SHA256
+Select-String "wayfoundry_v0.1.0-alpha.4_windows_amd64.zip" .\checksums.txt
 ```
 
 Or install directly via Go (Go 1.26+):
 
 ```bash
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.3
-go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.3
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.4
+go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.4
 ```
 
 > **Alpha notice:** Pre-release binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may prompt on first run).

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.4] - 2026-12-24
+
 ### Fixed
 
 - **Parallel execution & concurrency (P0):**
