@@ -263,19 +263,19 @@ type runState struct {
 	graphCallPaths    map[string][]store.CallPathFrame // graphInstanceID -> call path frames
 	claimedGraphInsts map[string]bool                  // graphInstanceIDs already claimed by this active run attempt
 	activeNodes       map[string]map[string]bool
-	doneNodes       map[string]map[string]bool
-	nodeAttempts    map[string]store.NodeAttemptSnap // nodeAttemptID -> latest snapshot
-	nodeCause       map[string]string                // nodeAttemptID -> latest event_id for true causal chaining (WF-EVENT-007)
-	readyWork       map[string]store.ReadyWorkItem   // graphInstanceID|nodeID -> ready item
-	attemptCounts   map[string]int64                 // graphInstanceID|nodeID -> attempt counter
-	loopVisits      map[string]int64                 // graphInstanceID|loopID -> count
-	opIDsByRun      []string
-	pendingApps     map[string]bool
-	modelTokensUsed map[string]int64 // profileName -> cumulative input+output tokens
-	modelCostUsed   map[string]int64 // profileName -> cumulative cost microunits
-	deadline        time.Time
-	prng            *rand.Rand
-	sem             chan struct{} // concurrency limiter per run (WF-SCHEDULE-007)
+	doneNodes         map[string]map[string]bool
+	nodeAttempts      map[string]store.NodeAttemptSnap // nodeAttemptID -> latest snapshot
+	nodeCause         map[string]string                // nodeAttemptID -> latest event_id for true causal chaining (WF-EVENT-007)
+	readyWork         map[string]store.ReadyWorkItem   // graphInstanceID|nodeID -> ready item
+	attemptCounts     map[string]int64                 // graphInstanceID|nodeID -> attempt counter
+	loopVisits        map[string]int64                 // graphInstanceID|loopID -> count
+	opIDsByRun        []string
+	pendingApps       map[string]bool
+	modelTokensUsed   map[string]int64 // profileName -> cumulative input+output tokens
+	modelCostUsed     map[string]int64 // profileName -> cumulative cost microunits
+	deadline          time.Time
+	prng              *rand.Rand
+	sem               chan struct{} // concurrency limiter per run (WF-SCHEDULE-007)
 }
 
 func (rs *runState) nextSeqLocked() (int64, *string) {
