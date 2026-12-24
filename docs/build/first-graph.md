@@ -193,6 +193,9 @@ Run your test with:
 go test -v ./app/contexts/normalize_title/v1
 ```
 
+!!! tip "Unit-Testing Nodes That Use Clock, Randomness, Artifacts, Tools, or Models (`flowtest`)"
+    For handlers that call `ctx.Now`, `ctx.RandomUint64`, `artifact.CommitJSON`/`ReadJSON`, `tool.Call`, or `model.Structured`, use the public `github.com/dustinnoe/wayfoundry/wayfoundry/flowtest` package (`flowtest.NewNodeContext(flowtest.WithFixedClock(...), flowtest.WithRandomSeed(...), flowtest.WithToolStub(...), flowtest.WithModelStub(...))` and `flowtest.NewItemContext(...)`) to test them deterministically in ordinary `go test ./...` without spinning up a full runtime.
+
 ---
 
 ## 7. Step 6: Compile, Check, Visualize, and Run

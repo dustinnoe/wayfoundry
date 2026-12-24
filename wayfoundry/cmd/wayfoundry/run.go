@@ -245,6 +245,60 @@ func cmdResume(args []string) int {
 	})
 }
 
+func cmdCancel(args []string) int {
+	fs := flag.NewFlagSet("cancel", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	repo := fs.String("repo", ".", "Repository root")
+	env := fs.String("environment", "", "Target environment (default: development)")
+	reason := fs.String("reason", "", "Human reason recorded on the cancellation")
+	idempKey := fs.String("idempotency-key", "", "Idempotency key (default: deterministic per-run CLI key)")
+	principalID := fs.String("principal", "cli-operator", "Principal ID performing the cancellation")
+	principalClass := fs.String("principal-class", "operator", "Principal class performing the cancellation")
+	events := fs.Bool("events", false, "Include the canonical event stream in output")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--events]")
+		fs.PrintDefaults()
+	}
+
+	posArgs, helpRequested, err := parseFlexibleFlags(fs, args)
+	if helpRequested {
+		fs.Usage()
+		return ExitSuccess
+	}
+	if err != nil {
+		return ExitValidation
+	}
+	if len(posArgs) != 1 {
+		fs.Usage()
+		return ExitValidation
+	}
+	runID := posArgs[0]
+	absRepo, err := filepath.Abs(*repo)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return ExitInternal
+	}
+	key := strings.TrimSpace(*idempKey)
+	if key == "" {
+		key = "cli-cancel-" + runID
+	}
+	r := strings.TrimSpace(*reason)
+	if r == "" {
+		r = "cancelled via CLI"
+	}
+	return executeViaTempRunner(absRepo, *env, "", runEnvelopeConfig{
+		Action:         "cancel",
+		RepoRoot:       absRepo,
+		Environment:    *env,
+		RunID:          runID,
+		IdempotencyKey: key,
+		Reason:         r,
+		PrincipalID:    *principalID,
+		PrincipalClass: *principalClass,
+		IncludeEvents:  *events,
+	})
+}
+
 func cmdWorker(args []string) int {
 	fs := flag.NewFlagSet("worker", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -909,6 +963,24 @@ func main() {
 			fmt.Fprintln(os.Stderr, werr)
 			os.Exit(exitCodeForError(werr))
 		}
+
+	case "cancel":
+		rec, cerr := rt.CancelRun(cfg.RunID, runtime.Principal{
+			PrincipalID:          cfg.PrincipalID,
+			PrincipalClass:       cfg.PrincipalClass,
+			AuthenticationMethod: "local",
+			Assurance:            "substantial",
+		}, cfg.IdempotencyKey, cfg.Reason)
+		if cerr != nil {
+			fmt.Fprintln(os.Stderr, cerr)
+			os.Exit(exitCodeForError(cerr))
+		}
+		summary, serr := buildRunSummary(rt, rec.RunID, cfg.IncludeEvents)
+		if serr != nil {
+			fmt.Fprintln(os.Stderr, serr)
+			os.Exit(1)
+		}
+		writeOut(summary)
 
 	case "resume":
 		rec, rerr := rt.ResumeRun(context.Background(), cfg.RunID)

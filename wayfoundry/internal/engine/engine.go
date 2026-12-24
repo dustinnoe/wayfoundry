@@ -421,6 +421,18 @@ func (e *Engine) GetRun(runID string) (store.RunRecord, error) {
 	return rec, nil
 }
 
+// ListRuns returns persisted RunRecords from the configured store.
+func (e *Engine) ListRuns() ([]store.RunRecord, error) {
+	runs, err := e.store.ListRuns()
+	if err != nil {
+		return nil, err
+	}
+	if runs == nil {
+		runs = []store.RunRecord{}
+	}
+	return runs, nil
+}
+
 // CancelRun durably cancels a run, cancelling pending approvals and unstarted work (WF-API-001, WF-APPROVAL-013, WF-PERSIST-045).
 func (e *Engine) CancelRun(runID string, principal config.Principal, idempotencyKey, reason string) (store.RunRecord, error) {
 	if reason == "" {

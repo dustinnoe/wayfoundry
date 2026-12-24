@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/compiler"
@@ -105,6 +106,12 @@ func run(args []string) int {
 		return cmdConformance(rest)
 	case "run":
 		return cmdRun(rest)
+	case "runs":
+		return cmdRuns(rest)
+	case "cancel":
+		return cmdCancel(rest)
+	case "artifacts":
+		return cmdArtifacts(rest)
 	case "resume":
 		return cmdResume(rest)
 	case "worker":
@@ -133,8 +140,11 @@ Commands:
   manifest [--repo PATH] [--format json]
   graph GRAPH_ID [--repo PATH] [--environment ENV] [--format json|dot|mermaid] [--run RUN_ID] [--allow-manifest-mismatch]
   run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]
+  runs list [--repo PATH] [--environment ENV] [--status STATUS] [--graph GRAPH_ID] [--limit N] [--format json|table]
+  cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--events]
   inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json]
-  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--allow-manifest-mismatch]
+  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--allow-manifest-mismatch]
+  artifacts list|get [--repo PATH] [--environment ENV]
   events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]
   approvals list|show|approve|reject [--repo PATH] [--environment ENV]
   resume RUN_ID [--repo PATH] [--environment ENV] [--events] [--fixed-clock RFC3339]
@@ -628,11 +638,70 @@ func cmdInspect(args []string) int {
 		return ExitInternal
 	}
 	if *format == "table" {
-		fmt.Printf("RUN_ID\t%s\nSTATUS\t%s\nSEQUENCE\t%d\nNODES\t%d\nEDGES\t%d\n",
-			proj.RunID, proj.Status, proj.ObservedThroughSequence, len(proj.NodeVisits), len(proj.EdgeTraversals))
+		renderInspectTable(proj, rRec)
 		return ExitSuccess
 	}
 	return writeJSON(proj)
+}
+
+func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(tw, "RUN_ID\t%s\n", proj.RunID)
+	fmt.Fprintf(tw, "WORKFLOW_ID\t%s\n", proj.WorkflowID)
+	if run.GraphID != "" {
+		fmt.Fprintf(tw, "GRAPH_ID\t%s\n", run.GraphID)
+	}
+	fmt.Fprintf(tw, "STATUS\t%s\n", proj.Status)
+	fmt.Fprintf(tw, "SEQUENCE\t%d\n", proj.ObservedThroughSequence)
+	fmt.Fprintf(tw, "CREATED_AT\t%s\n", proj.CreatedAt)
+	if proj.StartedAt != nil {
+		fmt.Fprintf(tw, "STARTED_AT\t%s\n", *proj.StartedAt)
+	}
+	if proj.CompletedAt != nil {
+		fmt.Fprintf(tw, "COMPLETED_AT\t%s\n", *proj.CompletedAt)
+	}
+	if proj.DefinitionDigest != "" {
+		fmt.Fprintf(tw, "DEFINITION_DIGEST\t%s\n", proj.DefinitionDigest)
+	}
+	fmt.Fprintf(tw, "NODES\t%d\n", len(proj.NodeVisits))
+	fmt.Fprintf(tw, "EDGES\t%d\n", len(proj.EdgeTraversals))
+	if proj.Budgets != nil {
+		fmt.Fprintf(tw, "BUDGETS\ttransitions=%d tool_calls=%d model_calls=%d retries=%d\n",
+			proj.Budgets.TransitionsUsed, proj.Budgets.ToolCallsUsed, proj.Budgets.ModelCallsUsed, proj.Budgets.RetriesUsed)
+	}
+	if len(proj.Current.WaitingApprovalIDs) > 0 {
+		fmt.Fprintf(tw, "PENDING_APPROVALS\t%s\n", strings.Join(proj.Current.WaitingApprovalIDs, ", "))
+	}
+	if len(proj.ArtifactRefs) > 0 {
+		fmt.Fprintf(tw, "ARTIFACTS\t%d\n", len(proj.ArtifactRefs))
+	}
+	if proj.Terminal != nil && proj.Terminal.Failure != nil {
+		f := proj.Terminal.Failure
+		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
+	}
+	_ = tw.Flush()
+
+	if len(proj.NodeVisits) > 0 {
+		fmt.Println()
+		ntw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(ntw, "NODE\tATTEMPT\tSTATUS\tRETRIES\tSTARTED_AT\tCOMPLETED_AT")
+		multiGraph := len(proj.GraphInstances) > 1
+		for _, nv := range proj.NodeVisits {
+			nodeLabel := nv.NodeID
+			if !multiGraph {
+				if idx := strings.LastIndex(nodeLabel, "#"); idx >= 0 {
+					nodeLabel = nodeLabel[idx+1:]
+				}
+			}
+			completed := "-"
+			if nv.CompletedAt != nil && *nv.CompletedAt != "" {
+				completed = *nv.CompletedAt
+			}
+			fmt.Fprintf(ntw, "%s\t%d\t%s\t%d\t%s\t%s\n",
+				nodeLabel, nv.Attempt, nv.Status, nv.RetryCount, nv.StartedAt, completed)
+		}
+		_ = ntw.Flush()
+	}
 }
 
 func cmdEvents(args []string) int {
