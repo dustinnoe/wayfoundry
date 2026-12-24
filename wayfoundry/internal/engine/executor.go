@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"path/filepath"
+	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -69,32 +72,41 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 	}
 
 	rs := &runState{
-		run:             runRec,
-		ownerEpoch:      ownerEpoch,
-		graphStates:     make(map[string][]byte),
-		graphStatuses:   make(map[string]string),
-		graphParents:    make(map[string]*string),
-		graphIDs:        make(map[string]string),
-		graphCallPaths:  make(map[string][]store.CallPathFrame),
-		activeNodes:     make(map[string]map[string]bool),
-		doneNodes:       make(map[string]map[string]bool),
-		nodeAttempts:    make(map[string]store.NodeAttemptSnap),
-		nodeCause:       make(map[string]string),
-		readyWork:       make(map[string]store.ReadyWorkItem),
-		attemptCounts:   make(map[string]int64),
-		loopVisits:      make(map[string]int64),
-		pendingApps:     make(map[string]bool),
-		modelTokensUsed: make(map[string]int64),
-		modelCostUsed:   make(map[string]int64),
-		deadline:        deadline,
-		prng:            rand.New(rand.NewPCG(e.randSeed+1, 0x9e3779b97f4a7c15)),
-		sem:             make(chan struct{}, conc),
+		run:               runRec,
+		ownerEpoch:        ownerEpoch,
+		graphStates:       make(map[string][]byte),
+		graphStatuses:     make(map[string]string),
+		graphParents:      make(map[string]*string),
+		graphIDs:          make(map[string]string),
+		graphCallPaths:    make(map[string][]store.CallPathFrame),
+		claimedGraphInsts: make(map[string]bool),
+		activeNodes:       make(map[string]map[string]bool),
+		doneNodes:         make(map[string]map[string]bool),
+		nodeAttempts:      make(map[string]store.NodeAttemptSnap),
+		nodeCause:         make(map[string]string),
+		readyWork:         make(map[string]store.ReadyWorkItem),
+		attemptCounts:     make(map[string]int64),
+		loopVisits:        make(map[string]int64),
+		pendingApps:       make(map[string]bool),
+		modelTokensUsed:   make(map[string]int64),
+		modelCostUsed:     make(map[string]int64),
+		deadline:          deadline,
+		prng:              rand.New(rand.NewPCG(e.randSeed+1, 0x9e3779b97f4a7c15)),
+		sem:               make(chan struct{}, conc),
 	}
 
-	// Hydrate cumulative model token/cost usage from persisted model.completed events
-	// so ceilings cannot be bypassed across pauses or restarts.
+	// Hydrate cumulative model token/cost usage and upstream operation_ids from persisted events
+	// so ceilings and artifact provenance remain intact across pauses or restarts.
 	if prevEvs, perr := e.store.ListEvents(runID, 0); perr == nil {
+		seenOpIDs := make(map[string]bool)
 		for _, ev := range prevEvs {
+			if ev.Type == "effect.intent_recorded" && ev.Execution.OperationID != "" {
+				if !seenOpIDs[ev.Execution.OperationID] {
+					seenOpIDs[ev.Execution.OperationID] = true
+					rs.opIDsByRun = append(rs.opIDsByRun, ev.Execution.OperationID)
+				}
+				continue
+			}
 			if ev.Type != "model.completed" {
 				continue
 			}
@@ -230,7 +242,8 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 	}
 
 	// Finalize run terminal status (WF-EVENT-017)
-	endNow := canon.FormatTimestamp(e.clock.Now().UTC())
+	endTime := e.clock.Now().UTC()
+	endNow := canon.FormatTimestamp(endTime)
 	rs.mu.Lock()
 	// Check if run was cancelled externally while executing
 	if cur, gerr := e.store.GetRun(runID); gerr == nil && store.IsTerminalRunStatus(cur.Status) {
@@ -242,6 +255,7 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 	rs.run.OutputJSON = outcome.OutputJSON
 	rs.run.Failure = outcome.Failure
 	rs.run.CompletedAt = &endNow
+	rs.run.BudgetUsed.WallClockMSUsed = computeWallClockMSUsed(rs.run, endTime)
 
 	seq1, cause1 := rs.nextSeqLocked()
 	ev1ID := e.uuids.NewUUIDv7()
@@ -283,9 +297,10 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 	}
 	rs.run.LastEventID = ev2ID
 	runSnap := rs.run
+	finalErr := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev1, ev2}, nil)
 	rs.mu.Unlock()
 
-	return e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev1, ev2}, nil)
+	return finalErr
 }
 
 func (e *Engine) executeGraphInstance(
@@ -344,10 +359,24 @@ func (e *Engine) executeGraphInstance(
 			sameParent := (pos.ParentGraphInstanceID == nil && parentInstanceID == nil) ||
 				(pos.ParentGraphInstanceID != nil && parentInstanceID != nil && *pos.ParentGraphInstanceID == *parentInstanceID)
 			if pos.GraphID == graphID && sameParent && (pos.Status == "running" || pos.Status == "waiting_approval") {
+				rs.mu.Lock()
+				if rs.claimedGraphInsts[pos.GraphInstanceID] {
+					rs.mu.Unlock()
+					continue
+				}
+				if callNodeID != nil {
+					if path := rs.graphCallPaths[pos.GraphInstanceID]; len(path) > 0 {
+						lastCall := path[len(path)-1].CallNodeID
+						if lastCall != nil && *lastCall != "" && *lastCall != *callNodeID {
+							rs.mu.Unlock()
+							continue
+						}
+					}
+				}
+				rs.claimedGraphInsts[pos.GraphInstanceID] = true
 				graphInstID = pos.GraphInstanceID
 				stateJSON = rs.graphStates[graphInstID]
 				// Restore running status for this graph instance on resume.
-				rs.mu.Lock()
 				rs.graphStatuses[graphInstID] = "running"
 				rs.mu.Unlock()
 
@@ -441,21 +470,24 @@ func (e *Engine) executeGraphInstance(
 	}
 
 	if !resumed {
-		// Check if L2 crashed during the very first node before any checkpoint was ever committed.
+		// Check if L2/L3 crashed during the very first node before any checkpoint was ever committed.
 		var openGraphInstID string
 		if resumeCP == nil && (rs.run.Durability == "L2" || rs.run.Durability == "L3") {
-			openGraphInstID = e.findOpenGraphInstance(rs.run.RunID, graphID, parentInstanceID)
+			rs.mu.Lock()
+			openGraphInstID = e.findOpenGraphInstance(rs.run.RunID, graphID, parentInstanceID, callNodeID, rs.claimedGraphInsts)
+			if openGraphInstID != "" {
+				rs.claimedGraphInsts[openGraphInstID] = true
+				rs.graphIDs[openGraphInstID] = graphID
+				rs.graphParents[openGraphInstID] = parentInstanceID
+				rs.graphStatuses[openGraphInstID] = "running"
+				rs.graphCallPaths[openGraphInstID] = buildGraphCallPathLocked(rs, graphID, parentInstanceID, callNodeID)
+				rs.activeNodes[openGraphInstID] = map[string]bool{}
+				rs.doneNodes[openGraphInstID] = map[string]bool{}
+			}
+			rs.mu.Unlock()
 		}
 		if openGraphInstID != "" {
 			graphInstID = openGraphInstID
-			rs.mu.Lock()
-			rs.graphIDs[graphInstID] = graphID
-			rs.graphParents[graphInstID] = parentInstanceID
-			rs.graphStatuses[graphInstID] = "running"
-			rs.graphCallPaths[graphInstID] = buildGraphCallPathLocked(rs, graphID, parentInstanceID, callNodeID)
-			rs.activeNodes[graphInstID] = map[string]bool{}
-			rs.doneNodes[graphInstID] = map[string]bool{}
-			rs.mu.Unlock()
 			if graphRec.Initialization.Mode == "generated" {
 				initOut, err := bound.Spec.AutoInitFn(inputJSON)
 				if err != nil {
@@ -500,6 +532,7 @@ func (e *Engine) executeGraphInstance(
 
 		// Emit graph.started
 		rs.mu.Lock()
+		rs.claimedGraphInsts[graphInstID] = true
 		rs.graphIDs[graphInstID] = graphID
 		rs.graphParents[graphInstID] = parentInstanceID
 		rs.graphStatuses[graphInstID] = "running"
@@ -511,6 +544,10 @@ func (e *Engine) executeGraphInstance(
 		var parentVal any
 		if parentInstanceID != nil {
 			parentVal = *parentInstanceID
+		}
+		gsData := map[string]any{"parent_graph_instance_id": parentVal}
+		if callNodeID != nil && *callNodeID != "" {
+			gsData["call_node_id"] = *callNodeID
 		}
 		gsEv := store.EventEnvelope{
 			SchemaVersion: wayfoundry.SpecVersion,
@@ -525,15 +562,16 @@ func (e *Engine) executeGraphInstance(
 				GraphInstanceID: graphInstID,
 				Attempt:         rs.run.AttemptNumber,
 			},
-			Data:             map[string]any{"parent_graph_instance_id": parentVal},
+			Data:             gsData,
 			CausationEventID: cause,
 			CorrelationID:    rs.run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 		}
 		rs.run.LastEventID = evID
 		runSnap := rs.run
+		err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{gsEv}, nil)
 		rs.mu.Unlock()
-		if err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{gsEv}, nil); err != nil {
+		if err != nil {
 			return graphOutcome{}, nil, err
 		}
 
@@ -825,7 +863,12 @@ func (e *Engine) executeSingleNode(
 
 	// Acquire concurrency slot (WF-SCHEDULE-007)
 	rs.sem <- struct{}{}
-	defer func() { <-rs.sem }()
+	slotHeld := true
+	defer func() {
+		if slotHeld {
+			<-rs.sem
+		}
+	}()
 
 	isResumingAttempt := existingAttemptID != "" && alreadyStarted
 	nodeAttemptID := existingAttemptID
@@ -946,7 +989,7 @@ func (e *Engine) executeSingleNode(
 				NodeAttemptID:   nodeAttemptID,
 				Attempt:         rs.run.AttemptNumber,
 			},
-			Data:             map[string]any{"status": "running"},
+			Data:             map[string]any{"status": "running", "node_attempt": attemptNum},
 			CausationEventID: causeS,
 			CorrelationID:    rs.run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -1037,6 +1080,9 @@ func (e *Engine) executeSingleNode(
 				result = nodeStepResult{Status: "failed", Failure: &cap.FailureData{Kind: "validation", Code: "CHILD_INPUT_INVALID", Message: msg}}
 			} else {
 				callNID := nodeRec.NodeID
+				// Release parent concurrency slot while awaiting child graph so nested nodes cannot deadlock under concurrency=1 (WF-SCHEDULE-007).
+				<-rs.sem
+				slotHeld = false
 				childOut, childPaused, cerr := e.executeGraphInstance(ctx, rs, nodeRec.UsesGraph, &graphInstID, &callNID, canonChildIn, resumeCP)
 				if childPaused != nil {
 					return nodeStepResult{}, childPaused, nil
@@ -1044,6 +1090,8 @@ func (e *Engine) executeSingleNode(
 				if cerr != nil {
 					return nodeStepResult{}, nil, cerr
 				}
+				rs.sem <- struct{}{}
+				slotHeld = true
 				if childOut.Status != "succeeded" {
 					result = nodeStepResult{Status: childOut.Status, Failure: childOut.Failure}
 				} else if nodeSpec.RunCallReducer != nil {
@@ -1065,7 +1113,7 @@ func (e *Engine) executeSingleNode(
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					rerr = errors.New("router handler panicked")
+					rerr = fmt.Errorf("router handler panicked: %s", formatRecoveredPanic(r))
 				}
 			}()
 			route, rerr = nodeSpec.RunRouter(nctx, snapshotCopy)
@@ -1362,7 +1410,7 @@ func (e *Engine) handleWorkflowApprovalGate(
 		Environment:         e.cfg.Environment,
 		RequestingPrincipal: rs.run.Principal,
 		RequestedBy:         store.ApprovalRequester{GraphID: graphRec.GraphID, NodeID: nodeRec.NodeID},
-		DefinitionDigest:    curDefDigest,
+		DefinitionDigest:    e.manifest.DefinitionDigest,
 		BuildID:             e.manifest.BuildID,
 		ConfigurationDigest: e.cfg.ConfigurationDigest,
 		PolicyDigest:        e.cfg.PolicyDigest,
@@ -1589,18 +1637,59 @@ func (e *Engine) executeParallelRegion(
 		return nil, graphOutcome{}, nil, errList[0]
 	}
 
-	// Emit branch->join edge.traversed events in deterministic declaration order (WF-SCHEDULE-003)
+	// Enforce declared OnBranchOutcomes before entering Join (WF-AUTHOR-014, WF-AUTHOR-018).
+	// When OnBranchOutcomes is omitted, only "succeeded" edges exist; any unhandled non-success outcome
+	// propagates without invoking Join, preserving sealed partially_completed / outcome_unknown certainty.
+	matchedEdges := make([]manifest.EdgeRecord, 0, len(pgRec.BranchEntryNodes))
+	var unhandledOutcome *graphOutcome
 	for i, branchNodeID := range pgRec.BranchEntryNodes {
 		ed := findMatchingEdge(outEdges[branchNodeID], results[i].Status, "")
-		if ed != nil {
-			if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, *ed); err != nil {
-				return nil, graphOutcome{}, nil, err
+		if ed == nil {
+			st := results[i].Status
+			if st == "" || st == "succeeded" {
+				st = "failed"
 			}
+			fail := results[i].Failure
+			if fail == nil {
+				fail = &cap.FailureData{
+					Kind:    "bug",
+					Code:    "PARALLEL_BRANCH_UNHANDLED",
+					Message: fmt.Sprintf("parallel branch %s ended with unhandled status %q", manifest.NodeShortName(branchNodeID), st),
+				}
+			}
+			if unhandledOutcome == nil || parallelOutcomeSeverity(st) > parallelOutcomeSeverity(unhandledOutcome.Status) {
+				unhandledOutcome = &graphOutcome{Status: st, Failure: fail}
+			}
+			continue
+		}
+		matchedEdges = append(matchedEdges, *ed)
+	}
+	if unhandledOutcome != nil {
+		return nil, *unhandledOutcome, nil, nil
+	}
+
+	// Emit branch->join edge.traversed events in deterministic declaration order (WF-SCHEDULE-003)
+	for _, ed := range matchedEdges {
+		if err := e.emitEdgeTraversed(rs, graphRec, graphInstID, ed); err != nil {
+			return nil, graphOutcome{}, nil, err
 		}
 	}
 
 	// Execute deterministic Join node
 	return e.executeJoinNode(ctx, rs, graphRec, graphSpec, graphInstID, nodeByID[pgRec.JoinNode], baseStateJSON, results)
+}
+
+func parallelOutcomeSeverity(status string) int {
+	switch status {
+	case "outcome_unknown":
+		return 3
+	case "partially_completed":
+		return 2
+	case "failed":
+		return 1
+	default:
+		return 0
+	}
 }
 
 type persistedCollectionItem struct {
@@ -1925,7 +2014,7 @@ func (e *Engine) executeCollectionRegion(
 						Type:             "node.started",
 						Subject:          store.EventSubject{Kind: "node", ID: colRec.Item},
 						Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: colRec.Item, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
-						Data:             map[string]any{"status": "running"},
+						Data:             map[string]any{"status": "running", "node_attempt": int64(1)},
 						CausationEventID: causeS,
 						CorrelationID:    rs.run.CorrelationID,
 						Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -2123,6 +2212,9 @@ func (e *Engine) executeJoinNode(
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
 	rs.recordNodeEventLocked(attemptID, evRID)
+	joinKey := graphInstID + "|" + joinNode.NodeID
+	rs.attemptCounts[joinKey]++
+	joinAttempt := rs.attemptCounts[joinKey]
 	seq1, cause1 := rs.nextSeqForNodeLocked(attemptID)
 	ev1ID := e.uuids.NewUUIDv7()
 	ev1 := store.EventEnvelope{
@@ -2134,15 +2226,16 @@ func (e *Engine) executeJoinNode(
 		Type:             "node.started",
 		Subject:          store.EventSubject{Kind: "node", ID: joinNode.NodeID},
 		Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: joinNode.NodeID, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
-		Data:             map[string]any{"status": "running"},
+		Data:             map[string]any{"status": "running", "node_attempt": joinAttempt},
 		CausationEventID: cause1,
 		CorrelationID:    rs.run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
 	rs.recordNodeEventLocked(attemptID, ev1ID)
 	runSnap := rs.run
+	err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, ev1}, nil)
 	rs.mu.Unlock()
-	if err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{readyEv, ev1}, nil); err != nil {
+	if err != nil {
 		return nil, graphOutcome{}, nil, err
 	}
 
@@ -2183,8 +2276,11 @@ func (e *Engine) executeJoinNode(
 	rs.run.LastEventID = ev2ID
 	rs.doneNodes[graphInstID][joinNode.NodeID] = true
 	runSnap = rs.run
+	if jerr := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev2}, nil); jerr != nil {
+		rs.mu.Unlock()
+		return nil, graphOutcome{}, nil, jerr
+	}
 	rs.mu.Unlock()
-	_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev2}, nil)
 
 	if res.Status != "succeeded" {
 		return nil, graphOutcome{Status: res.Status, Failure: res.Failure}, nil, nil
@@ -2219,8 +2315,8 @@ func (e *Engine) completeGraph(rs *runState, graphRec manifest.GraphRecord, grap
 	}
 	rs.run.LastEventID = evID
 	runSnap := rs.run
-	rs.mu.Unlock()
 	_ = e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
+	rs.mu.Unlock()
 	return out
 }
 
@@ -2254,8 +2350,9 @@ func (e *Engine) emitEdgeTraversed(rs *runState, graphRec manifest.GraphRecord, 
 	}
 	rs.run.LastEventID = evID
 	runSnap := rs.run
+	err := e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
 	rs.mu.Unlock()
-	return e.store.UpdateRunAndAppendEvents(runSnap, rs.ownerEpoch, []store.EventEnvelope{ev}, nil)
+	return err
 }
 
 // commitCheckpoint builds a verified snapshot with snapshot_digest and commits it atomically with checkpoint.committed (WF-PERSIST-031..036).
@@ -2404,6 +2501,7 @@ func (e *Engine) commitCheckpoint(rs *runState) error {
 		return readyWorkItems[i].NodeAttemptID < readyWorkItems[j].NodeAttemptID
 	})
 
+	rs.run.BudgetUsed.WallClockMSUsed = computeWallClockMSUsed(rs.run, e.clock.Now().UTC())
 	dlStr := rs.run.DeadlineAt
 	cp := store.Checkpoint{
 		SchemaVersion:       wayfoundry.SpecVersion,
@@ -2484,10 +2582,63 @@ func (e *Engine) validateAndWrapState(stateContractID string, raw []byte) nodeSt
 	return nodeStepResult{Status: "succeeded", StateJSON: canonState}
 }
 
+func computeWallClockMSUsed(run store.RunRecord, now time.Time) int64 {
+	refStr := run.CreatedAt
+	if run.StartedAt != nil && *run.StartedAt != "" {
+		refStr = *run.StartedAt
+	}
+	if refStr == "" {
+		return run.BudgetUsed.WallClockMSUsed
+	}
+	startT, err := time.Parse(time.RFC3339Nano, refStr)
+	if err != nil {
+		return run.BudgetUsed.WallClockMSUsed
+	}
+	ms := now.Sub(startT).Milliseconds()
+	if ms < 0 {
+		ms = 0
+	}
+	if ms < run.BudgetUsed.WallClockMSUsed {
+		return run.BudgetUsed.WallClockMSUsed
+	}
+	return ms
+}
+
+func formatRecoveredPanic(r any) string {
+	raw, _ := canon.RedactString(fmt.Sprint(r))
+	raw = strings.TrimSpace(raw)
+	if len(raw) > 256 {
+		raw = raw[:256] + "..."
+	}
+	var pcs [16]uintptr
+	n := runtime.Callers(3, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	for {
+		fr, more := frames.Next()
+		file := filepath.ToSlash(fr.File)
+		if fr.File != "" &&
+			!strings.Contains(file, "/runtime/") &&
+			!strings.Contains(file, "/internal/engine/") &&
+			!strings.Contains(file, "/wayfoundry/flow/") {
+			if raw != "" {
+				return fmt.Sprintf("%s (%s:%d)", raw, filepath.Base(fr.File), fr.Line)
+			}
+			return fmt.Sprintf("%s:%d", filepath.Base(fr.File), fr.Line)
+		}
+		if !more {
+			break
+		}
+	}
+	if raw != "" {
+		return raw
+	}
+	return "unknown panic"
+}
+
 func safeCall(fn func() ([]byte, error)) (out []byte, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("handler panicked")
+			err = fmt.Errorf("handler panicked: %s", formatRecoveredPanic(r))
 		}
 	}()
 	return fn()
@@ -2858,7 +3009,7 @@ func (e *Engine) findOpenNodeAttempt(runID string, afterSeq int64, graphInstID, 
 	return ""
 }
 
-func (e *Engine) findOpenGraphInstance(runID, graphID string, parentInstanceID *string) string {
+func (e *Engine) findOpenGraphInstance(runID, graphID string, parentInstanceID, callNodeID *string, claimed map[string]bool) string {
 	evs, err := e.store.ListEvents(runID, 0)
 	if err != nil {
 		return ""
@@ -2871,15 +3022,24 @@ func (e *Engine) findOpenGraphInstance(runID, graphID string, parentInstanceID *
 		}
 		switch ev.Type {
 		case "graph.started":
+			if claimed != nil && claimed[ev.Execution.GraphInstanceID] {
+				continue
+			}
 			var evParent string
 			if v, ok := ev.Data["parent_graph_instance_id"].(string); ok {
 				evParent = v
 			}
 			sameParent := (parentInstanceID == nil && evParent == "") ||
 				(parentInstanceID != nil && *parentInstanceID == evParent)
-			if sameParent && ev.Execution.GraphInstanceID != "" {
-				openID = ev.Execution.GraphInstanceID
+			if !sameParent || ev.Execution.GraphInstanceID == "" {
+				continue
 			}
+			if callNodeID != nil && *callNodeID != "" {
+				if evCall, ok := ev.Data["call_node_id"].(string); ok && evCall != "" && evCall != *callNodeID {
+					continue
+				}
+			}
+			openID = ev.Execution.GraphInstanceID
 		case "graph.completed":
 			if ev.Execution.GraphInstanceID != "" {
 				completed[ev.Execution.GraphInstanceID] = true

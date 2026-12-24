@@ -84,6 +84,8 @@ nav:
   - Running & Operating:
       - Effects, Policies, and Approvals: operate/effects-and-approvals.md
       - Persistence, Checkpoints, and Recovery: operate/recovery.md
+      - Upgrading in Production: operate/upgrading-in-production.md
+      - Scheduled & Batch Workflows: operate/scheduled-and-batch.md
       - Distributed Multi-Worker Execution (L3): operate/distributed-l3.md
       - Observability, Artifacts, and Visualization: operate/observability-and-visualization.md
       - Interactive Run Viewer: operate/run-viewer.md
@@ -103,6 +105,7 @@ nav:
       - Manifest, events, and inspection: reference/specification/MANIFEST_EVENTS_AND_INSPECTION.md
       - Persistence and recovery: reference/specification/PERSISTENCE_AND_RECOVERY.md
       - Glossary: reference/GLOSSARY.md
+      - Versioning and drain: reference/versioning-and-drain.md
       - Schemas: reference/schemas/index.md
       - Conformance:
           - Overview: reference/conformance/index.md

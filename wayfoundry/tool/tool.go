@@ -7,10 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"regexp"
+	"runtime"
+	"strings"
 	"time"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/artifact"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
 )
 
@@ -291,7 +295,7 @@ type PreviewContext interface {
 	OperationID() string
 	Effects() []Effect
 	Scopes() []string
-	previewContextSeal(cap.Seal)
+	PreviewContextSeal(cap.Seal)
 }
 
 // Adapter acquires the wired external adapter interface A from tool.Context (WF-AUTHOR-069).
@@ -1050,7 +1054,11 @@ func buildTool[I, O any](base Effect, run Handler[I, O], options []Option) Defin
 		RunFn: func(ctx any, inputJSON []byte) (out cap.ToolOutcomeData) {
 			defer func() {
 				if r := recover(); r != nil {
-					fd := NewFailure("TOOL_HANDLER_PANIC", FailureBug, "tool handler panicked").ToData()
+					msg := "tool handler panicked"
+					if detail := formatToolPanic(r); detail != "" {
+						msg = "tool handler panicked: " + detail
+					}
+					fd := NewFailure("TOOL_HANDLER_PANIC", FailureBug, msg).ToData()
 					out = cap.ToolOutcomeData{
 						Status:  string(StatusFailed),
 						Failure: &fd,
@@ -1068,6 +1076,31 @@ func buildTool[I, O any](base Effect, run Handler[I, O], options []Option) Defin
 		},
 	}
 	return Definition[I, O]{spec: spec}
+}
+
+func formatToolPanic(r any) string {
+	raw, _ := canon.RedactString(fmt.Sprint(r))
+	raw = strings.TrimSpace(raw)
+	if len(raw) > 256 {
+		raw = raw[:256] + "..."
+	}
+	var pcs [16]uintptr
+	n := runtime.Callers(3, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	for {
+		fr, more := frames.Next()
+		file := filepath.ToSlash(fr.File)
+		if fr.File != "" && !strings.Contains(file, "/runtime/") && !strings.Contains(file, "/wayfoundry/tool/") {
+			if raw != "" {
+				return fmt.Sprintf("%s (%s:%d)", raw, filepath.Base(fr.File), fr.Line)
+			}
+			return fmt.Sprintf("%s:%d", filepath.Base(fr.File), fr.Line)
+		}
+		if !more {
+			break
+		}
+	}
+	return raw
 }
 
 func encodeOutcome[O any](res Outcome[O]) cap.ToolOutcomeData {

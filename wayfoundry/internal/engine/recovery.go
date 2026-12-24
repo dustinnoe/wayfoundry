@@ -37,31 +37,45 @@ func (e *Engine) RecoverAll(ctx context.Context) error {
 // with valid definition, unexpired deadline/approvals, and no crashed in-flight operations).
 func (e *Engine) isAlreadySettledForRecovery(run store.RunRecord) bool {
 	now := e.clock.Now().UTC()
+	hasActiveOp := func() bool {
+		ops, err := e.store.ListOperations(run.RunID)
+		if err != nil {
+			return true
+		}
+		for _, op := range ops {
+			if op.Status == "started" || op.Status == "reconciling" {
+				return true
+			}
+		}
+		return false
+	}
+	deadlineExpired := func() bool {
+		if run.DeadlineAt == "" {
+			return false
+		}
+		dl, err := time.Parse(time.RFC3339Nano, run.DeadlineAt)
+		return err == nil && now.After(dl)
+	}
 	switch run.Status {
+	case "queued":
+		if e.checkRunCompatibility(run) != nil || deadlineExpired() || hasActiveOp() {
+			return false
+		}
+		return true
 	case "suspended":
 		if run.Failure != nil && run.Failure.Code == "INCOMPATIBLE_DEFINITION" {
 			if e.checkRunCompatibility(run) != nil {
 				return true
 			}
+			return false
 		}
-		return false
+		if e.checkRunCompatibility(run) != nil || deadlineExpired() || hasActiveOp() {
+			return false
+		}
+		return true
 	case "waiting_approval":
-		if e.checkRunCompatibility(run) != nil {
+		if e.checkRunCompatibility(run) != nil || deadlineExpired() || hasActiveOp() {
 			return false
-		}
-		if run.DeadlineAt != "" {
-			if dl, err := time.Parse(time.RFC3339Nano, run.DeadlineAt); err == nil && now.After(dl) {
-				return false
-			}
-		}
-		ops, err := e.store.ListOperations(run.RunID)
-		if err != nil {
-			return false
-		}
-		for _, op := range ops {
-			if op.Status == "started" || op.Status == "reconciling" {
-				return false
-			}
 		}
 		apps, err := e.store.ListApprovals(run.RunID, true)
 		if err != nil || len(apps) == 0 {
@@ -563,6 +577,11 @@ func (e *Engine) finishRecovery(run store.RunRecord, recoveryID, recoveryStatus,
 		seq++
 		evID := e.uuids.NewUUIDv7()
 		cause := lastEv
+		scData := map[string]any{"from": run.Status, "to": targetRunStatus, "attempt_id": run.AttemptID}
+		if fail != nil {
+			scData["reason"] = fail.Kind
+			scData["failure"] = fail
+		}
 		evs = append(evs, store.EventEnvelope{
 			SchemaVersion:    wayfoundry.SpecVersion,
 			EventID:          evID,
@@ -572,7 +591,7 @@ func (e *Engine) finishRecovery(run store.RunRecord, recoveryID, recoveryStatus,
 			Type:             "run.status_changed",
 			Subject:          store.EventSubject{Kind: "run", ID: run.RunID},
 			Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
-			Data:             map[string]any{"from": run.Status, "to": targetRunStatus, "attempt_id": run.AttemptID},
+			Data:             scData,
 			CausationEventID: &cause,
 			CorrelationID:    run.CorrelationID,
 			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -613,6 +632,11 @@ func (e *Engine) finishRecovery(run store.RunRecord, recoveryID, recoveryStatus,
 	seq++
 	evRecID := e.uuids.NewUUIDv7()
 	causeRec := lastEv
+	recData := map[string]any{"recovery_id": recoveryID, "status": recoveryStatus}
+	if fail != nil {
+		recData["reason"] = fail.Kind
+		recData["failure"] = fail
+	}
 	evs = append(evs, store.EventEnvelope{
 		SchemaVersion:    wayfoundry.SpecVersion,
 		EventID:          evRecID,
@@ -622,7 +646,7 @@ func (e *Engine) finishRecovery(run store.RunRecord, recoveryID, recoveryStatus,
 		Type:             "recovery.completed",
 		Subject:          store.EventSubject{Kind: "recovery", ID: recoveryID},
 		Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
-		Data:             map[string]any{"recovery_id": recoveryID, "status": recoveryStatus},
+		Data:             recData,
 		CausationEventID: &causeRec,
 		CorrelationID:    run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -699,6 +723,7 @@ type RunProjection struct {
 	ArtifactRefs            []cap.ArtifactRefData `json:"artifact_refs"`
 	LastCheckpointID        *string               `json:"last_checkpoint_id"`
 	Terminal                *ProjectionTerminal   `json:"terminal"`
+	SuspensionFailure       *cap.FailureData      `json:"suspension_failure,omitempty"`
 	HistoryComplete         bool                  `json:"history_complete"`
 	ObservationGaps         []ProjectionGap       `json:"observation_gaps"`
 	Budgets                 *store.BudgetUsage    `json:"budgets,omitempty"`
@@ -793,6 +818,7 @@ func BuildProjection(
 		HistoryComplete: true,
 		ObservationGaps: []ProjectionGap{},
 		Budgets: &store.BudgetUsage{
+			WallClockMSUsed: run.BudgetUsed.WallClockMSUsed,
 			TransitionsUsed: run.BudgetUsed.TransitionsUsed,
 			ModelCallsUsed:  run.BudgetUsed.ModelCallsUsed,
 			ToolCallsUsed:   run.BudgetUsed.ToolCallsUsed,
@@ -900,11 +926,15 @@ func BuildProjection(
 		case "node.started":
 			naID := ev.Execution.NodeAttemptID
 			nodeIdx[naID] = len(proj.NodeVisits)
+			nodeAttempt := ev.Execution.Attempt
+			if naVal, ok := jsonInt64(ev.Data["node_attempt"]); ok && naVal > 0 {
+				nodeAttempt = naVal
+			}
 			proj.NodeVisits = append(proj.NodeVisits, ProjectionNodeVisit{
 				NodeAttemptID:   naID,
 				GraphInstanceID: ev.Execution.GraphInstanceID,
 				NodeID:          ev.Execution.NodeID,
-				Attempt:         ev.Execution.Attempt,
+				Attempt:         nodeAttempt,
 				Status:          "running",
 				StartedAt:       ev.OccurredAt,
 			})
@@ -1012,6 +1042,9 @@ func BuildProjection(
 			term.Output = outVal
 		}
 		proj.Terminal = term
+	} else if run.Status == "suspended" && run.Failure != nil {
+		fCopy := *run.Failure
+		proj.SuspensionFailure = &fCopy
 	}
 	return proj, nil
 }

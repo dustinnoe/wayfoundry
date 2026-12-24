@@ -809,10 +809,27 @@ func (c *compilerState) loadAndAnalyze() error {
 	}
 
 	byImport := make(map[string]*packages.Package, len(pkgs))
+	seenTypeErr := make(map[string]bool)
 	for _, p := range pkgs {
 		byImport[p.PkgPath] = p
+		// Collect normalized typecheck error signatures so duplicate ListError ("-: # pkg\nrelpath:line:col: msg")
+		// emitted alongside TypeError ("abspath:line:col: msg") is not printed twice.
+		for _, pe := range p.Errors {
+			if pe.Kind == packages.TypeError {
+				seenTypeErr[normalizeGoCompilerErr(pe.Error())] = true
+			}
+		}
+		seenPrinted := make(map[string]bool)
 		for _, pe := range p.Errors {
 			msg := pe.Error()
+			norm := normalizeGoCompilerErr(msg)
+			if pe.Kind != packages.TypeError && seenTypeErr[norm] {
+				continue
+			}
+			if seenPrinted[norm] {
+				continue
+			}
+			seenPrinted[norm] = true
 			hint := ""
 			if strings.Contains(msg, `invalid package name: ""`) ||
 				strings.Contains(msg, "missing go.sum entry") ||
@@ -2358,6 +2375,27 @@ func (c *compilerState) analyzeGraph(
 		declaredModelSet[mp] = true
 	}
 
+	// Index all same-package functions/methods so static handler analysis traces helper calls (WF-AUTHOR-017, WF-TOOL-007, WF-DSL-011).
+	pkgFuncs := make(map[*types.Func]pkgFuncEntry)
+	if pkg.TypesInfo != nil {
+		for _, f := range pkg.Syntax {
+			fPath := fset.Position(f.Pos()).Filename
+			fRel, _ := filepath.Rel(c.absRoot, fPath)
+			fRel = filepath.ToSlash(fRel)
+			fImp := fileImportsMap(pkg, fRel)
+			for _, decl := range f.Decls {
+				fd, ok := decl.(*ast.FuncDecl)
+				if !ok || fd.Name == nil {
+					continue
+				}
+				if obj, ok := pkg.TypesInfo.Defs[fd.Name].(*types.Func); ok && obj != nil {
+					pkgFuncs[obj] = pkgFuncEntry{decl: fd, imports: fImp}
+				}
+			}
+		}
+	}
+
+	nodeTools := make(map[string][]string)
 	seenNodeSnakes := make(map[string]string)
 	for _, sym := range nodeOrder {
 		snake := flow.SymbolToSnake(sym)
@@ -2399,9 +2437,12 @@ func (c *compilerState) analyzeGraph(
 			Reducer:     nodeReducer[sym],
 		}
 
-		// Inspect handler body for tool/model/artifact calls
+		// Inspect handler body (and same-package helper functions) for tool/model/artifact/clock calls
 		hImports := fileImportsMap(pkg, hFile)
-		calls := inspectHandlerCalls(fn, pkg.TypesInfo, hImports, toolMetaByImport)
+		calls := inspectHandlerCalls(fn, pkg.TypesInfo, hImports, toolMetaByImport, pkgFuncs)
+		if len(calls.tools) > 0 {
+			nodeTools[nodeID] = calls.tools
+		}
 
 		if kind == "router" || kind == "join" || kind == "finish" || kind == "init" || kind == "approval" {
 			if len(calls.tools) > 0 || len(calls.models) > 0 || calls.hasArtifact || calls.hasClockOrRand {
@@ -2440,6 +2481,44 @@ func (c *compilerState) analyzeGraph(
 			terminalNodes = append(terminalNodes, nodeID)
 		}
 		nodeRecords = append(nodeRecords, nr)
+	}
+
+	// Enforce WF-DSL-011 statically: concurrent parallel branches / collection items invoking mutating tools
+	// must declare .IndependentEffects() (including calls made via same-package helper functions).
+	mutatingTools := make(map[string]bool)
+	for _, tm := range toolMetaByImport {
+		for _, ef := range tm.Record.Effects {
+			if ef == "write" || ef == "external_call" || ef == "destructive" {
+				mutatingTools[tm.Record.ToolID] = true
+				break
+			}
+		}
+	}
+	for _, pg := range parallelGroups {
+		if pg.EffectMode == "declared_independent" {
+			continue
+		}
+		for _, bID := range pg.BranchEntryNodes {
+			for _, tid := range nodeTools[bID] {
+				if mutatingTools[tid] {
+					c.addErrWithHint(graphRelPath, 0, 0, 0, dg.graphID, "WF-DSL-011",
+						fmt.Sprintf("parallel group %s branch %s invokes mutating tool %s without .IndependentEffects()", pg.GroupID, bID, tid),
+						"Add .IndependentEffects() to flow.Parallel(...) after confirming branches target disjoint resource scopes.")
+				}
+			}
+		}
+	}
+	for _, col := range collections {
+		if col.EffectMode == "declared_independent" {
+			continue
+		}
+		for _, tid := range nodeTools[col.Item] {
+			if mutatingTools[tid] {
+				c.addErrWithHint(graphRelPath, 0, 0, 0, dg.graphID, "WF-DSL-011",
+					fmt.Sprintf("collection %s item handler %s invokes mutating tool %s without .IndependentEffects()", col.CollectionID, col.Item, tid),
+					"Add .IndependentEffects() to flow.Collection(...) after confirming items target disjoint resource scopes.")
+			}
+		}
 	}
 
 	// Build EdgeRecords with canonical collision suffixes in declaration order (WF-NAME-009)
@@ -2527,15 +2606,54 @@ type handlerCallInfo struct {
 	hasClockOrRand    bool
 }
 
-func inspectHandlerCalls(fn *ast.FuncDecl, info *types.Info, imports map[string]string, toolMetaByImport map[string]CompiledToolMeta) handlerCallInfo {
+type pkgFuncEntry struct {
+	decl    *ast.FuncDecl
+	imports map[string]string
+}
+
+func inspectHandlerCalls(fn *ast.FuncDecl, info *types.Info, imports map[string]string, toolMetaByImport map[string]CompiledToolMeta, pkgFuncs map[*types.Func]pkgFuncEntry) handlerCallInfo {
 	var out handlerCallInfo
-	if fn.Body == nil {
-		return out
+	visited := make(map[*ast.FuncDecl]bool)
+	inspectHandlerCallsRec(fn, info, imports, toolMetaByImport, pkgFuncs, visited, &out)
+	return out
+}
+
+func inspectHandlerCallsRec(fn *ast.FuncDecl, info *types.Info, imports map[string]string, toolMetaByImport map[string]CompiledToolMeta, pkgFuncs map[*types.Func]pkgFuncEntry, visited map[*ast.FuncDecl]bool, out *handlerCallInfo) {
+	if fn == nil || fn.Body == nil || visited[fn] {
+		return
 	}
+	visited[fn] = true
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		ce, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
+		}
+		// Trace calls to same-package helper functions/methods so effects cannot hide behind helpers.
+		if info != nil && len(pkgFuncs) > 0 {
+			var targetObj types.Object
+			switch fun := ce.Fun.(type) {
+			case *ast.Ident:
+				targetObj = info.Uses[fun]
+			case *ast.SelectorExpr:
+				if selObj, ok := info.Selections[fun]; ok && selObj != nil {
+					targetObj = selObj.Obj()
+				} else {
+					targetObj = info.Uses[fun.Sel]
+				}
+			case *ast.IndexExpr:
+				if id, ok := fun.X.(*ast.Ident); ok {
+					targetObj = info.Uses[id]
+				}
+			case *ast.IndexListExpr:
+				if id, ok := fun.X.(*ast.Ident); ok {
+					targetObj = info.Uses[id]
+				}
+			}
+			if tf, ok := targetObj.(*types.Func); ok && tf != nil {
+				if entry, ok := pkgFuncs[tf]; ok {
+					inspectHandlerCallsRec(entry.decl, info, entry.imports, toolMetaByImport, pkgFuncs, visited, out)
+				}
+			}
 		}
 		// Detect replay-safe ctx.Now / ctx.RandomUint64 (not time.Now which is caught globally by checkForbiddenTimeCalls)
 		if sel, ok := ce.Fun.(*ast.SelectorExpr); ok {
@@ -2585,7 +2703,26 @@ func inspectHandlerCalls(fn *ast.FuncDecl, info *types.Info, imports map[string]
 		}
 		return true
 	})
-	return out
+}
+
+func normalizeGoCompilerErr(msg string) string {
+	s := strings.TrimSpace(msg)
+	if strings.HasPrefix(s, "-: ") {
+		s = strings.TrimPrefix(s, "-: ")
+	}
+	// Strip leading "# <pkg>\n" header emitted by go list/build wrapper errors.
+	if strings.HasPrefix(s, "# ") {
+		if idx := strings.IndexByte(s, '\n'); idx >= 0 {
+			s = strings.TrimSpace(s[idx+1:])
+		}
+	}
+	// Normalize file path prefix (relative vs absolute) to basename:line:col: message.
+	if idx := strings.Index(s, ".go:"); idx >= 0 {
+		prefix := s[:idx+3]
+		rest := s[idx+3:]
+		s = filepath.Base(prefix) + rest
+	}
+	return s
 }
 
 func (c *compilerState) analyzeModelNode(dg discoveredGraph, pkg *packages.Package, nr *manifest.NodeRecord, nodeSnake string, mc modelCallInfo, enumLookup func(*types.Named) []string) {
@@ -2864,9 +3001,11 @@ func (c *compilerState) checkPolicyWarnings(m *manifest.ApplicationManifest) {
 			c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-SECURITY-002",
 				fmt.Sprintf("approval rule %q references unknown or decommissioned tool %q", r.RuleID, r.Tool))
 		}
-		if valMS, err := config.ParseDuration(r.Validity); err == nil && c.cfg.Limits.WallClockMS > 0 && valMS > c.cfg.Limits.WallClockMS {
-			c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-RECOVERY-012",
-				fmt.Sprintf("approval rule %q validity (%s) exceeds limits.wall_clock (%dms); per WF-RECOVERY-012 absolute deadlines continue during approval waits", r.RuleID, r.Validity, c.cfg.Limits.WallClockMS))
+		if r.Decision != "trusted_waiver" {
+			if valMS, err := config.ParseDuration(r.Validity); err == nil && c.cfg.Limits.WallClockMS > 0 && valMS > c.cfg.Limits.WallClockMS {
+				c.addWarn("config/policies.yaml", 0, 0, 0, "", "WF-RECOVERY-012",
+					fmt.Sprintf("approval rule %q validity (%s) exceeds limits.wall_clock (%dms); per WF-RECOVERY-012 absolute deadlines continue during approval waits", r.RuleID, r.Validity, c.cfg.Limits.WallClockMS))
+			}
 		}
 	}
 }
@@ -3347,7 +3486,7 @@ func evalIntExpr(expr ast.Expr, consts map[string]int64) (int64, bool) {
 	switch e := expr.(type) {
 	case *ast.BasicLit:
 		if e.Kind == token.INT {
-			v, err := strconv.ParseInt(e.Value, 10, 64)
+			v, err := strconv.ParseInt(e.Value, 0, 64)
 			return v, err == nil
 		}
 	case *ast.Ident:

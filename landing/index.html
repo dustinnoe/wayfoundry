@@ -28,7 +28,7 @@
             <rect x="44" y="26.5" width="11" height="11" rx="3" fill="#0b1526" stroke="#fbbf24" stroke-width="2.5"/>
           </svg>
           <span>WayFoundry</span>
-          <span class="brand-pill" data-latest-release-version>0.1.0-alpha</span>
+          <span class="brand-pill" data-latest-release-version>v0.1.0-alpha.3</span>
         </a>
 
         <nav class="nav-links" aria-label="Primary navigation">
@@ -85,7 +85,7 @@
 
           <div class="hero-cmd-bar" role="region" aria-label="Quick CLI command">
             <span class="hero-cmd-prompt">$</span>
-            <code class="hero-cmd-text" id="hero-cmd">wayfoundry compile --repo docs/examples/issue-triage &amp;&amp; wayfoundry run acme/orchestrator/issue-triage/v1 --wait</code>
+            <code class="hero-cmd-text" id="hero-cmd">wayfoundry compile --repo docs/examples/issue-triage &amp;&amp; wayfoundry run acme/orchestrator/issue-triage/v1 --repo docs/examples/issue-triage --input docs/examples/issue-triage/input.json --wait</code>
             <button type="button" class="btn btn-ghost btn-sm" data-copy-target="hero-cmd">Copy</button>
           </div>
 
@@ -512,7 +512,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
               </div>
               <h3>Structured Models &amp; Replay-Safe Determinism</h3>
-              <p>Bind logical model profiles in <code>config/models.yaml</code>, validate prompt templates and typed JSON outputs at compile time, and use injected <code>ctx.Now()</code> clocks and seeded randomness for reproducible runs.</p>
+              <p>Bind logical model profiles in <code>config/models.yaml</code>, validate prompt templates and typed JSON outputs at compile time, and use injected <code>ctx.Now(key)</code> clocks and seeded randomness for reproducible runs.</p>
             </article>
 
             <article class="spotlight-card feature-card">
@@ -541,7 +541,7 @@
               <div class="download-meta">
                 <div class="download-title-row">
                   <h3>Download WayFoundry &amp; WayFoundry-UI</h3>
-                  <span class="brand-pill" data-latest-release-version>0.1.0-alpha</span>
+                  <span class="brand-pill" data-latest-release-version>v0.1.0-alpha.3</span>
                   <span class="release-channel-pill hidden" id="release-channel-pill">Pre-release</span>
                 </div>
                 <p class="download-sub" id="release-summary">
@@ -579,7 +579,7 @@
                   <span class="download-filename mono" id="dl-wf-filename">View on GitHub Releases</span>
                 </div>
                 <div class="download-go-row">
-                  <code class="download-go-cmd" id="dl-wf-go">go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@latest</code>
+                  <code class="download-go-cmd" id="dl-wf-go">go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.3</code>
                   <button type="button" class="btn btn-ghost btn-sm" data-copy-target="dl-wf-go">Copy</button>
                 </div>
               </article>
@@ -600,7 +600,7 @@
                   <span class="download-filename mono" id="dl-ui-filename">View on GitHub Releases</span>
                 </div>
                 <div class="download-go-row">
-                  <code class="download-go-cmd" id="dl-ui-go">go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@latest</code>
+                  <code class="download-go-cmd" id="dl-ui-go">go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.3</code>
                   <button type="button" class="btn btn-ghost btn-sm" data-copy-target="dl-ui-go">Copy</button>
                 </div>
               </article>

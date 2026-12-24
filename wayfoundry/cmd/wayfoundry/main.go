@@ -76,7 +76,7 @@ func run(args []string) int {
 	rest := args[1:]
 
 	switch cmd {
-	case "version":
+	case "version", "--version", "-v":
 		return cmdVersion(rest)
 	case "new":
 		return cmdNew(rest)
@@ -136,14 +136,14 @@ Commands:
   generate target NAME [--repo PATH] [--consistency strong|eventual] [--idempotency] [--pretend] [--force]
   destroy DEFINITION_DIR [--repo PATH] [--pretend] [--yes]
   compile [--repo PATH] [--environment ENV] [--build-id ID]
-  check [--repo PATH] [--environment ENV] [--release]
+  check [--repo PATH] [--environment ENV] [--build-id ID] [--release]
   manifest [--repo PATH] [--format json]
   graph GRAPH_ID [--repo PATH] [--environment ENV] [--format json|dot|mermaid] [--run RUN_ID] [--allow-manifest-mismatch]
-  run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]
+  run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]
   runs list [--repo PATH] [--environment ENV] [--status STATUS] [--graph GRAPH_ID] [--limit N] [--format json|table]
-  cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--events]
+  cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--fixed-clock RFC3339] [--events]
   inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json]
-  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--allow-manifest-mismatch]
+  export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--principal ID] [--principal-class CLASS] [--allow-manifest-mismatch]
   artifacts list|get [--repo PATH] [--environment ENV]
   events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]
   approvals list|show|approve|reject [--repo PATH] [--environment ENV]
@@ -151,7 +151,7 @@ Commands:
   worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]
   doctor [--repo PATH] [--environment ENV]
   conformance [--repo PATH] [--environment ENV]
-  version
+  version | --version | -v
 `, Version, wayfoundry.ProfileIdentity)
 }
 
@@ -278,6 +278,11 @@ func cmdGenerate(args []string) int {
 			return ExitValidation
 		}
 		if len(posArgs) != 2 || *effect == "" {
+			if *effect == "" {
+				fmt.Fprintln(os.Stderr, "missing required flag --effect (expected pure|read|write|communicate|destroy)")
+			} else {
+				fmt.Fprintln(os.Stderr, "expected positional arguments NAMESPACE NAME")
+			}
 			fs.Usage()
 			return ExitValidation
 		}
@@ -377,18 +382,20 @@ func cmdCompile(args []string) int {
 		}
 		return ExitValidation
 	}
-	// Ensure first-time bindings exist so package loading resolves cleanly
-	_ = compiler.BootstrapBindings(*repo)
+	// Ensure first-time bindings exist so package loading resolves cleanly; roll back on compile failure for atomicity.
+	rollbackBindings, _ := compiler.BootstrapBindingsWithRollback(*repo)
 	unit, err := compiler.Compile(compiler.CompileOptions{
 		RepoRoot:    *repo,
 		Environment: *env,
 		BuildID:     *buildID,
 	})
 	if err != nil {
+		rollbackBindings()
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
 	if err := compiler.WriteGenerated(*repo, unit); err != nil {
+		rollbackBindings()
 		fmt.Fprintln(os.Stderr, err)
 		return ExitInternal
 	}
@@ -407,10 +414,11 @@ func cmdCheck(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
-	env := fs.String("environment", "", "Target environment")
+	env := fs.String("environment", "", "Target environment (default: development)")
+	buildID := fs.String("build-id", "", "Optional expected build_id (defaults to committed manifest build_id)")
 	release := fs.Bool("release", false, "Enforce release boundary checks")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry check [--repo PATH] [--environment ENV] [--release]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry check [--repo PATH] [--environment ENV] [--build-id ID] [--release]")
 		fs.PrintDefaults()
 	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
@@ -428,6 +436,7 @@ func cmdCheck(args []string) int {
 	unit, stale, err := compiler.Check(compiler.CompileOptions{
 		RepoRoot:    *repo,
 		Environment: *env,
+		BuildID:     *buildID,
 		Release:     *release,
 	})
 	if err != nil {
@@ -438,6 +447,7 @@ func cmdCheck(args []string) int {
 		for _, s := range stale {
 			fmt.Fprintln(os.Stderr, "WF-GENERATOR-006:", s)
 		}
+		fmt.Fprintln(os.Stderr, `Hint: run "wayfoundry compile" to refresh generated files.`)
 		return ExitCompatibility
 	}
 	return writeJSON(map[string]any{
@@ -532,7 +542,7 @@ func cmdGraph(args []string) int {
 		st, err := openReadOnlyStore(*repo, *env)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			return ExitUnavailable
+			return exitCodeForStoreError(err)
 		}
 		defer st.Close()
 		rRec, err := st.GetRun(*runID)
@@ -545,8 +555,8 @@ func cmdGraph(args []string) int {
 				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: run %s belongs to graph %q, not %q (pass --allow-manifest-mismatch to override)\n", rRec.RunID, rRec.GraphID, graphID)
 				return ExitCompatibility
 			}
-			if rRec.DefinitionDigest != "" && m.DefinitionDigest != "" && rRec.DefinitionDigest != m.DefinitionDigest {
-				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: manifest definition_digest mismatch (run=%s, current=%s); recompile matching version or pass --allow-manifest-mismatch\n", rRec.DefinitionDigest, m.DefinitionDigest)
+			if err := checkRunManifestDigestCompat(rRec, m); err != nil {
+				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: %v; recompile matching version or pass --allow-manifest-mismatch\n", err)
 				return ExitCompatibility
 			}
 		}
@@ -620,7 +630,7 @@ func cmdInspect(args []string) int {
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return ExitUnavailable
+		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 	rRec, err := st.GetRun(runID)
@@ -666,8 +676,8 @@ func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
 	fmt.Fprintf(tw, "NODES\t%d\n", len(proj.NodeVisits))
 	fmt.Fprintf(tw, "EDGES\t%d\n", len(proj.EdgeTraversals))
 	if proj.Budgets != nil {
-		fmt.Fprintf(tw, "BUDGETS\ttransitions=%d tool_calls=%d model_calls=%d retries=%d\n",
-			proj.Budgets.TransitionsUsed, proj.Budgets.ToolCallsUsed, proj.Budgets.ModelCallsUsed, proj.Budgets.RetriesUsed)
+		fmt.Fprintf(tw, "BUDGETS\twall_clock_ms=%d transitions=%d tool_calls=%d model_calls=%d retries=%d\n",
+			proj.Budgets.WallClockMSUsed, proj.Budgets.TransitionsUsed, proj.Budgets.ToolCallsUsed, proj.Budgets.ModelCallsUsed, proj.Budgets.RetriesUsed)
 	}
 	if len(proj.Current.WaitingApprovalIDs) > 0 {
 		fmt.Fprintf(tw, "PENDING_APPROVALS\t%s\n", strings.Join(proj.Current.WaitingApprovalIDs, ", "))
@@ -677,6 +687,12 @@ func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
 	}
 	if proj.Terminal != nil && proj.Terminal.Failure != nil {
 		f := proj.Terminal.Failure
+		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
+	} else if proj.SuspensionFailure != nil {
+		f := proj.SuspensionFailure
+		fmt.Fprintf(tw, "SUSPENDED_REASON\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
+	} else if run.Failure != nil {
+		f := run.Failure
 		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
 	}
 	_ = tw.Flush()
@@ -733,7 +749,7 @@ func cmdEvents(args []string) int {
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return ExitUnavailable
+		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 	evs, err := st.ListEvents(posArgs[0], *after)
@@ -759,6 +775,10 @@ func cmdApprovals(args []string) int {
 	sub := args[0]
 	if sub == "approve" || sub == "reject" {
 		return cmdApprovalDecide(sub, args[1:])
+	}
+	if sub != "list" && sub != "show" {
+		fmt.Fprintf(os.Stderr, "unknown approvals subcommand %q (expected list, show, approve, or reject)\n", sub)
+		return ExitValidation
 	}
 	fs := flag.NewFlagSet("approvals "+sub, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -909,6 +929,34 @@ func cmdDoctor(args []string) int {
 	}
 	checks["compiler"] = "ok"
 	checks["generated"] = "fresh"
+
+	// Validate L2 SQLite store integrity & schema_version if initialized (WF-PERSIST-009, WF-MIGRATION-001).
+	if cfg.Durability == "L2" && cfg.Storage != nil && cfg.Storage.Metadata.Kind == "sqlite" {
+		dbPath := filepath.Join(*repo, filepath.FromSlash(cfg.Storage.Metadata.Path))
+		artRoot := filepath.Join(*repo, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		if _, statErr := os.Stat(dbPath); errors.Is(statErr, os.ErrNotExist) {
+			checks["store"] = "not_initialized"
+		} else if statErr != nil {
+			checks["store"] = "error: " + statErr.Error()
+			writeJSON(checks)
+			return ExitUnavailable
+		} else {
+			sq, serr := store.OpenSQLite(dbPath, artRoot, true)
+			if serr != nil {
+				checks["store"] = "error: " + serr.Error()
+				writeJSON(checks)
+				return exitCodeForStoreError(serr)
+			}
+			ierr := sq.IntegrityCheck()
+			_ = sq.Close()
+			if ierr != nil {
+				checks["store"] = "error: " + ierr.Error()
+				writeJSON(checks)
+				return ExitUnavailable
+			}
+			checks["store"] = "ok"
+		}
+	}
 	return writeJSON(checks)
 }
 
@@ -970,6 +1018,52 @@ func cmdConformance(args []string) int {
 func cmdRuntimeHint(cmd string, _ []string) int {
 	fmt.Fprintf(os.Stderr, "wayfoundry %s executes compiled Go handlers and must be invoked via your application binary built with wayfoundrygen.Registry (WF-GRAPH-003)\n", cmd)
 	return ExitValidation
+}
+
+func exitCodeForStoreError(err error) int {
+	if err == nil {
+		return ExitSuccess
+	}
+	if errors.Is(err, store.ErrUnsupportedSchema) {
+		return ExitCompatibility
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "unsupported newer store schema") || strings.Contains(msg, "WF-PROFILE-005") {
+		return ExitCompatibility
+	}
+	if strings.Contains(msg, "WF-CONFIG-") {
+		return ExitValidation
+	}
+	return ExitUnavailable
+}
+
+func checkRunManifestDigestCompat(rRec store.RunRecord, m *manifest.ApplicationManifest) error {
+	if rRec.GraphDefinitionDigest != "" {
+		curGraphDef, err := m.ComputeGraphDefinitionDigest(rRec.GraphID)
+		if err != nil {
+			return fmt.Errorf("compute current graph_definition_digest for %s: %w", rRec.GraphID, err)
+		}
+		if rRec.GraphDefinitionDigest != curGraphDef {
+			return fmt.Errorf("manifest graph_definition_digest mismatch for %s (run=%s, current=%s)", rRec.GraphID, rRec.GraphDefinitionDigest, curGraphDef)
+		}
+		return nil
+	}
+	if rRec.DefinitionDigest != "" && m.DefinitionDigest != "" && rRec.DefinitionDigest != m.DefinitionDigest {
+		return fmt.Errorf("manifest definition_digest mismatch (run=%s, current=%s)", rRec.DefinitionDigest, m.DefinitionDigest)
+	}
+	return nil
+}
+
+func isAuthorizedForRestrictedArtifact(principalID, principalClass string) bool {
+	if strings.TrimSpace(principalID) == "" {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(principalClass)) {
+	case "approver", "auditor", "admin", "security_admin":
+		return true
+	default:
+		return false
+	}
 }
 
 func openReadOnlyStore(repoRoot, env string) (store.Store, error) {

@@ -103,7 +103,7 @@ func cmdRunsList(args []string) int {
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return ExitUnavailable
+		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 
@@ -217,7 +217,7 @@ func cmdArtifactsList(args []string) int {
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return ExitUnavailable
+		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 
@@ -280,8 +280,10 @@ func cmdArtifactsGet(args []string) int {
 	version := fs.Int64("version", 1, "Artifact version (default: 1)")
 	outPath := fs.String("out", "", "Write verified artifact bytes to PATH (writes to stdout if omitted)")
 	maxBytes := fs.Uint64("max-bytes", 64*1024*1024, "Maximum verified byte size to read")
+	principalID := fs.String("principal", "", "Principal ID (required to read restricted artifacts)")
+	principalClass := fs.String("principal-class", "", "Principal class (approver|auditor|admin; required to read restricted artifacts)")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry artifacts get ARTIFACT_ID [--version N] [--run RUN_ID] [--out PATH] [--max-bytes N] [--repo PATH] [--environment ENV]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry artifacts get ARTIFACT_ID [--version N] [--run RUN_ID] [--out PATH] [--max-bytes N] [--principal ID] [--principal-class CLASS] [--repo PATH] [--environment ENV]")
 		fs.PrintDefaults()
 	}
 
@@ -310,7 +312,7 @@ func cmdArtifactsGet(args []string) int {
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return ExitUnavailable
+		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 
@@ -325,6 +327,10 @@ func cmdArtifactsGet(args []string) int {
 	if strings.TrimSpace(*runID) != "" && meta.CreatedBy.RunID != strings.TrimSpace(*runID) {
 		fmt.Fprintf(os.Stderr, "artifact %s belongs to run %s, not %s\n", artifactID, meta.CreatedBy.RunID, strings.TrimSpace(*runID))
 		return ExitValidation
+	}
+	if meta.SensitivityClassification == "restricted" && !isAuthorizedForRestrictedArtifact(*principalID, *principalClass) {
+		fmt.Fprintf(os.Stderr, "WF-ARTIFACT-005: artifact %s has sensitivity \"restricted\"; pass authorized --principal and --principal-class (approver|auditor|admin) to download restricted bytes\n", artifactID)
+		return ExitAuthorization
 	}
 
 	if strings.TrimSpace(*outPath) != "" {

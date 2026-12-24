@@ -42,8 +42,13 @@ func RenderMermaid(m *manifest.ApplicationManifest, graphID string, proj *engine
 	for _, t := range m.Tools {
 		toolEffects[t.ToolID] = t.Effects
 	}
+	loopByHeader := make(map[string]manifest.LoopRecord, len(g.Loops))
+	for _, l := range g.Loops {
+		loopByHeader[l.Header] = l
+	}
 	nodeStatus := map[string]string{}
 	edgeCounts := map[string][3]int64{} // count, firstSeq, lastSeq
+	var terminalFailureCode string
 	if proj != nil {
 		for _, nv := range proj.NodeVisits {
 			nodeStatus[nv.NodeID] = nv.Status
@@ -59,6 +64,9 @@ func RenderMermaid(m *manifest.ApplicationManifest, graphID string, proj *engine
 			}
 			edgeCounts[et.EdgeID] = cur
 		}
+		if proj.Terminal != nil && proj.Terminal.Failure != nil {
+			terminalFailureCode = proj.Terminal.Failure.Code
+		}
 	}
 
 	var b strings.Builder
@@ -68,6 +76,9 @@ func RenderMermaid(m *manifest.ApplicationManifest, graphID string, proj *engine
 		id := sanitizeID(n.NodeID)
 		short := manifest.NodeShortName(n.NodeID)
 		label := fmt.Sprintf("%s [%s]", short, n.Kind)
+		if lp, isLoop := loopByHeader[n.NodeID]; isLoop {
+			label += fmt.Sprintf(" [loop:%s max=%d]", lp.LoopID, lp.MaxVisits)
+		}
 		if n.UsesTool != "" {
 			if effs := toolEffects[n.UsesTool]; len(effs) > 0 {
 				label += " {" + strings.Join(effs, ",") + "}"
@@ -77,7 +88,11 @@ func RenderMermaid(m *manifest.ApplicationManifest, graphID string, proj *engine
 			label += " -> " + n.UsesGraph
 		}
 		if st, has := nodeStatus[n.NodeID]; has {
-			label += " (" + st + ")"
+			if lp, isLoop := loopByHeader[n.NodeID]; isLoop && terminalFailureCode == "LOOP_MAX_VISITS_EXCEEDED" && lp.LoopID != "" {
+				label += " (failed: LOOP_MAX_VISITS_EXCEEDED)"
+			} else {
+				label += " (" + st + ")"
+			}
 		}
 		switch n.Kind {
 		case "router":
@@ -107,6 +122,17 @@ func RenderMermaid(m *manifest.ApplicationManifest, graphID string, proj *engine
 		}
 		fmt.Fprintf(&b, "        %s -->|\"%s\"| %s\n", fromID, escapeLabel(lbl), toID)
 	}
+	for _, col := range g.Collections {
+		selID := sanitizeID(col.Selector)
+		itemID := sanitizeID(col.Item)
+		joinID := sanitizeID(col.Join)
+		fmt.Fprintf(&b, "        %s -->|\"%s\"| %s\n", selID, escapeLabel(fmt.Sprintf("collection:%s (max=%d)", col.CollectionID, col.MaxItems)), itemID)
+		fmt.Fprintf(&b, "        %s -->|\"%s\"| %s\n", itemID, escapeLabel("join:"+col.CollectionID), joinID)
+	}
+	if terminalFailureCode != "" && proj != nil && proj.Terminal != nil && proj.Terminal.Failure != nil {
+		failID := sanitizeID(g.GraphID + "#terminal_failure")
+		fmt.Fprintf(&b, "        %s[\"TERMINAL %s: %s\"]\n", failID, escapeLabel(proj.Status), escapeLabel(terminalFailureCode))
+	}
 	b.WriteString("    end\n")
 	return b.String(), nil
 }
@@ -121,8 +147,13 @@ func RenderDOT(m *manifest.ApplicationManifest, graphID string, proj *engine.Run
 	for _, t := range m.Tools {
 		toolEffects[t.ToolID] = t.Effects
 	}
+	loopByHeader := make(map[string]manifest.LoopRecord, len(g.Loops))
+	for _, l := range g.Loops {
+		loopByHeader[l.Header] = l
+	}
 	nodeStatus := map[string]string{}
 	edgeCounts := map[string][3]int64{}
+	var terminalFailureCode string
 	if proj != nil {
 		for _, nv := range proj.NodeVisits {
 			nodeStatus[nv.NodeID] = nv.Status
@@ -138,6 +169,9 @@ func RenderDOT(m *manifest.ApplicationManifest, graphID string, proj *engine.Run
 			}
 			edgeCounts[et.EdgeID] = cur
 		}
+		if proj.Terminal != nil && proj.Terminal.Failure != nil {
+			terminalFailureCode = proj.Terminal.Failure.Code
+		}
 	}
 
 	var b strings.Builder
@@ -149,13 +183,20 @@ func RenderDOT(m *manifest.ApplicationManifest, graphID string, proj *engine.Run
 		id := sanitizeID(n.NodeID)
 		short := manifest.NodeShortName(n.NodeID)
 		label := fmt.Sprintf("%s\n[%s]", short, n.Kind)
+		if lp, isLoop := loopByHeader[n.NodeID]; isLoop {
+			label += fmt.Sprintf("\nloop:%s max=%d", lp.LoopID, lp.MaxVisits)
+		}
 		if n.UsesTool != "" {
 			if effs := toolEffects[n.UsesTool]; len(effs) > 0 {
 				label += "\n{" + strings.Join(effs, ",") + "}"
 			}
 		}
 		if st, has := nodeStatus[n.NodeID]; has {
-			label += "\nstatus=" + st
+			if _, isLoop := loopByHeader[n.NodeID]; isLoop && terminalFailureCode == "LOOP_MAX_VISITS_EXCEEDED" {
+				label += "\nstatus=failed (LOOP_MAX_VISITS_EXCEEDED)"
+			} else {
+				label += "\nstatus=" + st
+			}
 		}
 		shape := "box"
 		switch n.Kind {
@@ -181,6 +222,17 @@ func RenderDOT(m *manifest.ApplicationManifest, graphID string, proj *engine.Run
 			lbl += fmt.Sprintf(" x%d (#%d..#%d)", stats[0], stats[1], stats[2])
 		}
 		fmt.Fprintf(&b, "    %s -> %s [label=%q];\n", fromID, toID, lbl)
+	}
+	for _, col := range g.Collections {
+		selID := sanitizeID(col.Selector)
+		itemID := sanitizeID(col.Item)
+		joinID := sanitizeID(col.Join)
+		fmt.Fprintf(&b, "    %s -> %s [label=%q];\n", selID, itemID, fmt.Sprintf("collection:%s (max=%d)", col.CollectionID, col.MaxItems))
+		fmt.Fprintf(&b, "    %s -> %s [label=%q];\n", itemID, joinID, "join:"+col.CollectionID)
+	}
+	if terminalFailureCode != "" && proj != nil && proj.Terminal != nil && proj.Terminal.Failure != nil {
+		failID := sanitizeID(g.GraphID + "#terminal_failure")
+		fmt.Fprintf(&b, "    %s [shape=octagon, label=%q];\n", failID, fmt.Sprintf("TERMINAL %s\n%s", proj.Status, terminalFailureCode))
 	}
 	b.WriteString("  }\n")
 	b.WriteString("}\n")
@@ -214,7 +266,7 @@ func buildOverlayMap(g manifest.GraphRecord, proj *engine.RunProjection) map[str
 	}
 	activeNodes := append([]string(nil), proj.Current.ActiveNodeIDs...)
 	sort.Strings(activeNodes)
-	return map[string]any{
+	out := map[string]any{
 		"run_id":          proj.RunID,
 		"run_status":      proj.Status,
 		"as_of_sequence":  proj.ObservedThroughSequence,
@@ -222,6 +274,10 @@ func buildOverlayMap(g manifest.GraphRecord, proj *engine.RunProjection) map[str
 		"node_statuses":   nodeStatuses,
 		"edge_traversals": edgeStats,
 	}
+	if proj.Terminal != nil && proj.Terminal.Failure != nil {
+		out["terminal_failure"] = proj.Terminal.Failure
+	}
+	return out
 }
 
 func sanitizeID(id string) string {

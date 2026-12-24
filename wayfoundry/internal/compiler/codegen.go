@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/format"
@@ -81,16 +82,27 @@ func WriteGenerated(repoRoot string, unit *CompiledUnit) error {
 
 // Check compiles in memory and compares committed internal/wayfoundrygen files for staleness (WF-GENERATOR-006, WF-CONFORMANCE-007).
 func Check(opts CompileOptions) (*CompiledUnit, []string, error) {
-	unit, err := Compile(opts)
-	if err != nil {
-		return nil, nil, err
-	}
 	absRoot, err := filepath.Abs(opts.RepoRoot)
 	if err != nil {
 		return nil, nil, err
 	}
 	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
 		absRoot = resolved
+	}
+	// Preserve committed release build_id metadata (WF-RECOVERY-008) when caller did not explicitly pass --build-id.
+	if opts.BuildID == "" {
+		if raw, rerr := os.ReadFile(filepath.Join(absRoot, "internal", "wayfoundrygen", "manifest.gen.json")); rerr == nil {
+			var header struct {
+				BuildID string `json:"build_id"`
+			}
+			if json.Unmarshal(raw, &header) == nil && header.BuildID != "" {
+				opts.BuildID = header.BuildID
+			}
+		}
+	}
+	unit, err := Compile(opts)
+	if err != nil {
+		return nil, nil, err
 	}
 	var stale []string
 	// Verify every generated file exists and is byte-identical
@@ -132,24 +144,77 @@ func Check(opts CompileOptions) (*CompiledUnit, []string, error) {
 // BootstrapBindings writes minimal binding.gen.go packages for discovered graphs & tools
 // before full compilation so first-time compilation of a new repo resolves imports cleanly.
 func BootstrapBindings(repoRoot string) error {
+	_, err := BootstrapBindingsWithRollback(repoRoot)
+	return err
+}
+
+// BootstrapBindingsWithRollback writes minimal binding.gen.go packages so packages.Load can
+// resolve imports during compile, and returns a rollback function that restores any prior files
+// and removes newly created bindings/directories if compilation subsequently fails.
+func BootstrapBindingsWithRollback(repoRoot string) (func(), error) {
+	noop := func() {}
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
-		return err
+		return noop, err
 	}
 	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
 		absRoot = resolved
 	}
 	modPath, err := readGoModModulePath(filepath.Join(absRoot, "go.mod"))
 	if err != nil {
-		return err
+		return noop, err
 	}
-	cfg, err := config.Load(config.LoadOptions{RepoRoot: absRoot})
+	cfg, err := config.Load(config.LoadOptions{RepoRoot: absRoot, BaseOnly: true})
 	if err != nil {
-		return err
+		return noop, err
 	}
-	c := &compilerState{absRoot: absRoot, modPath: modPath, cfg: cfg}
+	c := &compilerState{absRoot: absRoot, modPath: modPath, cfg: cfg, baseCfg: cfg}
 	if err := c.discover(); err != nil {
-		return err
+		return noop, err
+	}
+	type savedFile struct {
+		path    string
+		existed bool
+		data    []byte
+	}
+	var saved []savedFile
+	genRoot := filepath.Join(absRoot, "internal", "wayfoundrygen")
+	writeTracked := func(dst string, src []byte) error {
+		prev, rerr := os.ReadFile(dst)
+		existed := rerr == nil
+		if existed && bytes.Equal(prev, src) {
+			return nil
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(dst, src, 0o644); err != nil {
+			return err
+		}
+		saved = append(saved, savedFile{path: dst, existed: existed, data: prev})
+		return nil
+	}
+	rollback := func() {
+		for i := len(saved) - 1; i >= 0; i-- {
+			sf := saved[i]
+			if sf.existed {
+				_ = os.WriteFile(sf.path, sf.data, 0o644)
+			} else {
+				_ = os.Remove(sf.path)
+				dir := filepath.Dir(sf.path)
+				for strings.HasPrefix(dir, genRoot) {
+					entries, err := os.ReadDir(dir)
+					if err != nil || len(entries) > 0 {
+						break
+					}
+					_ = os.Remove(dir)
+					if dir == genRoot {
+						break
+					}
+					dir = filepath.Dir(dir)
+				}
+			}
+		}
 	}
 	for _, dg := range c.discGraphs {
 		pkgName := strings.ReplaceAll(dg.name, "_", "")
@@ -158,14 +223,13 @@ func BootstrapBindings(repoRoot string) error {
 		extraTypes, extraConsts := discoverContractExports(dg.absDir, dg.major)
 		src, err := renderGraphBinding(pkgName, implImport, dg.graphID, dg.major, extraTypes, extraConsts)
 		if err != nil {
-			return err
+			rollback()
+			return noop, err
 		}
 		dst := filepath.Join(absRoot, filepath.FromSlash(bindingRel))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dst, src, 0o644); err != nil {
-			return err
+		if err := writeTracked(dst, src); err != nil {
+			rollback()
+			return noop, err
 		}
 	}
 	for _, dt := range c.discTools {
@@ -175,17 +239,16 @@ func BootstrapBindings(repoRoot string) error {
 		extraTypes, extraConsts := discoverContractExports(dt.absDir, dt.major)
 		src, err := renderToolBinding(pkgName, implImport, dt.toolID, dt.major, extraTypes, extraConsts)
 		if err != nil {
-			return err
+			rollback()
+			return noop, err
 		}
 		dst := filepath.Join(absRoot, filepath.FromSlash(bindingRel))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dst, src, 0o644); err != nil {
-			return err
+		if err := writeTracked(dst, src); err != nil {
+			rollback()
+			return noop, err
 		}
 	}
-	return nil
+	return rollback, nil
 }
 
 // discoverContractExports parses contract.go (AST-only) to find supporting exported types and

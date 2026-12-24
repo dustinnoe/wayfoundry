@@ -219,9 +219,10 @@ Every regular step receives a `flow.NodeContext` and the current `State`, and re
 
 ## 6. Compiling and Visualizing Your Graph
 
-Now run the compiler against your application:
+First resolve Go module dependencies once inside `./my-workflow`, then run the static compiler:
 
 ```powershell
+go -C ./my-workflow mod tidy
 .\wayfoundry compile --repo ./my-workflow
 ```
 

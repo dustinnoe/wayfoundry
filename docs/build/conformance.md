@@ -64,6 +64,21 @@ wayfoundry check --release
 wayfoundry conformance
 ```
 
+For deterministic unit tests in `graph_test.go` and `tool_test.go`, use `github.com/dustinnoe/wayfoundry/wayfoundry/flowtest`:
+
+```go
+// Unit-test a graph step with deterministic clock, tool stubs, and artifacts:
+ctx := flowtest.NewNodeContext(
+	flowtest.WithFixedClock(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)),
+	flowtest.WithToolStub(mytool.V1, func(in mytool.Input) tool.Outcome[mytool.Output] {
+		return tool.OK(mytool.Output{Result: in.Query})
+	}),
+)
+
+// Unit-test an adapter-backed tool directly with a fake adapter:
+tctx := flowtest.NewToolContext(flowtest.WithAdapter(&fakeAdapter{}))
+```
+
 `wayfoundry check --release` runs a strict release gate:
 
 - Compiles your application statically offline and confirms zero errors (promoting semantic warnings to blocking errors in release mode).

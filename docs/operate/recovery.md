@@ -122,7 +122,7 @@ Wayfoundry acquires an exclusive **owner epoch** (a monotonically increasing tur
 
 ### 5.1 Pinned Definitions on Resume (`pinned_definition`)
 
-Every `L2` run pins the `definition_digest` and `configuration_digest` it started with. If you edit `graph.go`, rename a node, or change contracts while a run is paused in `waiting_approval` or `suspended`, calling `wayfoundry resume <RUN_ID>` refuses to resume against mismatched code (exit code `4`) unless an explicit compatible migration path is present.
+Every `L2` run pins the per-graph `graph_definition_digest` and `graph_configuration_digest` it started with. Cosmetic edits (comments, whitespace, Go doc comments) and side-by-side major versions (`wayfoundry generate graph ... --major 2`) keep existing `v1` digests stable so paused `v1` runs resume cleanly. If you make a breaking edit to `graph.go`, contracts, or `limits` on an active graph while a run is paused in `waiting_approval` or `suspended`, `wayfoundry resume <RUN_ID>` refuses to resume against mismatched code (exit code `4`, `INCOMPATIBLE_DEFINITION`). Note that terminal runs (`succeeded`, `empty`, `failed`, `cancelled`, `partially_completed`, `outcome_unknown`) are immutable and cannot be resumed — fix the bug and start a new run instead (`outage_policy: suspend` enables checkpoint resume across recoverable dependency/model outages). See [Upgrading in Production](upgrading-in-production.md) for a step-by-step rollout checklist.
 
 ### 5.2 Honest `L1` Behavior
 
@@ -136,7 +136,7 @@ In `L1` mode, checkpointing is fixed to `none` and resume policy is `restart_onl
 - **Incompatible code or config change:** Resume rejects the digest mismatch cleanly instead of loading old state into incompatible Go structs.
 - **Corrupt or missing disk files:** Startup verifies the SQLite schema, WAL integrity, artifact directory, `last_event_id`, and `snapshot_digest`, halting cleanly before scheduling work if damage is detected.
 - **Stale worker process:** Fenced by owner epoch before any stale write or late adapter response can overwrite committed history.
-- **Expired wall-clock deadline:** Remember that absolute run deadlines continue ticking while a run is paused in `waiting_approval` or suspended during downtime (`WF-RECOVERY-012`). Ensure `limits.wall_clock` exceeds your approval validity window (the compiler warns when `approval.validity > limits.wall_clock`). In deterministic tests using `--fixed-clock` on `wayfoundry run`, pass the matching `--fixed-clock` to `wayfoundry approvals approve|reject` and `wayfoundry resume` as well.
+- **Expired wall-clock deadline:** Remember that absolute run deadlines continue ticking while a run is paused in `waiting_approval` or suspended during downtime (`WF-RECOVERY-012`). Ensure `limits.wall_clock` exceeds your approval validity window (the compiler warns on human approval rules when `approval.validity > limits.wall_clock`). Note that `wayfoundry run --wait` exits with code `6` whenever a run finishes in a non-success status or pauses in `suspended` (while `waiting_approval` exits `0`). In deterministic tests using `--fixed-clock` on `wayfoundry run`, pass the matching `--fixed-clock` to `wayfoundry approvals approve|reject`, `wayfoundry resume`, and `wayfoundry cancel` as well.
 
 ---
 

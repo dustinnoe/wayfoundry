@@ -57,8 +57,8 @@ type Input struct {
 
 type State struct {
 	Input
-	CreatedIssueID string    `json:"created_issue_id" validate:"max=64"`
-	CreatedAt      time.Time `json:"created_at"`
+	CreatedIssueID string     `json:"created_issue_id" validate:"max=64"`
+	CreatedAt      *time.Time `json:"created_at,omitempty"`
 }
 
 type Output struct {
@@ -68,13 +68,14 @@ type Output struct {
 
 ### 2.1 Built-In Contract Conveniences
 
-- **Embed `Input` in `State`:** Writing `type State struct { Input; ... }` lets Wayfoundry automatically initialize `State` from `Input` without a custom `flow.Init(...)` function, provided every additional required `State` field is zero-valid under its JSON Schema (nil slices/maps canonically encode as `[]`/`{}`; non-zero-valid fields such as `artifact.Ref`, enums, `UUID`/`URI`/`Decimal`, or `validate:"required"` must either be optional pointers like `*artifact.Ref` with `json:"...,omitempty"` or initialized via `flow.Init(InitState)` where `func InitState(ctx flow.NodeContext, in Input) (State, error)`).
+- **Embed `Input` in `State`:** Writing `type State struct { Input; ... }` lets Wayfoundry automatically initialize `State` from `Input` without a custom `flow.Init(...)` function, provided every additional required `State` field is zero-valid under its JSON Schema (nil slices/maps canonically encode as `[]`/`{}`; non-zero-valid fields such as `time.Time`, `artifact.Ref`, enums, `UUID`/`URI`/`Decimal`, or `validate:"required"` must either be optional pointers like `*time.Time` / `*artifact.Ref` with `json:"...,omitempty"` or initialized via `flow.Init(InitState)` where `func InitState(ctx flow.NodeContext, in Input) (State, error)`).
 - **Everyday Go types:** `string`, `bool`, `int`, `uint`, `int64`, `float64`, `time.Time`, `time.Duration`, structs, pointers, slices, and string-keyed maps all compile cleanly. (`uint64` is rejected by `WF-FILE-008` due to I-JSON 53-bit safe-integer bounds; store `ctx.RandomUint64` draws in `int64`/`int` within safe bounds.)
+- **Required JSON keys vs. `validate:"required"`:** Every non-pointer struct field (including `bool`, `int`, `string`, slices, and maps) is a required JSON property key in the compiled schema; `validate:"required"` additionally forbids an empty value (`""`, `[]`, `{}`).
 - **Supported `validate:` struct-tag directives:**
   - Strings: `required`, `min=N`, `max=N` (default `4096`), `resource_name`
   - Slices & maps: `required`, `min=N`, `max=N` (default `256`)
   - Integers & floats: `gte=N`, `lte=N` (do **not** use `min`/`max` on numbers — those apply to string/collection lengths)
-  - Optional fields: use `*T` or `wayfoundry.Option[T]` with `json:"field,omitempty"` (`WF-CONTRACT-005` forbids `,omitempty` on non-pointer value fields)
+  - Optional fields: use `*T` or `wayfoundry.Option[T]` (`wayfoundry.Some(v)`, `wayfoundry.None[T]()`, `opt.Value()`) with `json:"field,omitempty"`. `WF-CONTRACT-005` forbids `,omitempty` on bare value fields (`bool`, `int`, `string`), and strict contract validation allows omitting optional keys while rejecting explicit JSON `null`.
 - **Plain Go comments:** Doc comments on structs and fields appear in the generated manifest for human readers without altering `definition_digest`.
 
 ---
@@ -155,35 +156,81 @@ var Graph = flow.ContextGraph[Input, State, Output](
 )
 ```
 
-Notice that `flow.Parallel` automatically generates the fork edges (`PrepareSearch -> SearchCode`, `PrepareSearch -> SearchDocs`) and join edges (`SearchCode -> MergeEvidence`, `SearchDocs -> MergeEvidence`) — you do not duplicate them in `flow.Edges`.
+Notice that `flow.Parallel` automatically generates the fork edges (`PrepareSearch -> SearchCode`, `PrepareSearch -> SearchDocs`) and join edges (`SearchCode -> MergeEvidence`, `SearchDocs -> MergeEvidence`) — you do not duplicate them in `flow.Edges`. Each parallel branch is either a single node or a `flow.Call(...)` child graph (for multi-step parallel branches, extract a child graph and invoke it with `flow.Call`).
+
+```go
+func MergeEvidence(_ flow.NodeContext, branches flow.Branches[State]) (State, error) {
+	state := branches.Base()
+	for i := 0; i < branches.Len(); i++ {
+		br := branches.At(i)
+		if br.Status() != flow.BranchSucceeded {
+			if fail, ok := br.Failure(); ok {
+				state.Warnings = append(state.Warnings, br.Key()+": "+fail.Message)
+			}
+			continue
+		}
+		if bs, ok := br.State(); ok {
+			state.Snippets = append(state.Snippets, bs.Snippets...)
+		}
+	}
+	return state, nil
+}
+```
 
 - Each branch runs on its own snapshot of `State` so branches never race.
-- `MergeEvidence` has signature `func(flow.NodeContext, flow.Branches[State]) (State, error)` and receives the base state (`branches.Base()`) plus each settled branch in exact declared order (`branches.Len()`, `branches.At(i)` with `Ordinal()`, `Key()`, `Status()`, `State()`, `Failure()`, `Err()`), regardless of completion timing. Use `.OnBranchOutcomes("succeeded", "failed")` on `flow.Parallel(...)` if the join should handle non-succeeded branches.
+- `branches.At(i)` yields settled branches in exact declaration order (`Ordinal()`, `Key()`, `Status()`, `State() (State, bool)`, `Failure() (tool.Failure, bool)`, `Err()`) regardless of completion timing.
+- By default, only `succeeded` branches enter `Join`; non-success branch outcomes (`failed`, `partially_completed`, `outcome_unknown`) propagate automatically unless you opt in with `.OnBranchOutcomes("succeeded", "failed")` on `flow.Parallel(...)`. Add `.IndependentEffects()` when parallel branches invoke mutating tools on disjoint resource scopes.
+- Default application concurrency is `4` (`limits.concurrency`). Raise `limits.concurrency` in `config/application.yaml` (up to `64`) when fanning out across 5 or more branches simultaneously.
 - In `L2` mode, each branch's result is saved individually — if `SearchCode` finishes and the process crashes while `SearchDocs` is running, recovery does not re-run `SearchCode`.
 
 ### 3.5 Fan-Out Over Lists with `flow.Collection`
 
-To process a bounded slice of items in parallel:
+To process a bounded slice of items in parallel, pass `[State, Item]` type parameters to `flow.Collection[State, Item]` and connect `SelectItems` and `MergeItems` in `flow.Edges`:
 
 ```go
-flow.Collection("process_items", SelectItems, ItemKey, HandleItem).
-	Max(256).
-	Join(MergeItems)
+var Graph = flow.ContextGraph[Input, State, Output](
+	flow.Uses(scanhost.V1),
+	flow.Edges(
+		flow.StartAt(SelectHosts),
+		flow.Edge(MergeHostFindings, flow.Finish(PresentFindings)),
+	),
+	flow.Collection[State, HostTarget]("scan_hosts", SelectHosts, HostKey, ScanHost).
+		Max(64).
+		Join(MergeHostFindings),
+)
+
+func SelectHosts(_ flow.NodeContext, st State) ([]HostTarget, error) { return st.Hosts, nil }
+func HostKey(h HostTarget) string                                    { return h.HostID }
+func ScanHost(ctx flow.ItemContext[HostTarget], st State) (State, error) {
+	// Access item via ctx.Item(), ctx.Key(), ctx.Index()
+	return st, nil
+}
+func MergeHostFindings(_ flow.NodeContext, br flow.Branches[State]) (State, error) {
+	return br.Base(), nil
+}
 ```
 
-- `SelectItems` extracts the slice from `State`.
-- `ItemKey` returns a stable, unique string key per item (so checkpoints and events stay deterministic across retries).
-- `.Max(N)` enforces a finite upper bound on the collection size.
+- `SelectItems` extracts the slice from `State`; `ItemKey` returns a stable, unique non-empty string key per item so checkpoints and events stay deterministic across retries.
+- `.Max(N)` enforces a finite upper bound (up to `256`) on the collection size.
 
 ### 3.6 Bounded Cycles with `flow.Loop`
 
-Every cycle in `flow.Edges` passes through a declared `flow.Loop` header with a finite `MaxVisits` bound:
+Every cycle in `flow.Edges` passes through a declared `flow.Loop` header (an ordinary node, `flow.Router`, or `flow.Call` node — never `flow.Finish`) with a finite `MaxVisits` bound (`1..256`):
 
 ```go
-flow.Loop("refine_answer").Header(EvaluateDraft).MaxVisits(5)
+var Graph = flow.Task[Input, State, Output](
+	flow.Edges(
+		flow.StartAt(EvaluateDraft),
+		flow.Edge(EvaluateDraft, flow.Router(DecideNext)),
+		flow.Edge(DecideNext, flow.Finish(PresentFinal)).Route("pass"),
+		flow.Edge(DecideNext, RefineDraft).Default(),
+		flow.Edge(RefineDraft, EvaluateDraft),
+	),
+	flow.Loop("refine_answer").Header(EvaluateDraft).MaxVisits(5),
+)
 ```
 
-If a feedback arrow loops back to `EvaluateDraft` without a `flow.Loop` declaration, `wayfoundry compile` rejects the graph statically.
+If a feedback arrow loops back to `EvaluateDraft` without a `flow.Loop` declaration, `wayfoundry compile` rejects the graph statically (`WF-FLOW-006`). Exceeding `MaxVisits` at runtime terminates the run cleanly with `budget_exhausted` (`LOOP_MAX_VISITS_EXCEEDED`, exit code `6`); route to a `Finish` node in `DecideNext` when you want a graceful best-effort exit on the final iteration.
 
 ### 3.7 Explicit Human Approval Gates with `flow.Approve`
 
@@ -264,9 +311,17 @@ if err != nil {
 	return state, err
 }
 state.SummaryRef = &ref
+
+// In a subsequent regular step (not flow.Finish), read and verify the committed artifact:
+loaded, err := artifact.ReadJSON[SummaryPayload](ctx, *state.SummaryRef)
+if err != nil {
+	return state, err
+}
 ```
 
-`artifact.CommitJSON` and `artifact.CommitBytes` write, flush, hash (SHA-256), and commit the complete file *before* returning a lightweight `ArtifactRef` to store in `State`. `artifact.ReadJSON` and `artifact.ReadBytes` re-verify both the SHA-256 digest and byte size on every read.
+Four sensitivity classifications are supported: `artifact.Public`, `artifact.Internal`, `artifact.Confidential`, and `artifact.Restricted` (downloading `Restricted` bytes via CLI requires an authorized `--principal` and `--principal-class`).
+
+`artifact.CommitJSON` and `artifact.CommitBytes` write, flush, hash (SHA-256), and commit the complete file *before* returning a lightweight `artifact.Ref` to store in `State`. `artifact.ReadJSON[T]` and `artifact.ReadBytes(ctx, ref, maxBytes)` re-verify both the SHA-256 digest and byte size on every read. Artifact reads and commits are only permitted in ordinary step nodes — `flow.Finish`, `flow.Router`, `flow.Join`, and `flow.Init` handlers are pure (`WF-AUTHOR-017`).
 
 ### 5.2 Replay-Safe Time and Randomness
 

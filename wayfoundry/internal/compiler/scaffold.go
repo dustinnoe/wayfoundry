@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry"
@@ -42,6 +43,9 @@ func ScaffoldNewAppWithVersion(appID, targetDir, modulePath, wfVersion string, p
 	}
 	if modulePath == "" {
 		modulePath = appID
+	}
+	if err := module.CheckPath(modulePath); err != nil {
+		return nil, fmt.Errorf("WF-GO-001: invalid Go module path %q: %w", modulePath, err)
 	}
 	modVer := "v0.0.0"
 	if semver.IsValid(wfVersion) {
