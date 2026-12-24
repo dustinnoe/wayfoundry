@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,59 @@ const MaxResponseBodyBytes = 4 * 1024 * 1024
 
 // MaxErrorMessageBytes truncates raw provider error strings before returning SafeMessage.
 const MaxErrorMessageBytes = 512
+
+// MaxParsedRetryAfter caps parsed Retry-After durations to prevent overflow on malformed headers.
+const MaxParsedRetryAfter = 24 * time.Hour
+
+// ParseRetryAfter parses an RFC 9110 Retry-After header value (delta-seconds or HTTP-date).
+// Returns 0 if the value is absent, invalid, or non-positive.
+func ParseRetryAfter(headerVal string, now time.Time) time.Duration {
+	s := strings.TrimSpace(headerVal)
+	if s == "" {
+		return 0
+	}
+	if secs, err := strconv.ParseInt(s, 10, 64); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		maxSecs := int64(MaxParsedRetryAfter / time.Second)
+		if secs > maxSecs {
+			return MaxParsedRetryAfter
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if t, err := http.ParseTime(s); err == nil {
+		d := t.Sub(now)
+		if d <= 0 {
+			return 0
+		}
+		if d > MaxParsedRetryAfter {
+			return MaxParsedRetryAfter
+		}
+		return d
+	}
+	return 0
+}
+
+// ParseRetryAfterHeaders inspects standard Retry-After (and fallback retry-after-ms) HTTP headers.
+func ParseRetryAfterHeaders(h http.Header, now time.Time) time.Duration {
+	if h == nil {
+		return 0
+	}
+	if d := ParseRetryAfter(h.Get("Retry-After"), now); d > 0 {
+		return d
+	}
+	if msStr := strings.TrimSpace(h.Get("retry-after-ms")); msStr != "" {
+		if ms, err := strconv.ParseInt(msStr, 10, 64); err == nil && ms > 0 {
+			maxMS := int64(MaxParsedRetryAfter / time.Millisecond)
+			if ms > maxMS {
+				return MaxParsedRetryAfter
+			}
+			return time.Duration(ms) * time.Millisecond
+		}
+	}
+	return 0
+}
 
 // NewClient constructs an *http.Client honoring an optional WayFoundry duration string.
 func NewClient(timeoutStr string) (*http.Client, error) {
@@ -91,6 +145,11 @@ func MapTransportError(ctx context.Context, providerName string, err error, secr
 
 // MapHTTPStatusError maps HTTP >=400 status codes into structured model.ProviderError values.
 func MapHTTPStatusError(providerName string, statusCode int, detail, reqID, secret string) *model.ProviderError {
+	return MapHTTPStatusErrorWithHeaders(providerName, statusCode, nil, detail, reqID, secret)
+}
+
+// MapHTTPStatusErrorWithHeaders maps HTTP >=400 status codes and Retry-After headers into model.ProviderError values.
+func MapHTTPStatusErrorWithHeaders(providerName string, statusCode int, headers http.Header, detail, reqID, secret string) *model.ProviderError {
 	kind := model.ErrUnavailable
 	retryable := false
 
@@ -112,6 +171,11 @@ func MapHTTPStatusError(providerName string, statusCode int, detail, reqID, secr
 		retryable = false
 	}
 
+	var retryAfter time.Duration
+	if retryable && headers != nil {
+		retryAfter = ParseRetryAfterHeaders(headers, time.Now().UTC())
+	}
+
 	msg := fmt.Sprintf("%s HTTP %d", providerName, statusCode)
 	if strings.TrimSpace(detail) != "" {
 		msg = fmt.Sprintf("%s HTTP %d: %s", providerName, statusCode, detail)
@@ -120,6 +184,7 @@ func MapHTTPStatusError(providerName string, statusCode int, detail, reqID, secr
 		Kind:              kind,
 		SafeMessage:       ScrubSecret(msg, secret),
 		Retryable:         retryable,
+		RetryAfter:        retryAfter,
 		ProviderRequestID: reqID,
 		Usage:             model.UnavailableUsage(),
 	}

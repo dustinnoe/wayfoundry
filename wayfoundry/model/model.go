@@ -103,6 +103,7 @@ type ProviderError struct {
 	Kind              ProviderErrorKind
 	SafeMessage       string
 	Retryable         bool
+	RetryAfter        time.Duration
 	ProviderRequestID string
 	Usage             Usage
 }

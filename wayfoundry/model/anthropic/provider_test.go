@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
 )
@@ -86,6 +87,7 @@ func TestAnthropicRefusalAndOverload(t *testing.T) {
 	t.Run("overloaded_529_scrubs_key", func(t *testing.T) {
 		secret := "sk-ant-sensitive-999"
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "9")
 			w.WriteHeader(529)
 			_, _ = w.Write([]byte(`{"error":{"type":"overloaded_error","message":"overloaded ` + secret + `"}}`))
 		}))
@@ -95,6 +97,9 @@ func TestAnthropicRefusalAndOverload(t *testing.T) {
 		_, perr := p.Invoke(context.Background(), model.Request{ProviderModel: "claude-sonnet-4-5", Prompt: "hi"})
 		if perr == nil || perr.Kind != model.ErrUnavailable || !perr.Retryable {
 			t.Fatalf("expected retryable ErrUnavailable, got %+v", perr)
+		}
+		if perr.RetryAfter != 9*time.Second {
+			t.Fatalf("expected RetryAfter=9s, got %v", perr.RetryAfter)
 		}
 		if strings.Contains(perr.SafeMessage, secret) {
 			t.Fatalf("secret leaked: %q", perr.SafeMessage)

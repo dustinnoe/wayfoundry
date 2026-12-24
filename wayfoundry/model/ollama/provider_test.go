@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model"
 )
@@ -53,5 +54,20 @@ func TestProviderInvokeStructured(t *testing.T) {
 	}
 	if received["model"] != "ripple-preview:latest" || received["stream"] != false || received["think"] != false {
 		t.Fatalf("unexpected request payload: %+v", received)
+	}
+}
+
+func TestOllamaRetryAfterOn503(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "3")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"server busy"}`))
+	}))
+	defer srv.Close()
+
+	p := New(srv.URL)
+	_, perr := p.Invoke(context.Background(), model.Request{ProviderModel: "llama3", Prompt: "hi"})
+	if perr == nil || perr.Kind != model.ErrUnavailable || !perr.Retryable || perr.RetryAfter != 3*time.Second {
+		t.Fatalf("expected retryable ErrUnavailable with RetryAfter=3s, got %+v", perr)
 	}
 }
