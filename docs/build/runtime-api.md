@@ -34,7 +34,7 @@ Whether you invoke Wayfoundry in-process from Go, via the `wayfoundry` CLI, or t
 
 | Operation | Mutates State? | Purpose |
 | --- | --- | --- |
-| **`StartRun`** | Yes | Validates input, permissions, limits, and build compatibility, then accepts a new run and returns `workflow_id`, `run_id`, and `accepted_sequence`. |
+| **`StartRun`** | Yes | Validates input, permissions, limits, and build compatibility, then accepts a new run and returns `WorkflowID`, `RunID`, and `Status` (fetch full `OutputJSON` and `Failure` via `GetRun(resp.RunID)`). |
 | **`GetRun`** | No | Returns a lightweight current run summary (`status`, digests, counts, terminal outcome). |
 | **`CancelRun`** | Yes | Requests clean cancellation of an active or waiting run (never claiming committed external effects were rolled back). |
 | **`ListReadyApprovals`** | No | Lists pending human approval records visible to the authenticated principal. |
@@ -117,8 +117,23 @@ resp, err := rt.StartRun(ctx, runtime.StartRunRequest{
 	IdempotencyKey: "start-ISSUE-1042",
 	Wait:           true,
 })
-rec, err := rt.GetRun(resp.RunID)        // takes runID only; returns runtime.RunRecord (RunID, Status, OutputJSON, Failure, LastSequence, BudgetUsed)
-events, err := rt.StreamEvents(resp.RunID, 0)
+// StartRunResponse exposes: WorkflowID, RunID, Status.
+rec, err := rt.GetRun(resp.RunID)        // returns runtime.RunRecord (RunID, Status, OutputJSON, Failure, LastSequence, BudgetUsed)
+events, err := rt.StreamEvents(resp.RunID, 0) // returns ([]runtime.EventEnvelope, error)
+pending, err := rt.ListReadyApprovals(resp.RunID) // pass "" to list across all runs
+if len(pending) > 0 {
+	_, err = rt.DecideApproval(ctx, runtime.DecideApprovalRequest{
+		ApprovalID:     pending[0].ApprovalID,
+		Approve:        true,
+		BindingDigest:  pending[0].BindingDigest,
+		IdempotencyKey: "approve-" + pending[0].ApprovalID,
+		Reason:         "Verified",
+		ResumeNow:      true,
+		Principal:      runtime.Principal{PrincipalID: "user:reviewer", PrincipalClass: "approver", AuthenticationMethod: "oidc", Assurance: "high"},
+	})
+}
+// To resume a suspended or approved run explicitly:
+resumed, err := rt.ResumeRun(ctx, resp.RunID) // returns (runtime.RunRecord, error); returns RUN_ALREADY_TERMINAL on terminal runs
 ```
 
 For deterministic tests and custom retry ceilings, `runtime.OpenOptions` also exposes `Clock`, `UUIDs`, `RandomSeed`, `MaxToolRetries` (`*int`, default `2`), and `RetrySleepFn` (`func(context.Context, time.Duration) error` to fast-forward retry backoff in unit tests).

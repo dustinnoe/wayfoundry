@@ -324,15 +324,20 @@ func (n *nodeCtx) recordEventLocked(evID string) {
 }
 
 func (n *nodeCtx) toolAttemptContext(toolID string) (context.Context, time.Time, context.CancelFunc) {
+	now := n.eng.clock.Now().UTC()
 	dl := n.rs.deadline
 	if ms, ok := n.eng.cfg.AdapterTimeoutForTool(toolID); ok {
-		adDL := n.eng.clock.Now().UTC().Add(time.Duration(ms) * time.Millisecond)
+		adDL := now.Add(time.Duration(ms) * time.Millisecond)
 		if dl.IsZero() || adDL.Before(dl) {
 			dl = adDL
 		}
 	}
 	if !dl.IsZero() {
-		ctx, cancel := context.WithDeadline(n.ctx, dl)
+		remaining := dl.Sub(now)
+		if remaining < 0 {
+			remaining = 0
+		}
+		ctx, cancel := context.WithTimeout(n.ctx, remaining)
 		return ctx, dl, cancel
 	}
 	return n.ctx, dl, func() {}
@@ -340,21 +345,23 @@ func (n *nodeCtx) toolAttemptContext(toolID string) (context.Context, time.Time,
 
 // nodeCtx implements flow.NodeContext, tool.Invoker, model.Invoker, artifact.Invoker.
 type nodeCtx struct {
-	ctx             context.Context
-	eng             *Engine
-	rs              *runState
-	graphRec        manifest.GraphRecord
-	nodeRec         manifest.NodeRecord
-	graphInstanceID string
-	nodeAttemptID   string
-	allowTools      bool
-	allowModels     bool
-	allowArtifacts  bool
-	allowClockRand  bool
-	scopeGuard      *concurrentScopeGuard
-	branchOrd       int
-	pausedApproval  *errApprovalPaused
-	crashErr        error
+	ctx              context.Context
+	eng              *Engine
+	rs               *runState
+	graphRec         manifest.GraphRecord
+	nodeRec          manifest.NodeRecord
+	graphInstanceID  string
+	nodeAttemptID    string
+	allowTools       bool
+	allowModels      bool
+	allowArtifacts   bool
+	allowClockRand   bool
+	scopeGuard       *concurrentScopeGuard
+	branchOrd        int
+	pausedApproval   *errApprovalPaused
+	crashErr         error
+	readArtifactIDs  []string
+	readArtifactSeen map[string]bool
 }
 
 func (n *nodeCtx) NodeContextSeal(cap.Seal) {}
@@ -542,6 +549,10 @@ func (n *nodeCtx) CommitArtifactBytes(logicalRole, mediaType, sensitivity string
 	if opIDs == nil {
 		opIDs = []string{}
 	}
+	inputArtIDs := append([]string(nil), n.readArtifactIDs...)
+	if inputArtIDs == nil {
+		inputArtIDs = []string{}
+	}
 	meta := cap.ArtifactRefData{
 		SchemaVersion:             wayfoundry.SpecVersion,
 		ArtifactID:                artID,
@@ -560,7 +571,7 @@ func (n *nodeCtx) CommitArtifactBytes(logicalRole, mediaType, sensitivity string
 		AccessScope: []string{"run:" + n.rs.run.RunID},
 		Provenance: cap.ArtifactProvenance{
 			OperationIDs:     opIDs,
-			InputArtifactIDs: []string{},
+			InputArtifactIDs: inputArtIDs,
 		},
 	}
 	seq, cause := n.nextSeqLocked()
@@ -615,6 +626,15 @@ func (n *nodeCtx) ReadArtifactBytes(ref cap.ArtifactRefData, maxBytes uint64) ([
 			code = "ARTIFACT_DIGEST_MISMATCH"
 		}
 		return nil, &cap.FailureData{Kind: kind, Code: code, Message: err.Error()}
+	}
+	if ref.ArtifactID != "" {
+		if n.readArtifactSeen == nil {
+			n.readArtifactSeen = make(map[string]bool)
+		}
+		if !n.readArtifactSeen[ref.ArtifactID] {
+			n.readArtifactSeen[ref.ArtifactID] = true
+			n.readArtifactIDs = append(n.readArtifactIDs, ref.ArtifactID)
+		}
 	}
 	return data, nil
 }
@@ -951,6 +971,11 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 	// 5. Approval check (WF-TOOL-009, WF-APPROVAL-001..012)
 	appReq := n.eng.cfg.EvaluateApproval(n.rs.run.Principal, n.graphRec.GraphID, toolID, toolRec.Effects, scopes)
 	var approvalUsed bool
+	var waiverRuleID string
+	if appReq.Waived && appReq.MatchedRuleID != "" {
+		waiverRuleID = appReq.MatchedRuleID
+		op.WaiverRuleID = waiverRuleID
+	}
 	if appReq.Required {
 		if op.ApprovalID != nil {
 			apRec, err := n.eng.store.GetApproval(*op.ApprovalID)
@@ -1260,9 +1285,6 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 	maxRetries := 0
 	if !isPure && (toolRec.RetryPolicy == "safe_retry" || toolRec.RetryPolicy == "idempotency_key" || toolRec.RetryPolicy == "reconcile") {
 		maxRetries = n.eng.maxToolRetries
-		if int64(maxRetries) > n.rs.run.Limits.Retries {
-			maxRetries = int(n.rs.run.Limits.Retries)
-		}
 		if maxRetries < 0 {
 			maxRetries = 0
 		}
@@ -1305,6 +1327,12 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			}
 			if approvalUsed {
 				startData["approval"] = "approved"
+			} else if waiverRuleID != "" {
+				startData["approval"] = "waived"
+				startData["waiver_rule_id"] = waiverRuleID
+				if n.eng.cfg != nil && n.eng.cfg.PolicyDigest != "" {
+					startData["policy_digest"] = n.eng.cfg.PolicyDigest
+				}
 			}
 			startEvents = append(startEvents, store.EventEnvelope{
 				SchemaVersion: wayfoundry.SpecVersion,
@@ -1452,13 +1480,13 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			outcome.Failure.Message, _ = canon.RedactString(outcome.Failure.Message)
 		}
 
-		// Decide whether to retry (WF-EFFECT-011..012)
-		canRetry := outcome.Status == "failed" &&
+		// Decide whether to retry (WF-EFFECT-011..012, WF-LIMIT-002)
+		retryEligible := outcome.Status == "failed" &&
 			outcome.Failure != nil &&
 			(outcome.Failure.Retryable || reconciledAbsent) &&
 			retryIdx < maxRetries &&
-			toolRec.RetryPolicy != "never_auto_retry" &&
-			n.hasRetryBudget()
+			toolRec.RetryPolicy != "never_auto_retry"
+		canRetry := retryEligible && n.hasRetryBudget()
 
 		if canRetry {
 			if sleepErr := n.scheduleAndWaitRetry(op.OperationID, toolID, uint32(retryIdx+1), outcome.Failure); sleepErr != nil {
@@ -1480,6 +1508,22 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 				nextOpStatus = "reconciling"
 			}
 			return n.suspendForOutage(&op, nextOpStatus, outcome.Failure)
+		}
+
+		// Per WF-LIMIT-002, when run-level limits.retries (> 0) cuts off a retryable failure before MaxToolRetries,
+		// surface budget_exhausted (RETRIES_EXHAUSTED) preserving the underlying failure as cause.
+		if retryEligible && n.rs.run.Limits.Retries > 0 && !n.hasRetryBudget() {
+			causeCopy := *outcome.Failure
+			outcome = cap.ToolOutcomeData{
+				Status: "failed",
+				Failure: &cap.FailureData{
+					Kind:      "budget_exhausted",
+					Code:      "RETRIES_EXHAUSTED",
+					Message:   fmt.Sprintf("run retry budget exhausted (%d/%d) before tool %s could retry", n.rs.run.BudgetUsed.RetriesUsed, n.rs.run.Limits.Retries, toolID),
+					Retryable: false,
+					Cause:     &causeCopy,
+				},
+			}
 		}
 
 		// Persist terminal operation outcome & ToolOutcomeRecord

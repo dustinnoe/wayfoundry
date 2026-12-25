@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,10 +13,12 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -66,7 +70,7 @@ func cmdRun(args []string) int {
 	repo := fs.String("repo", ".", "Repository root")
 	inputPath := fs.String("input", "", "Path to JSON input file (or '-' for stdin)")
 	env := fs.String("environment", "", "Target environment (default: development)")
-	wait := fs.Bool("wait", false, "Wait for terminal status before exiting (WF-CLI-006)")
+	wait := fs.Bool("wait", false, "Wait for terminal status before exiting; when omitted on L2, the run stays queued until resumed via 'wayfoundry resume' (WF-CLI-006)")
 	events := fs.Bool("events", false, "Include the canonical event stream when --wait is set")
 	fixedClock := fs.String("fixed-clock", "", "Optional fixed RFC3339 UTC clock for deterministic runs (e.g. 2026-01-01T00:00:00Z)")
 	deterministicIDs := fs.Bool("deterministic-ids", false, "Force counter-based deterministic UUIDv7 IDs with --fixed-clock on L2/L3 stores (default true on L1, random on L2/L3)")
@@ -76,7 +80,7 @@ func cmdRun(args []string) int {
 	principalID := fs.String("principal", "user:local", "Authenticated principal ID")
 	principalClass := fs.String("principal-class", "operator", "Authenticated principal class")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--acknowledge-l1-data-loss] [--idempotency-key KEY]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--acknowledge-l1-data-loss] [--idempotency-key KEY]")
 		fs.PrintDefaults()
 	}
 
@@ -202,6 +206,12 @@ func cmdApprovalDecide(sub string, args []string) int {
 		key = fmt.Sprintf("cli-%s-%s", sub, approvalID)
 	}
 
+	// When --resume is false, record the approval decision directly in-process via SkipRegistryCheck
+	// so applications with custom Go tool adapters can approve/reject via CLI without compiling a runner.
+	if !*resume {
+		return decideApprovalInProcess(absRepo, *env, approvalID, approve, *bindingDigest, key, *reason, *principalID, *principalClass, *fixedClock)
+	}
+
 	return executeViaTempRunner(absRepo, *env, "", runEnvelopeConfig{
 		Action:         "decide_approval",
 		RepoRoot:       absRepo,
@@ -217,6 +227,135 @@ func cmdApprovalDecide(sub string, args []string) int {
 		PrincipalID:    *principalID,
 		PrincipalClass: *principalClass,
 	})
+}
+
+func decideApprovalInProcess(absRepo, env, approvalID string, approve bool, bindingDigest, idempKey, reason, principalID, principalClass, fixedClock string) int {
+	if resolved, err := filepath.EvalSymlinks(absRepo); err == nil {
+		absRepo = resolved
+	}
+	var clk engine.Clock
+	if fixedClock != "" {
+		t, perr := time.Parse(time.RFC3339Nano, fixedClock)
+		if perr != nil {
+			fmt.Fprintf(os.Stderr, "invalid --fixed-clock %q (expected RFC3339 UTC timestamp): %v\n", fixedClock, perr)
+			return ExitValidation
+		}
+		clk = cliFixedClock{t: t.UTC()}
+	}
+	cfg, err := config.Load(config.LoadOptions{
+		RepoRoot:     absRepo,
+		Environment:  env,
+		IsProduction: env == "production",
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return ExitValidation
+	}
+	if cfg.Durability == "L1" || cfg.Storage == nil {
+		fmt.Fprintln(os.Stderr, "L1 store is process-local and cannot decide approvals out-of-process")
+		return ExitValidation
+	}
+	manifestPath := filepath.Join(absRepo, "internal", "wayfoundrygen", "manifest.gen.json")
+	manifestRaw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "compiled manifest not found at %s; run \"wayfoundry compile\" first\n", filepath.Join("internal", "wayfoundrygen", "manifest.gen.json"))
+		return ExitCompatibility
+	}
+	m, err := manifest.ParseAndValidate(manifestRaw)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid compiled manifest: %v\n", err)
+		return ExitCompatibility
+	}
+	var st store.Store
+	if cfg.Durability == "L3" || cfg.Storage.Metadata.Kind == "postgres" {
+		dsn, serr := providers.ResolveSecret(cfg.Storage.Metadata.DSNSecret)
+		if serr != nil {
+			fmt.Fprintf(os.Stderr, "resolve postgres dsn_secret: %v\n", serr)
+			return ExitValidation
+		}
+		artRoot := ""
+		if cfg.Storage.Artifacts.Kind == "filesystem" && cfg.Storage.Artifacts.Root != "" {
+			artRoot = filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		}
+		st, err = store.OpenPostgres(context.Background(), store.PostgresOptions{
+			DSN:          dsn,
+			Schema:       cfg.Storage.Metadata.Schema,
+			ArtifactKind: cfg.Storage.Artifacts.Kind,
+			ArtifactRoot: artRoot,
+			MaxOpenConns: int32(cfg.Storage.Metadata.MaxOpenConns),
+		})
+	} else {
+		dbPath := filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Metadata.Path))
+		if _, statErr := os.Stat(dbPath); errors.Is(statErr, os.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "APPROVAL_NOT_FOUND (not_found): approval %q not found\n", approvalID)
+			return ExitValidation
+		}
+		artRoot := filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Artifacts.Root))
+		st, err = store.OpenSQLite(dbPath, artRoot, false)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitCodeForStoreError(err)
+	}
+	defer st.Close()
+
+	eng, err := engine.New(engine.Options{
+		Config:            cfg,
+		Manifest:          m,
+		Registry:          generated.Registry{DefinitionDigest: m.DefinitionDigest},
+		Store:             st,
+		Clock:             clk,
+		SkipRegistryCheck: true,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitCodeForStoreError(err)
+	}
+	digest := bindingDigest
+	if digest == "" {
+		if apps, lerr := st.ListApprovals("", true); lerr == nil {
+			for _, ap := range apps {
+				if ap.ApprovalID == approvalID {
+					digest = ap.BindingDigest
+					break
+				}
+			}
+		}
+	}
+	ap, derr := eng.DecideApproval(context.Background(), engine.DecideApprovalRequest{
+		ApprovalID:     approvalID,
+		Approve:        approve,
+		BindingDigest:  digest,
+		IdempotencyKey: idempKey,
+		Reason:         reason,
+		ResumeNow:      false,
+		Principal: config.Principal{
+			PrincipalID:          principalID,
+			PrincipalClass:       principalClass,
+			AuthenticationMethod: "local",
+			Assurance:            "substantial",
+		},
+	})
+	if derr != nil {
+		fmt.Fprintln(os.Stderr, derr)
+		var pe *engine.PublicError
+		if errors.As(derr, &pe) {
+			switch pe.Failure.Kind {
+			case "validation", "conflict", "not_found":
+				return ExitValidation
+			case "authentication", "authorization", "approval_required":
+				return ExitAuthorization
+			case "incompatible_definition":
+				return ExitCompatibility
+			case "dependency", "unavailable":
+				return ExitUnavailable
+			default:
+				return ExitRunFailure
+			}
+		}
+		return ExitInternal
+	}
+	return writeJSON(map[string]any{"approval": ap})
 }
 
 func cmdResume(args []string) int {
@@ -290,8 +429,13 @@ func cmdCancel(args []string) int {
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) != 1 {
+	if len(posArgs) == 0 {
 		fmt.Fprintln(os.Stderr, "expected positional argument RUN_ID")
+		fs.Usage()
+		return ExitValidation
+	}
+	if len(posArgs) > 1 {
+		fmt.Fprintf(os.Stderr, "unexpected positional argument %q\n", posArgs[1])
 		fs.Usage()
 		return ExitValidation
 	}
@@ -357,6 +501,10 @@ func cmdCancel(args []string) int {
 		})
 	} else {
 		dbPath := filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Metadata.Path))
+		if _, statErr := os.Stat(dbPath); errors.Is(statErr, os.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", runID)
+			return ExitValidation
+		}
 		artRoot := filepath.Join(absRepo, filepath.FromSlash(cfg.Storage.Artifacts.Root))
 		st, err = store.OpenSQLite(dbPath, artRoot, false)
 	}
@@ -522,6 +670,13 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		fmt.Fprintf(os.Stderr, "WF-PROFILE-005: wayfoundry worker requires an L3 PostgreSQL durability profile (got profile %s)\n", resolvedCfg.Durability)
 		return ExitCompatibility
 	}
+	if envCfg.Action == "resume" && resolvedCfg.Durability == "L2" && resolvedCfg.Storage != nil && resolvedCfg.Storage.Metadata.Kind == "sqlite" {
+		dbPath := filepath.Join(absRepo, filepath.FromSlash(resolvedCfg.Storage.Metadata.Path))
+		if _, statErr := os.Stat(dbPath); errors.Is(statErr, os.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", envCfg.RunID)
+			return ExitValidation
+		}
+	}
 
 	// Verify compiled manifest exists, is fresh (WF-GENERATOR-006), and (when starting a run) contains the requested graph.
 	manifestPath := filepath.Join(absRepo, "internal", "wayfoundrygen", "manifest.gen.json")
@@ -605,53 +760,80 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		return ExitInternal
 	}
 
-	// Create temporary runner inside absRepo so Go's internal/ visibility rule allows importing internal/wayfoundrygen.
-	runnerDir, err := os.MkdirTemp(absRepo, ".wayfoundry-run-*")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return ExitInternal
-	}
-	defer os.RemoveAll(runnerDir)
-
 	runnerSrc := renderTempRunnerSource(modPath, autoProviders)
-	if err := os.WriteFile(filepath.Join(runnerDir, "main.go"), []byte(runnerSrc), 0o600); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return ExitInternal
-	}
-
-	// If target repo has no go.sum and uses local replace directives, supply a temporary go.work
-	// inside runnerDir so transitive dependencies resolve using the replaced local module's go.sum
-	// without modifying the repo.
-	var tempWorkPath string
-	if _, statErr := os.Stat(filepath.Join(absRepo, "go.sum")); errors.Is(statErr, os.ErrNotExist) && len(localReplaces) > 0 {
-		if wp, werr := createTempGoWork(runnerDir, localReplaces); werr == nil {
-			tempWorkPath = wp
-		}
-	}
-
-	relRunner := "./" + filepath.Base(runnerDir)
-	binName := "runner"
+	binExt := ""
 	if runtime.GOOS == "windows" {
-		binName += ".exe"
+		binExt = ".exe"
 	}
-	runnerBin := filepath.Join(runnerDir, binName)
-	buildCmd := exec.Command("go", "build", "-o", runnerBin, relRunner)
-	buildCmd.Dir = absRepo
-	buildEnv := withEnv(os.Environ(), "PWD", absRepo)
-	if tempWorkPath != "" {
-		buildEnv = withEnv(buildEnv, "GOWORK", tempWorkPath)
+
+	var runnerBin string
+	cacheKey := computeRunnerCacheKey(absRepo, runnerSrc)
+	cacheDir := filepath.Join(os.TempDir(), "wayfoundry-runner-cache")
+	cachedBin := ""
+	if cacheKey != "" {
+		cachedBin = filepath.Join(cacheDir, cacheKey+binExt)
+		if info, serr := os.Stat(cachedBin); serr == nil && !info.IsDir() {
+			runnerBin = cachedBin
+		}
 	}
-	buildCmd.Env = buildEnv
-	if buildOut, berr := buildCmd.CombinedOutput(); berr != nil {
-		if len(buildOut) > 0 {
-			_, _ = os.Stderr.Write(buildOut)
-		} else {
-			fmt.Fprintln(os.Stderr, berr)
+
+	if runnerBin == "" {
+		// Create temporary runner inside absRepo so Go's internal/ visibility rule allows importing internal/wayfoundrygen.
+		runnerDir, err := os.MkdirTemp(absRepo, ".wayfoundry-run-*")
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return ExitInternal
 		}
-		if strings.Contains(string(buildOut), "missing go.sum entry") {
-			fmt.Fprintln(os.Stderr, `hint: ensure "github.com/dustinnoe/wayfoundry/wayfoundry/runtime" is imported (e.g. in cmd/<app>/main.go) and run "go mod tidy"`)
+		defer os.RemoveAll(runnerDir)
+
+		if err := os.WriteFile(filepath.Join(runnerDir, "main.go"), []byte(runnerSrc), 0o600); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return ExitInternal
 		}
-		return ExitInternal
+
+		// If target repo has no go.sum and uses local replace directives, supply a temporary go.work
+		// inside runnerDir so transitive dependencies resolve using the replaced local module's go.sum
+		// without modifying the repo.
+		var tempWorkPath string
+		if _, statErr := os.Stat(filepath.Join(absRepo, "go.sum")); errors.Is(statErr, os.ErrNotExist) && len(localReplaces) > 0 {
+			if wp, werr := createTempGoWork(runnerDir, localReplaces); werr == nil {
+				tempWorkPath = wp
+			}
+		}
+
+		relRunner := "./" + filepath.Base(runnerDir)
+		runnerBin = filepath.Join(runnerDir, "runner"+binExt)
+		buildCmd := exec.Command("go", "build", "-o", runnerBin, relRunner)
+		buildCmd.Dir = absRepo
+		buildEnv := withEnv(os.Environ(), "PWD", absRepo)
+		if tempWorkPath != "" {
+			buildEnv = withEnv(buildEnv, "GOWORK", tempWorkPath)
+		}
+		buildCmd.Env = buildEnv
+		if buildOut, berr := buildCmd.CombinedOutput(); berr != nil {
+			if len(buildOut) > 0 {
+				_, _ = os.Stderr.Write(buildOut)
+			} else {
+				fmt.Fprintln(os.Stderr, berr)
+			}
+			if strings.Contains(string(buildOut), "missing go.sum entry") {
+				fmt.Fprintln(os.Stderr, `hint: ensure "github.com/dustinnoe/wayfoundry/wayfoundry/runtime" is imported (e.g. in cmd/<app>/main.go) and run "go mod tidy"`)
+			}
+			return ExitInternal
+		}
+		// Best-effort persist compiled runner into temp cache for repeated CLI invocations.
+		if cachedBin != "" {
+			if mkErr := os.MkdirAll(cacheDir, 0o700); mkErr == nil {
+				tmpCache := cachedBin + fmt.Sprintf(".tmp-%d", os.Getpid())
+				if rawBin, rerr := os.ReadFile(runnerBin); rerr == nil {
+					if werr := os.WriteFile(tmpCache, rawBin, 0o700); werr == nil {
+						if renErr := os.Rename(tmpCache, cachedBin); renErr != nil {
+							_ = os.Remove(tmpCache)
+						}
+					}
+				}
+			}
+		}
 	}
 
 	cmd := exec.Command(runnerBin, cfgPath)
@@ -668,6 +850,41 @@ func executeViaTempRunner(absRepo, env, verifyGraphID string, envCfg runEnvelope
 		return ExitInternal
 	}
 	return ExitSuccess
+}
+
+func computeRunnerCacheKey(absRepo, runnerSrc string) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "v1|%s|%s|%s|%s\n", runtime.Version(), runtime.GOOS, runtime.GOARCH, absRepo)
+	h.Write([]byte(runnerSrc))
+	addFile := func(p string) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return
+		}
+		h.Write([]byte("\x00F:" + p + "\x00"))
+		h.Write(raw)
+	}
+	addFile(filepath.Join(absRepo, "go.mod"))
+	addFile(filepath.Join(absRepo, "go.sum"))
+	for _, sub := range []string{"app", filepath.Join("internal", "wayfoundrygen")} {
+		root := filepath.Join(absRepo, sub)
+		var files []string
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			ext := filepath.Ext(p)
+			if ext == ".go" || ext == ".json" || ext == ".tmpl" {
+				files = append(files, p)
+			}
+			return nil
+		})
+		sort.Strings(files)
+		for _, f := range files {
+			addFile(f)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))[:32]
 }
 
 func withEnv(base []string, key, value string) []string {
@@ -980,7 +1197,8 @@ func exitCodeForError(err error) int {
 		strings.Contains(msg, "database is locked") || strings.Contains(msg, "verify store schema_version") {
 		return 5
 	}
-	if strings.Contains(msg, "WF-PERSIST-008") || strings.Contains(msg, "WF-CONFIG-") {
+	if strings.Contains(msg, "WF-PERSIST-008") || strings.Contains(msg, "WF-CONFIG-") ||
+		strings.Contains(msg, "missing credential:") || strings.Contains(msg, "referenced by \"secret://env/") {
 		return 2
 	}
 	return 1
@@ -1050,6 +1268,13 @@ func main() {
 		os.Exit(exitCodeForError(err))
 	}
 
+	if cfg.Action == "run" {
+		if verr := runtime.ValidateRunInput(reg, wayfoundrygen.ContractSchemas, cfg.GraphID, cfg.InputJSON); verr != nil {
+			fmt.Fprintln(os.Stderr, verr)
+			os.Exit(exitCodeForError(verr))
+		}
+	}
+
 	openOpts := runtime.OpenOptions{
 		RepoRoot:              cfg.RepoRoot,
 		Environment:           cfg.Environment,
@@ -1106,8 +1331,8 @@ func main() {
 			Principal: runtime.Principal{
 				PrincipalID:          cfg.PrincipalID,
 				PrincipalClass:       cfg.PrincipalClass,
-				AuthenticationMethod: "oidc",
-				Assurance:            "high",
+				AuthenticationMethod: "local",
+				Assurance:            "substantial",
 			},
 		})
 		if derr != nil {
@@ -1156,14 +1381,16 @@ func main() {
 		writeOut(summary)
 
 	case "resume":
-		if preRec, perr := rt.GetRun(cfg.RunID); perr == nil {
-			switch preRec.Status {
-			case "succeeded", "empty", "failed", "partially_completed", "outcome_unknown", "cancelled":
-				fmt.Fprintf(os.Stderr, "run %%s is already in terminal status %%q and cannot be resumed (returning recorded terminal result; start a new run to re-execute)\n", preRec.RunID, preRec.Status)
-			}
-		}
 		rec, rerr := rt.ResumeRun(context.Background(), cfg.RunID)
 		if rerr != nil {
+			var pe *runtime.PublicError
+			if errors.As(rerr, &pe) && pe.Failure.Code == "RUN_ALREADY_TERMINAL" {
+				fmt.Fprintf(os.Stderr, "%%s (returning recorded terminal result; start a new run to re-execute)\n", pe.Failure.Message)
+				if summary, serr := buildRunSummary(rt, cfg.RunID, cfg.IncludeEvents); serr == nil {
+					writeOut(summary)
+				}
+				os.Exit(6)
+			}
 			fmt.Fprintln(os.Stderr, rerr)
 			os.Exit(exitCodeForError(rerr))
 		}

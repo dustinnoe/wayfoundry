@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -253,7 +254,7 @@ var (
 	appIDRe                    = regexp.MustCompile(`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`)
 	envNameRe                  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 	durationRe                 = regexp.MustCompile(`^([1-9][0-9]*)(ms|s|m|h)$`)
-	secretRefRe                = regexp.MustCompile(`^secret://[A-Za-z0-9][A-Za-z0-9._/-]{0,239}$`)
+	secretRefRe                = regexp.MustCompile(`^secret://env/[A-Za-z_][A-Za-z0-9_]{0,239}$`)
 	relPathSegRe               = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	ruleIDRe                   = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,127}$`)
 	profileNameRe              = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
@@ -321,6 +322,11 @@ func DecodeStrictYAML(raw []byte, dst any) error {
 	if err := validateYAMLNode(&doc); err != nil {
 		return err
 	}
+	if dst != nil {
+		if err := validateYAMLTypes(&doc, reflect.TypeOf(dst), "root"); err != nil {
+			return err
+		}
+	}
 	dec := yaml.NewDecoder(strings.NewReader(string(raw)))
 	dec.KnownFields(true)
 	if err := dec.Decode(dst); err != nil {
@@ -377,6 +383,157 @@ func validateYAMLNode(n *yaml.Node) error {
 		if err := validateYAMLNode(c); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func validateYAMLTypes(n *yaml.Node, t reflect.Type, path string) error {
+	if n == nil || t == nil {
+		return nil
+	}
+	if n.Kind == yaml.DocumentNode {
+		if len(n.Content) == 0 {
+			return errors.New("empty YAML document")
+		}
+		return validateYAMLTypes(n.Content[0], t, path)
+	}
+	if n.Kind == yaml.ScalarNode && n.ShortTag() == "!!null" {
+		return fmt.Errorf("WF-CONFIG-003: YAML null value is forbidden for %s (line %d)", path, n.Line)
+	}
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Interface:
+		return nil
+	case reflect.String:
+		if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!str" {
+			return fmt.Errorf("WF-CONFIG-003: %s must be a string (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		return nil
+	case reflect.Bool:
+		if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!bool" {
+			return fmt.Errorf("WF-CONFIG-003: %s must be a boolean (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		return nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!int" {
+			return fmt.Errorf("WF-CONFIG-003: %s must be an integer (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		return nil
+	case reflect.Float32, reflect.Float64:
+		if n.Kind != yaml.ScalarNode || (n.ShortTag() != "!!float" && n.ShortTag() != "!!int") {
+			return fmt.Errorf("WF-CONFIG-003: %s must be a number (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		return nil
+	case reflect.Slice, reflect.Array:
+		if n.Kind != yaml.SequenceNode {
+			return fmt.Errorf("WF-CONFIG-003: %s must be a YAML sequence (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		for i, item := range n.Content {
+			if err := validateYAMLTypes(item, t.Elem(), fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+		return nil
+	case reflect.Map:
+		if n.Kind != yaml.MappingNode {
+			return fmt.Errorf("WF-CONFIG-003: %s must be a YAML mapping (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if err := validateYAMLTypes(k, t.Key(), path+".<key>"); err != nil {
+				return err
+			}
+			childPath := k.Value
+			if path != "" && path != "root" {
+				childPath = path + "." + k.Value
+			}
+			if err := validateYAMLTypes(v, t.Elem(), childPath); err != nil {
+				return err
+			}
+		}
+		return nil
+	case reflect.Struct:
+		if n.Kind != yaml.MappingNode {
+			return fmt.Errorf("WF-CONFIG-003: %s must be a YAML mapping (got %s at line %d)", path, yamlNodeTypeDesc(n), n.Line)
+		}
+		fields := yamlStructFields(t)
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if k.Kind != yaml.ScalarNode || k.ShortTag() != "!!str" {
+				return fmt.Errorf("WF-CONFIG-003: mapping key under %s must be a string (got %s at line %d)", path, yamlNodeTypeDesc(k), k.Line)
+			}
+			ft, ok := fields[k.Value]
+			if !ok {
+				// Let KnownFields(true) report unknown fields consistently, or still reject null.
+				if v.Kind == yaml.ScalarNode && v.ShortTag() == "!!null" {
+					return fmt.Errorf("WF-CONFIG-003: YAML null value is forbidden for %s (line %d)", k.Value, v.Line)
+				}
+				continue
+			}
+			childPath := k.Value
+			if path != "" && path != "root" {
+				childPath = path + "." + k.Value
+			}
+			if err := validateYAMLTypes(v, ft, childPath); err != nil {
+				return err
+			}
+		}
+		return nil
+	default:
+		return nil
+	}
+}
+
+func yamlStructFields(t reflect.Type) map[string]reflect.Type {
+	out := make(map[string]reflect.Type, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if !f.IsExported() {
+			continue
+		}
+		tag := f.Tag.Get("yaml")
+		if tag == "-" {
+			continue
+		}
+		name := strings.ToLower(f.Name)
+		if tag != "" {
+			parts := strings.Split(tag, ",")
+			if parts[0] != "" {
+				name = parts[0]
+			}
+		}
+		out[name] = f.Type
+	}
+	return out
+}
+
+func yamlNodeTypeDesc(n *yaml.Node) string {
+	if n == nil {
+		return "empty"
+	}
+	if n.ShortTag() != "" {
+		return n.ShortTag()
+	}
+	switch n.Kind {
+	case yaml.MappingNode:
+		return "mapping"
+	case yaml.SequenceNode:
+		return "sequence"
+	case yaml.ScalarNode:
+		return "scalar"
+	default:
+		return "node"
+	}
+}
+
+// ValidateSecretRef validates a secret:// reference under WF-CONFIG-004.
+// Only secret://env/<VAR> with a valid non-empty environment variable name is supported in 0.1.
+func ValidateSecretRef(ref string) error {
+	if !secretRefRe.MatchString(ref) {
+		return fmt.Errorf("invalid secret reference %q (expected secret://env/<VAR> where <VAR> matches ^[A-Za-z_][A-Za-z0-9_]*$)", ref)
 	}
 	return nil
 }
@@ -953,8 +1110,8 @@ func validateStorageConfig(s *StorageConfig) error {
 		if s.Metadata.Path != "" {
 			return errors.New("storage.metadata.path is only valid for sqlite metadata")
 		}
-		if !secretRefRe.MatchString(s.Metadata.DSNSecret) {
-			return errors.New("WF-CONFIG-004: storage.metadata.dsn_secret must be an opaque secret:// reference")
+		if err := ValidateSecretRef(s.Metadata.DSNSecret); err != nil {
+			return fmt.Errorf("WF-CONFIG-004: storage.metadata.dsn_secret: %w", err)
 		}
 		if s.Metadata.Schema != "" && !pgSchemaRe.MatchString(s.Metadata.Schema) {
 			return fmt.Errorf("storage.metadata.schema: invalid identifier %q", s.Metadata.Schema)
@@ -1038,8 +1195,10 @@ func validateAdapterConfig(prefix string, ad AdapterConfig, isProduction bool) e
 			}
 		}
 	}
-	if ad.Credential != "" && !secretRefRe.MatchString(ad.Credential) {
-		return fmt.Errorf("WF-CONFIG-004: %s.credential must be an opaque secret:// reference", prefix)
+	if ad.Credential != "" {
+		if err := ValidateSecretRef(ad.Credential); err != nil {
+			return fmt.Errorf("WF-CONFIG-004: %s.credential: %w", prefix, err)
+		}
 	}
 	if ad.Timeout != "" {
 		if _, err := ParseDuration(ad.Timeout); err != nil {
@@ -1545,6 +1704,48 @@ func (r *Resolved) Authorize(principal Principal, graphID, toolID string, effect
 		PolicyDigest: r.PolicyDigest,
 		Reason:       fmt.Sprintf("default deny: no authorization grant matched principal %s for %s on %s", principal.PrincipalClass, action, toolID),
 	}
+}
+
+// HasAnyInvokeGrantForClosure reports whether principal has at least one explicit "invoke"
+// authorization grant in the current environment covering any graph and tool in the target
+// run's static reachability closure. Used for pre-acceptance authorization enforcement when
+// config/policies.yaml is explicitly configured.
+func (r *Resolved) HasAnyInvokeGrantForClosure(principal Principal, reachableGraphs, reachableTools []string) bool {
+	if r.Policies == nil {
+		return false
+	}
+	graphSet := make(map[string]bool, len(reachableGraphs))
+	for _, g := range reachableGraphs {
+		graphSet[g] = true
+	}
+	toolSet := make(map[string]bool, len(reachableTools))
+	for _, t := range reachableTools {
+		toolSet[t] = true
+	}
+	for _, g := range r.Policies.Authorization.Grants {
+		if g.PrincipalClass != principal.PrincipalClass {
+			continue
+		}
+		if !containsStr(g.Environments, r.Environment) || !containsStr(g.Actions, "invoke") {
+			continue
+		}
+		graphMatch := false
+		for _, gg := range g.Graphs {
+			if graphSet[gg] {
+				graphMatch = true
+				break
+			}
+		}
+		if !graphMatch {
+			continue
+		}
+		for _, gt := range g.Tools {
+			if toolSet[gt] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ApprovalRequirement describes whether a tool call requires approval, who may decide, and expiry.

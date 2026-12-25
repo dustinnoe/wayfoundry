@@ -306,6 +306,17 @@ func Compile(opts CompileOptions) (*CompiledUnit, error) {
 		return nil, err
 	}
 	m.DefinitionDigest = defDigest
+	for i := range m.Graphs {
+		gid := m.Graphs[i].GraphID
+		if gd, gerr := m.ComputeGraphDefinitionDigest(gid); gerr == nil {
+			m.Graphs[i].GraphDefinitionDigest = gd
+		}
+		if closure, cerr := m.TransitiveClosure(gid); cerr == nil {
+			if gc, gcerr := baseCfg.GraphConfigurationDigest(closure.GraphIDs, closure.ToolIDs, closure.Models, closure.Effects); gcerr == nil {
+				m.Graphs[i].GraphConfigurationDigest = gc
+			}
+		}
+	}
 
 	// Verify model profiles exist in config/models.yaml when any graph declares flow.Models (WF-MODEL-002)
 	for _, g := range m.Graphs {
@@ -812,24 +823,37 @@ func (c *compilerState) loadAndAnalyze() error {
 	seenTypeErr := make(map[string]bool)
 	for _, p := range pkgs {
 		byImport[p.PkgPath] = p
-		// Collect normalized typecheck error signatures so duplicate ListError ("-: # pkg\nrelpath:line:col: msg")
-		// emitted alongside TypeError ("abspath:line:col: msg") is not printed twice.
 		for _, pe := range p.Errors {
 			if pe.Kind == packages.TypeError {
-				seenTypeErr[normalizeGoCompilerErr(pe.Error())] = true
+				for _, sig := range normalizeGoCompilerErrLines(pe.Error()) {
+					seenTypeErr[sig] = true
+				}
 			}
 		}
 		seenPrinted := make(map[string]bool)
 		for _, pe := range p.Errors {
 			msg := pe.Error()
-			norm := normalizeGoCompilerErr(msg)
-			if pe.Kind != packages.TypeError && seenTypeErr[norm] {
+			sigs := normalizeGoCompilerErrLines(msg)
+			if pe.Kind != packages.TypeError && len(sigs) > 0 {
+				allCovered := true
+				for _, sig := range sigs {
+					if !seenTypeErr[sig] {
+						allCovered = false
+						break
+					}
+				}
+				if allCovered {
+					continue
+				}
+			}
+			key := strings.Join(sigs, "\n")
+			if key == "" {
+				key = strings.TrimSpace(msg)
+			}
+			if seenPrinted[key] {
 				continue
 			}
-			if seenPrinted[norm] {
-				continue
-			}
-			seenPrinted[norm] = true
+			seenPrinted[key] = true
 			hint := ""
 			if strings.Contains(msg, `invalid package name: ""`) ||
 				strings.Contains(msg, "missing go.sum entry") ||
@@ -2244,6 +2268,7 @@ func (c *compilerState) analyzeGraph(
 			maxItems := int64(256)
 			effectMode := "pure_or_read"
 			joinSym := ""
+			var branchOutcomes []string
 			for _, mod := range chain[1:] {
 				switch extractCallName(mod.Fun) {
 				case "Max":
@@ -2254,6 +2279,20 @@ func (c *compilerState) analyzeGraph(
 					}
 				case "IndependentEffects":
 					effectMode = "declared_independent"
+				case "OnBranchOutcomes":
+					branchOutcomes = nil
+					for _, oa := range mod.Args {
+						if ov, ok := evalStringExpr(oa, graphConsts); ok {
+							switch ov {
+							case "succeeded", "empty", "failed", "partially_completed", "outcome_unknown":
+								branchOutcomes = append(branchOutcomes, ov)
+							default:
+								c.addErr(graphRelPath, 0, fset.Position(oa.Pos()).Line, 1, dg.graphID, "WF-DSL-009", fmt.Sprintf("invalid collection OnBranchOutcomes value %q", ov))
+							}
+						} else {
+							c.addErr(graphRelPath, 0, fset.Position(oa.Pos()).Line, 1, dg.graphID, "WF-DSL-009", "OnBranchOutcomes requires string literal outcomes")
+						}
+					}
 				case "Join":
 					if len(mod.Args) == 1 {
 						joinSym = identName(mod.Args[0])
@@ -2265,14 +2304,18 @@ func (c *compilerState) analyzeGraph(
 				c.addErr(graphRelPath, 0, fset.Position(arg.Pos()).Line, 1, dg.graphID, "WF-DSL-009", "flow.Collection requires valid Max (1..256) and Join")
 				continue
 			}
+			if len(branchOutcomes) == 1 && branchOutcomes[0] == "succeeded" {
+				branchOutcomes = nil // canonical default omitted from manifest
+			}
 			collections = append(collections, manifest.CollectionRecord{
-				CollectionID: cName,
-				Selector:     dg.graphID + "#" + flow.SymbolToSnake(selSym),
-				Key:          dg.graphID + "#" + flow.SymbolToSnake(keySym),
-				Item:         dg.graphID + "#" + flow.SymbolToSnake(itemSym),
-				Join:         dg.graphID + "#" + flow.SymbolToSnake(joinSym),
-				MaxItems:     maxItems,
-				EffectMode:   effectMode,
+				CollectionID:   cName,
+				Selector:       dg.graphID + "#" + flow.SymbolToSnake(selSym),
+				Key:            dg.graphID + "#" + flow.SymbolToSnake(keySym),
+				Item:           dg.graphID + "#" + flow.SymbolToSnake(itemSym),
+				Join:           dg.graphID + "#" + flow.SymbolToSnake(joinSym),
+				MaxItems:       maxItems,
+				EffectMode:     effectMode,
+				BranchOutcomes: branchOutcomes,
 			})
 
 		case "Loop":
@@ -2716,13 +2759,34 @@ func normalizeGoCompilerErr(msg string) string {
 			s = strings.TrimSpace(s[idx+1:])
 		}
 	}
-	// Normalize file path prefix (relative vs absolute) to basename:line:col: message.
+	// Normalize file path prefix (relative vs absolute, Windows \ vs /) to basename:line:col: message.
 	if idx := strings.Index(s, ".go:"); idx >= 0 {
-		prefix := s[:idx+3]
+		prefix := strings.ReplaceAll(s[:idx+3], `\`, "/")
 		rest := s[idx+3:]
-		s = filepath.Base(prefix) + rest
+		if slash := strings.LastIndexByte(prefix, '/'); slash >= 0 {
+			prefix = prefix[slash+1:]
+		}
+		s = prefix + rest
 	}
 	return s
+}
+
+func normalizeGoCompilerErrLines(msg string) []string {
+	raw := strings.ReplaceAll(msg, "\r\n", "\n")
+	raw = strings.TrimSpace(raw)
+	if strings.HasPrefix(raw, "-: ") {
+		raw = strings.TrimPrefix(raw, "-: ")
+	}
+	lines := strings.Split(raw, "\n")
+	out := make([]string, 0, len(lines))
+	for _, ln := range lines {
+		ln = strings.TrimSpace(ln)
+		if ln == "" || strings.HasPrefix(ln, "# ") {
+			continue
+		}
+		out = append(out, normalizeGoCompilerErr(ln))
+	}
+	return out
 }
 
 func (c *compilerState) analyzeModelNode(dg discoveredGraph, pkg *packages.Package, nr *manifest.NodeRecord, nodeSnake string, mc modelCallInfo, enumLookup func(*types.Named) []string) {
@@ -2735,7 +2799,12 @@ func (c *compilerState) analyzeModelNode(dg discoveredGraph, pkg *packages.Packa
 	}
 	tmpl, err := prompt.Parse(rawPrompt)
 	if err != nil {
-		c.addErr(promptRel, 0, 0, 0, dg.graphID, "WF-FILE-017", err.Error())
+		var pe *prompt.ParseError
+		if errors.As(err, &pe) {
+			c.addErr(promptRel, 0, pe.Line, pe.Column, dg.graphID, pe.RequirementID, pe.Message)
+		} else {
+			c.addErr(promptRel, 0, 1, 1, dg.graphID, "WF-FILE-017", err.Error())
+		}
 		return
 	}
 	c.promptSources[nr.NodeID] = tmpl.NormalizedSource
@@ -2765,7 +2834,7 @@ func (c *compilerState) analyzeModelNode(dg discoveredGraph, pkg *packages.Packa
 			// Validate every prompt template variable against view schema (WF-FILE-018, WF-MODEL-004)
 			for _, ref := range tmpl.ReferencedPaths {
 				if err := verifyPromptRef(gc.Schema, ref); err != nil {
-					c.addErr(promptRel, 0, 0, 0, dg.graphID, "WF-FILE-018", err.Error())
+					c.addErr(promptRel, 0, ref.Line, ref.Column, dg.graphID, "WF-FILE-018", err.Error())
 				}
 			}
 		}
@@ -2967,6 +3036,20 @@ func (c *compilerState) checkReleaseRequirements(m *manifest.ApplicationManifest
 }
 
 func (c *compilerState) checkPolicyWarnings(m *manifest.ApplicationManifest) {
+	if c.cfg != nil && c.cfg.Models != nil {
+		for _, profName := range config.SortedKeys(c.cfg.Models.Profiles) {
+			prof := c.cfg.Models.Profiles[profName]
+			if _, ok := c.cfg.Application.ModelProviders[prof.Provider]; !ok {
+				// Advisory warning only (not promoted to error by --release, since custom Go providers may be wired in code).
+				c.diags = append(c.diags, Diagnostic{
+					Path:          "config/models.yaml",
+					RequirementID: "WF-MODEL-002",
+					Severity:      "warning",
+					Message:       fmt.Sprintf("model profile %q references provider %q which is not configured under model_providers in config/application.yaml", profName, prof.Provider),
+				})
+			}
+		}
+	}
 	if c.cfg == nil || c.cfg.Policies == nil || !c.cfg.HasExplicitPolicies {
 		return
 	}

@@ -86,6 +86,7 @@ Key rules for `trusted_waiver`:
 - Omit `decider_principal_classes` and set `self_approval: false`.
 - Keep the `scope` narrow (e.g., `reports:daily/*`) so only the intended target is waived while destructive or out-of-scope operations remain fail-closed.
 - Human operator principals can continue using a separate `decision: authenticated_human` rule on the same graph.
+- Every waived operation records `"approval": "waived"`, `"waiver_rule_id"`, and `"policy_digest"` on its `effect.started` event (and `waiver_rule_id` in `operations.json`) for end-to-end auditability.
 
 ---
 

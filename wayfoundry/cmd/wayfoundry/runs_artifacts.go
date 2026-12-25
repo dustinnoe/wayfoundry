@@ -102,6 +102,15 @@ func cmdRunsList(args []string) int {
 
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
+		if errors.Is(err, store.ErrStoreNotInitialized) {
+			if *format == "table" {
+				tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+				fmt.Fprintln(tw, "RUN_ID\tGRAPH_ID\tSTATUS\tCREATED_AT\tCOMPLETED_AT\tSEQ")
+				_ = tw.Flush()
+				return ExitSuccess
+			}
+			return writeJSON([]runListEntry{})
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return exitCodeForStoreError(err)
 	}
@@ -216,6 +225,19 @@ func cmdArtifactsList(args []string) int {
 
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
+		if errors.Is(err, store.ErrStoreNotInitialized) {
+			if strings.TrimSpace(*runID) != "" {
+				fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", strings.TrimSpace(*runID))
+				return ExitValidation
+			}
+			if *format == "table" {
+				tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+				fmt.Fprintln(tw, "ARTIFACT_ID\tVER\tROLE\tMEDIA_TYPE\tSIZE\tSENSITIVITY\tRUN_ID")
+				_ = tw.Flush()
+				return ExitSuccess
+			}
+			return writeJSON([]cap.ArtifactRefData{})
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return exitCodeForStoreError(err)
 	}
@@ -224,6 +246,10 @@ func cmdArtifactsList(args []string) int {
 	out := make([]cap.ArtifactRefData, 0)
 	if strings.TrimSpace(*runID) != "" {
 		if _, err := st.GetRun(*runID); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", strings.TrimSpace(*runID))
+				return ExitValidation
+			}
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
 		}
@@ -311,6 +337,10 @@ func cmdArtifactsGet(args []string) int {
 
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
+		if errors.Is(err, store.ErrStoreNotInitialized) {
+			fmt.Fprintf(os.Stderr, "ARTIFACT_NOT_FOUND (not_found): artifact %q (version %d) not found\n", artifactID, *version)
+			return ExitValidation
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return exitCodeForStoreError(err)
 	}
@@ -318,10 +348,11 @@ func cmdArtifactsGet(args []string) int {
 
 	raw, meta, err := st.ReadArtifact(artifactID, *version, "", *maxBytes)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
 		if errors.Is(err, store.ErrNotFound) {
+			fmt.Fprintf(os.Stderr, "ARTIFACT_NOT_FOUND (not_found): artifact %q (version %d) not found\n", artifactID, *version)
 			return ExitValidation
 		}
+		fmt.Fprintln(os.Stderr, err)
 		return ExitInternal
 	}
 	if strings.TrimSpace(*runID) != "" && meta.CreatedBy.RunID != strings.TrimSpace(*runID) {

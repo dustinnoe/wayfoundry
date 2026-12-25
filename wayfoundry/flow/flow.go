@@ -613,6 +613,7 @@ type collectionDecl struct {
 	itemFn             any
 	join               any
 	maxItems           uint32
+	branchOutcomes     []string
 	independentEffects bool
 	execBuilder        func(join any) cap.CollectionExecSpec
 }
@@ -636,11 +637,12 @@ func (a itemCtxAdapter[I]) Index() int  { return a.index }
 // Collection declares a bounded collection region over items of type I from state S (WF-FLOW-005).
 func Collection[S, I any](name string, selectFn any, keyFn any, itemFn any) CollectionBuilder {
 	d := collectionDecl{
-		name:     name,
-		selectFn: selectFn,
-		keyFn:    keyFn,
-		itemFn:   itemFn,
-		maxItems: 256,
+		name:           name,
+		selectFn:       selectFn,
+		keyFn:          keyFn,
+		itemFn:         itemFn,
+		maxItems:       256,
+		branchOutcomes: []string{"succeeded"},
 	}
 	d.execBuilder = func(join any) cap.CollectionExecSpec {
 		spec := cap.CollectionExecSpec{
@@ -650,6 +652,7 @@ func Collection[S, I any](name string, selectFn any, keyFn any, itemFn any) Coll
 			ItemSymbol:         anySymbolName(itemFn),
 			JoinSymbol:         anySymbolName(join),
 			MaxItems:           d.maxItems,
+			BranchOutcomes:     append([]string(nil), d.branchOutcomes...),
 			IndependentEffects: d.independentEffects,
 		}
 		spec.RunSelect = func(ctx any, stateJSON []byte) ([][]byte, error) {
@@ -732,6 +735,15 @@ func (c CollectionBuilder) Max(n uint32) CollectionBuilder {
 	return c
 }
 
+// OnBranchOutcomes configures which terminal item outcomes route to the collection Join handler.
+// When omitted, flow.Collection fails closed on any non-"succeeded" item outcome.
+func (c CollectionBuilder) OnBranchOutcomes(outcomes ...string) CollectionBuilder {
+	cp := make([]string, len(outcomes))
+	copy(cp, outcomes)
+	c.decl.branchOutcomes = cp
+	return c
+}
+
 // IndependentEffects declares that mutating item executions target pairwise-disjoint scopes (WF-DSL-011).
 func (c CollectionBuilder) IndependentEffects() CollectionBuilder {
 	c.decl.independentEffects = true
@@ -742,6 +754,15 @@ func (c CollectionBuilder) IndependentEffects() CollectionBuilder {
 func (c CollectionBuilder) Join(join any) Argument {
 	c.decl.join = join
 	d := c.decl
+	// Capture the final builder options (Max, OnBranchOutcomes, IndependentEffects) on the spec.
+	baseBuilder := d.execBuilder
+	d.execBuilder = func(j any) cap.CollectionExecSpec {
+		spec := baseBuilder(j)
+		spec.MaxItems = d.maxItems
+		spec.BranchOutcomes = append([]string(nil), d.branchOutcomes...)
+		spec.IndependentEffects = d.independentEffects
+		return spec
+	}
 	return argFunc(func(b *graphBuilder) {
 		b.collections = append(b.collections, d)
 	})

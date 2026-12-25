@@ -34,7 +34,13 @@ type SQLiteStore struct {
 // OpenSQLite opens or creates an L2 SQLite metadata store and filesystem artifact store.
 // When readOnly is false, it acquires an exclusive owner lock and increments owner_epoch (WF-PERSIST-010..011).
 func OpenSQLite(dbPath, artifactRoot string, readOnly bool) (*SQLiteStore, error) {
-	if !readOnly {
+	if readOnly {
+		if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) {
+			return nil, ErrStoreNotInitialized
+		} else if err != nil {
+			return nil, fmt.Errorf("stat sqlite db: %w", err)
+		}
+	} else {
 		if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 			return nil, fmt.Errorf("create sqlite dir: %w", err)
 		}
@@ -244,6 +250,13 @@ CREATE TABLE IF NOT EXISTS artifacts (
 	PRIMARY KEY (artifact_id, version),
 	FOREIGN KEY (run_id) REFERENCES runs(run_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_runs_status_created_at ON runs(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_checkpoints_run_seq ON checkpoints(run_id, after_sequence);
+CREATE INDEX IF NOT EXISTS idx_operations_run_id ON operations(run_id);
+CREATE INDEX IF NOT EXISTS idx_approvals_run_status ON approvals(run_id, status);
+CREATE INDEX IF NOT EXISTS idx_tool_outcomes_run_id ON tool_outcomes(run_id);
+CREATE INDEX IF NOT EXISTS idx_artifacts_run_id ON artifacts(run_id);
 `
 	if _, err := tx.Exec(ddl); err != nil {
 		return fmt.Errorf("create store schema: %w", err)

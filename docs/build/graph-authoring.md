@@ -137,6 +137,7 @@ flow.Edges(
 - `MergeEvidence` has signature `func(flow.NodeContext, State, evidencesearch.Output) (State, error)`.
 - Child graph `State` stays completely private; only its validated `Output` crosses the boundary.
 - Supporting exported types and enum constants from the child's `contract.go` are automatically re-exported by `binding.gen.go`.
+- **Compile tip:** Run `wayfoundry compile` right after creating child graphs and tools so their generated `internal/wayfoundrygen/bindings/...` packages exist before wiring parent graphs that import them.
 
 ### 3.4 Parallel Branches with `flow.Parallel`
 
@@ -212,6 +213,7 @@ func MergeHostFindings(_ flow.NodeContext, br flow.Branches[State]) (State, erro
 
 - `SelectItems` extracts the slice from `State`; `ItemKey` returns a stable, unique non-empty string key per item so checkpoints and events stay deterministic across retries.
 - `.Max(N)` enforces a finite upper bound (up to `256`) on the collection size.
+- **Fail-closed by default:** Like `flow.Parallel`, only `succeeded` item outcomes enter `Join` by default — if any item fails, the collection terminates with the worst item outcome rather than silently continuing. Pass `.OnBranchOutcomes("succeeded", "failed")` on `flow.Collection(...)` when your join handler explicitly inspects `br.Status()` and `br.Failure()` for partial-failure recovery. Add `.IndependentEffects()` when item handlers invoke mutating tools on disjoint scopes.
 
 ### 3.6 Bounded Cycles with `flow.Loop`
 
@@ -232,6 +234,9 @@ var Graph = flow.Task[Input, State, Output](
 
 If a feedback arrow loops back to `EvaluateDraft` without a `flow.Loop` declaration, `wayfoundry compile` rejects the graph statically (`WF-FLOW-006`). Exceeding `MaxVisits` at runtime terminates the run cleanly with `budget_exhausted` (`LOOP_MAX_VISITS_EXCEEDED`, exit code `6`); route to a `Finish` node in `DecideNext` when you want a graceful best-effort exit on the final iteration.
 
+- **Nested loops:** Loop visit counters are keyed per `(graph_instance_id, loop_id)` — an inner loop's visit count is **cumulative across all outer loop iterations** within the same graph instance (not reset each time the outer loop re-enters it). Size inner `MaxVisits` for total visits across the instance, or extract the inner loop into a child graph (`flow.Call`) if you want a fresh per-invocation counter.
+- **Loop header placement:** Place `Header(...)` on the cycle entry node (for example, `EvaluateDraft` or the router itself), and remember the initial entry counts as visit `1` — `MaxVisits(5)` allows 5 total visits (1 initial + 4 back-edge re-entries).
+
 ### 3.7 Explicit Human Approval Gates with `flow.Approve`
 
 In addition to automatic policy-driven tool approvals, you can insert an explicit workflow-level human pause node with `flow.Approve(RequestReview)` whenever a business process requires sign-off before continuing.
@@ -251,7 +256,7 @@ flow.Limits(flow.LimitSet{
 })
 ```
 
-A graph can only tighten limits relative to application configuration and its parent graph's remaining budget.
+A graph can only tighten limits relative to application configuration and its parent graph's remaining budget. For per-tool network timeouts and retry backoff settings, see [Configuring Wayfoundry Applications](configuration.md#73-configuring-tool-adapters-adapters) (`adapters.<key>.timeout`, `limits.retries`) and [Tool Authoring Guide](tool-authoring.md) (`tool.Retryable()`, `tool.NeverAutoRetry()`).
 
 ---
 
@@ -303,6 +308,8 @@ What Wayfoundry checks for you automatically:
 Serialized graph `State` has a `1 MiB` ceiling so checkpoints stay fast. Store large JSON reports, documents, or binary blobs as **run-owned artifacts** using the `artifact` package:
 
 ```go
+import "github.com/dustinnoe/wayfoundry/wayfoundry/artifact"
+
 // In contract.go, declare the artifact reference as an optional pointer so State is valid before commit:
 //   SummaryRef *artifact.Ref `json:"summary_ref,omitempty"`
 
@@ -335,7 +342,7 @@ if err != nil {
 n, err := ctx.RandomUint64("sample_bucket", 100)
 ```
 
-Wayfoundry records each value under your logical key in a `node.value_recorded` event so replays and `--fixed-clock` runs observe the exact same timestamp and random draw every time.
+Wayfoundry records each value under your logical key in a `node.value_recorded` event so replays and `--fixed-clock` runs observe the exact same timestamp and random draw every time. Similarly, `time.Sleep`, `time.After`, and external network/file I/O are forbidden inside graph packages (`WF-AUTHOR-060`) — put any bounded I/O or waiting inside an explicit `tool.Read` / `tool.Write` tool implementation.
 
 ---
 
@@ -344,11 +351,11 @@ Wayfoundry records each value under your logical key in a `node.value_recorded` 
 | Mistake | When It Is Caught | Fix |
 | --- | --- | --- |
 | Building edges inside a `for` loop or helper variable | Compile time (`WF-COMPILER-004`) | Write topology statically inside `flow.Chain` or `flow.Edges`. |
-| Omitting `.Default()` on a `flow.Router` | Compile time (`WF-COMPILER-003`) | Add one `.Default()` fallback edge from the router node. |
+| Omitting `.Default()` on a `flow.Router` | Compile time (`WF-DSL-007`) | Add one `.Default()` fallback edge from the router node. |
 | Creating a cycle without `flow.Loop(...).Header(Node).MaxVisits(N)` | Compile time (`WF-FLOW-006`) | Declare a bounded `flow.Loop` naming the cycle header node. |
 | Calling `tool.Call` or `model.Structured` without declaring `flow.Uses` / `flow.Models` | Compile time (`WF-COMPILER-003`) | Declare the binding in `flow.Uses(...)` or profile in `flow.Models(...)`. |
-| Referencing a typo `{{ view.titl }}` in `prompt_<step>.md.tmpl` | Compile time | Fix the field name to match the JSON tag on your `View` struct. |
-| Exceeding `1 MiB` of serialized `State` | Runtime checkpoint boundary | Move large payloads to `artifact.CommitJSON` / `artifact.CommitBytes` and keep only `ArtifactRef` in `State`. |
+| Referencing a typo `{{ view.titl }}` in `prompt_<step>.md.tmpl` | Compile time (`WF-FILE-018`) | Fix the field name to match the JSON tag on your `View` struct. |
+| Exceeding `1 MiB` of serialized `State` | Runtime checkpoint boundary | Move large payloads to `artifact.CommitJSON` / `artifact.CommitBytes` and keep only `artifact.Ref` in `State`. |
 
 ---
 

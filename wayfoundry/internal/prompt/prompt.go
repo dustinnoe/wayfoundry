@@ -32,6 +32,21 @@ type Template struct {
 	ReferencedPaths  []FieldRef
 }
 
+// ParseError is a structured prompt template diagnostic with 1-based line and column.
+type ParseError struct {
+	RequirementID string
+	Line          int
+	Column        int
+	Message       string
+}
+
+func (e *ParseError) Error() string {
+	if e.Line > 0 {
+		return fmt.Sprintf("%s: line %d, col %d: %s", e.RequirementID, e.Line, e.Column, e.Message)
+	}
+	return fmt.Sprintf("%s: %s", e.RequirementID, e.Message)
+}
+
 // FieldRef records a variable path referenced by a template for static type checking.
 type FieldRef struct {
 	Root         string   // "view" or loop variable
@@ -40,6 +55,8 @@ type FieldRef struct {
 	EnumLiteral  string
 	ItemVar      string
 	ParentScopes map[string][]string // loopVar -> collection path from view
+	Line         int
+	Column       int
 }
 
 // Node is a parsed template AST node.
@@ -66,9 +83,12 @@ var (
 // Parse parses and validates a prompt template without executing any application code (WF-MODEL-004).
 func Parse(raw []byte) (*Template, error) {
 	if !utf8.Valid(raw) {
-		return nil, fmt.Errorf("WF-FILE-019: prompt template must be valid UTF-8")
+		return nil, &ParseError{RequirementID: "WF-FILE-019", Line: 1, Column: 1, Message: "prompt template must be valid UTF-8"}
 	}
 	norm := string(canon.NormalizeLF(raw))
+	if strings.TrimSpace(norm) == "" {
+		return nil, &ParseError{RequirementID: "WF-FILE-017", Line: 1, Column: 1, Message: "prompt template must not be empty"}
+	}
 	tokens, err := tokenize(norm)
 	if err != nil {
 		return nil, err
@@ -82,7 +102,8 @@ func Parse(raw []byte) (*Template, error) {
 		return nil, err
 	}
 	if p.pos < len(p.tokens) {
-		return nil, fmt.Errorf("WF-FILE-017: unexpected closing tag %q", p.tokens[p.pos].content)
+		tok := p.tokens[p.pos]
+		return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unexpected closing tag %q", tok.content)}
 	}
 	return &Template{
 		NormalizedSource: norm,
@@ -95,30 +116,50 @@ func Parse(raw []byte) (*Template, error) {
 type token struct {
 	isTag   bool
 	content string
+	line    int
+	col     int
+}
+
+func advanceLineCol(s string, line, col int) (int, int) {
+	for _, r := range s {
+		if r == '\n' {
+			line++
+			col = 1
+		} else {
+			col++
+		}
+	}
+	return line, col
 }
 
 func tokenize(src string) ([]token, error) {
 	var out []token
 	i := 0
+	line, col := 1, 1
 	for i < len(src) {
 		openIdx := strings.Index(src[i:], "{{")
 		if openIdx < 0 {
-			out = append(out, token{isTag: false, content: src[i:]})
+			out = append(out, token{isTag: false, content: src[i:], line: line, col: col})
 			break
 		}
 		if openIdx > 0 {
-			out = append(out, token{isTag: false, content: src[i : i+openIdx]})
+			seg := src[i : i+openIdx]
+			out = append(out, token{isTag: false, content: seg, line: line, col: col})
+			line, col = advanceLineCol(seg, line, col)
 		}
+		tagLine, tagCol := line, col
 		start := i + openIdx + 2
 		closeIdx := strings.Index(src[start:], "}}")
 		if closeIdx < 0 {
-			return nil, fmt.Errorf("WF-FILE-017: unclosed template tag '{{'")
+			return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tagLine, Column: tagCol, Message: "unclosed template tag '{{'"}
 		}
 		inner := strings.TrimSpace(src[start : start+closeIdx])
 		if inner == "" {
-			return nil, fmt.Errorf("WF-FILE-017: empty template tag '{{}}'")
+			return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tagLine, Column: tagCol, Message: "empty template tag '{{}}'"}
 		}
-		out = append(out, token{isTag: true, content: inner})
+		out = append(out, token{isTag: true, content: inner, line: tagLine, col: tagCol})
+		fullTag := src[i+openIdx : start+closeIdx+2]
+		line, col = advanceLineCol(fullTag, line, col)
 		i = start + closeIdx + 2
 	}
 	return out, nil
@@ -141,7 +182,11 @@ func (p *parser) snapshotScopes() map[string][]string {
 
 func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 	if depth > MaxNestingDepth {
-		return nil, fmt.Errorf("WF-FILE-017: template nesting exceeds maximum depth %d", MaxNestingDepth)
+		line, col := 1, 1
+		if p.pos < len(p.tokens) {
+			line, col = p.tokens[p.pos].line, p.tokens[p.pos].col
+		}
+		return nil, &ParseError{RequirementID: "WF-FILE-017", Line: line, Column: col, Message: fmt.Sprintf("template nesting exceeds maximum depth %d", MaxNestingDepth)}
 	}
 	var nodes []Node
 	for p.pos < len(p.tokens) {
@@ -156,14 +201,14 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 			return nodes, nil
 		}
 		if strings.HasPrefix(c, "/") || c == "else" {
-			return nil, fmt.Errorf("WF-FILE-017: unexpected tag {{%s}}", c)
+			return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unexpected tag {{%s}}", c)}
 		}
 		if m := ifEnumRe.FindStringSubmatch(c); m != nil {
 			root, path, lit := m[1], strings.Split(m[2], "."), m[3]
 			if _, ok := p.scopes[root]; !ok {
-				return nil, fmt.Errorf("WF-FILE-018: unknown template root %q", root)
+				return nil, &ParseError{RequirementID: "WF-FILE-018", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unknown template root %q", root)}
 			}
-			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "enum", EnumLiteral: lit, ParentScopes: p.snapshotScopes()})
+			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "enum", EnumLiteral: lit, ParentScopes: p.snapshotScopes(), Line: tok.line, Column: tok.col})
 			p.pos++
 			thenNodes, err := p.parseBlock("/if", depth+1)
 			if err != nil {
@@ -178,7 +223,7 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 				}
 			}
 			if p.pos >= len(p.tokens) || !p.tokens[p.pos].isTag || p.tokens[p.pos].content != "/if" {
-				return nil, fmt.Errorf("WF-FILE-017: unclosed #if block")
+				return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: "unclosed #if block"}
 			}
 			p.pos++
 			nodes = append(nodes, Node{Kind: "if_enum", Root: root, Path: path, EnumLiteral: lit, Then: thenNodes, Else: elseNodes})
@@ -187,9 +232,9 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 		if m := ifBoolRe.FindStringSubmatch(c); m != nil {
 			root, path := m[1], strings.Split(m[2], ".")
 			if _, ok := p.scopes[root]; !ok {
-				return nil, fmt.Errorf("WF-FILE-018: unknown template root %q", root)
+				return nil, &ParseError{RequirementID: "WF-FILE-018", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unknown template root %q", root)}
 			}
-			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "bool", ParentScopes: p.snapshotScopes()})
+			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "bool", ParentScopes: p.snapshotScopes(), Line: tok.line, Column: tok.col})
 			p.pos++
 			thenNodes, err := p.parseBlock("/if", depth+1)
 			if err != nil {
@@ -204,7 +249,7 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 				}
 			}
 			if p.pos >= len(p.tokens) || !p.tokens[p.pos].isTag || p.tokens[p.pos].content != "/if" {
-				return nil, fmt.Errorf("WF-FILE-017: unclosed #if block")
+				return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: "unclosed #if block"}
 			}
 			p.pos++
 			nodes = append(nodes, Node{Kind: "if_bool", Root: root, Path: path, Then: thenNodes, Else: elseNodes})
@@ -213,15 +258,15 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 		if m := eachRe.FindStringSubmatch(c); m != nil {
 			root, path, itemVar := m[1], strings.Split(m[2], "."), m[3]
 			if _, ok := p.scopes[root]; !ok {
-				return nil, fmt.Errorf("WF-FILE-018: unknown template root %q", root)
+				return nil, &ParseError{RequirementID: "WF-FILE-018", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unknown template root %q", root)}
 			}
 			if itemVar == "view" {
-				return nil, fmt.Errorf("WF-FILE-017: loop variable cannot shadow 'view'")
+				return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: "loop variable cannot shadow 'view'"}
 			}
 			if _, exists := p.scopes[itemVar]; exists {
-				return nil, fmt.Errorf("WF-FILE-017: duplicate loop variable %q", itemVar)
+				return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("duplicate loop variable %q", itemVar)}
 			}
-			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "each", ItemVar: itemVar, ParentScopes: p.snapshotScopes()})
+			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "each", ItemVar: itemVar, ParentScopes: p.snapshotScopes(), Line: tok.line, Column: tok.col})
 			p.pos++
 			fullPath := append(append([]string(nil), p.scopes[root]...), path...)
 			p.scopes[itemVar] = fullPath
@@ -231,7 +276,7 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 				return nil, err
 			}
 			if p.pos >= len(p.tokens) || !p.tokens[p.pos].isTag || p.tokens[p.pos].content != "/each" {
-				return nil, fmt.Errorf("WF-FILE-017: unclosed #each block")
+				return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: "unclosed #each block"}
 			}
 			p.pos++
 			nodes = append(nodes, Node{Kind: "each", Root: root, Path: path, ItemVar: itemVar, Body: body})
@@ -240,14 +285,14 @@ func (p *parser) parseBlock(stopTag string, depth int) ([]Node, error) {
 		if m := varExprRe.FindStringSubmatch(c); m != nil {
 			root, path := m[1], strings.Split(m[2], ".")
 			if _, ok := p.scopes[root]; !ok {
-				return nil, fmt.Errorf("WF-FILE-018: unknown template root %q", root)
+				return nil, &ParseError{RequirementID: "WF-FILE-018", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unknown template root %q", root)}
 			}
-			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "interp", ParentScopes: p.snapshotScopes()})
+			p.refs = append(p.refs, FieldRef{Root: root, Path: path, Kind: "interp", ParentScopes: p.snapshotScopes(), Line: tok.line, Column: tok.col})
 			p.pos++
 			nodes = append(nodes, Node{Kind: "var", Root: root, Path: path})
 			continue
 		}
-		return nil, fmt.Errorf("WF-FILE-017: unsupported or disallowed template expression {{%s}}", c)
+		return nil, &ParseError{RequirementID: "WF-FILE-017", Line: tok.line, Column: tok.col, Message: fmt.Sprintf("unsupported or disallowed template expression {{%s}}", c)}
 	}
 	return nodes, nil
 }

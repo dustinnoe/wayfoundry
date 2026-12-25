@@ -245,6 +245,23 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 		}
 	}
 
+	// Fail closed before accepting a run when explicit default-deny policies exist and the caller's
+	// principal_class has zero invoke grants anywhere in the graph's transitive tool closure.
+	if e.cfg.HasExplicitPolicies {
+		if closure, cerr := e.manifest.TransitiveClosure(req.GraphID); cerr == nil && len(closure.ToolIDs) > 0 {
+			if !e.cfg.HasAnyInvokeGrantForClosure(req.Principal, closure.GraphIDs, closure.ToolIDs) {
+				return StartRunResponse{}, &PublicError{
+					Failure: cap.FailureData{
+						Kind:    "authorization",
+						Code:    "RUN_AUTHORIZATION_DENIED",
+						Message: fmt.Sprintf("default deny: principal class %q has no invoke grants for graph %s in environment %q", req.Principal.PrincipalClass, req.GraphID, e.cfg.Environment),
+					},
+					EntityID: req.GraphID,
+				}
+			}
+		}
+	}
+
 	// Strictly validate input JSON and check contract schema (WF-API-003, WF-CONTRACT-003..006)
 	inputDigest, canonInput, err := canon.DigestRawJSON(req.InputJSON)
 	if err != nil {
@@ -315,20 +332,25 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 	}
 
 	evID := e.uuids.NewUUIDv7()
+	createdData := map[string]any{
+		"workflow_id":       workflowID,
+		"status":            "queued",
+		"definition_digest": e.manifest.DefinitionDigest,
+		"principal":         req.Principal,
+	}
+	if req.IdempotencyKey != "" {
+		createdData["idempotency_key"] = req.IdempotencyKey
+	}
 	createdEv := store.EventEnvelope{
-		SchemaVersion: wayfoundry.SpecVersion,
-		EventID:       evID,
-		RunID:         runID,
-		Sequence:      1,
-		OccurredAt:    nowStr,
-		Type:          "run.created",
-		Subject:       store.EventSubject{Kind: "run", ID: runID},
-		Execution:     store.EventExecution{GraphID: req.GraphID, Attempt: 1},
-		Data: map[string]any{
-			"workflow_id":       workflowID,
-			"status":            "queued",
-			"definition_digest": e.manifest.DefinitionDigest,
-		},
+		SchemaVersion:    wayfoundry.SpecVersion,
+		EventID:          evID,
+		RunID:            runID,
+		Sequence:         1,
+		OccurredAt:       nowStr,
+		Type:             "run.created",
+		Subject:          store.EventSubject{Kind: "run", ID: runID},
+		Execution:        store.EventExecution{GraphID: req.GraphID, Attempt: 1},
+		Data:             createdData,
 		CausationEventID: nil,
 		CorrelationID:    corrPtr,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -355,6 +377,7 @@ func (e *Engine) StartRun(ctx context.Context, req StartRunRequest) (StartRunRes
 		BuildID:                  e.manifest.BuildID,
 		Status:                   "queued",
 		Principal:                req.Principal,
+		IdempotencyKey:           req.IdempotencyKey,
 		CorrelationID:            corrPtr,
 		InputJSON:                canonInput,
 		Limits:                   effLimits,
@@ -536,24 +559,157 @@ func (e *Engine) CancelRun(runID string, principal config.Principal, idempotency
 	run.Status = targetStatus
 	run.CompletedAt = &nowStr
 	run.Failure = failData
+
+	// Close any open node visits and graph instances so run projections never leave active/running
+	// nodes or graph instances behind on a cancelled run.
+	type openNode struct {
+		graphID         string
+		graphInstanceID string
+		nodeID          string
+		nodeAttemptID   string
+	}
+	type openGraph struct {
+		graphID         string
+		graphInstanceID string
+	}
+	var openNodesOrder []openNode
+	openNodeClosed := make(map[string]bool)
+	var openGraphsOrder []openGraph
+	openGraphClosed := make(map[string]bool)
+	if existingEvs, lerr := e.store.ListEvents(runID, 0); lerr == nil {
+		for _, ev := range existingEvs {
+			switch ev.Type {
+			case "node.started":
+				if ev.Execution.NodeAttemptID != "" {
+					openNodesOrder = append(openNodesOrder, openNode{
+						graphID:         ev.Execution.GraphID,
+						graphInstanceID: ev.Execution.GraphInstanceID,
+						nodeID:          ev.Execution.NodeID,
+						nodeAttemptID:   ev.Execution.NodeAttemptID,
+					})
+				}
+			case "node.completed":
+				if ev.Execution.NodeAttemptID != "" {
+					openNodeClosed[ev.Execution.NodeAttemptID] = true
+				}
+			case "graph.started":
+				if ev.Execution.GraphInstanceID != "" {
+					openGraphsOrder = append(openGraphsOrder, openGraph{
+						graphID:         ev.Execution.GraphID,
+						graphInstanceID: ev.Execution.GraphInstanceID,
+					})
+				}
+			case "graph.completed":
+				if ev.Execution.GraphInstanceID != "" {
+					openGraphClosed[ev.Execution.GraphInstanceID] = true
+				}
+			}
+		}
+	}
+
+	var cancelEvs []store.EventEnvelope
+	seq := run.LastSequence
+	lastEvID := run.LastEventID
+
+	for i := len(openNodesOrder) - 1; i >= 0; i-- {
+		on := openNodesOrder[i]
+		if openNodeClosed[on.nodeAttemptID] {
+			continue
+		}
+		openNodeClosed[on.nodeAttemptID] = true
+		seq++
+		evID := e.uuids.NewUUIDv7()
+		cause := lastEvID
+		cancelEvs = append(cancelEvs, store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       evID,
+			RunID:         runID,
+			Sequence:      seq,
+			OccurredAt:    nowStr,
+			Type:          "node.completed",
+			Subject:       store.EventSubject{Kind: "node", ID: on.nodeID},
+			Execution: store.EventExecution{
+				GraphID:         on.graphID,
+				NodeID:          on.nodeID,
+				GraphInstanceID: on.graphInstanceID,
+				NodeAttemptID:   on.nodeAttemptID,
+				Attempt:         run.AttemptNumber,
+			},
+			Data:             map[string]any{"status": "cancelled"},
+			CausationEventID: &cause,
+			CorrelationID:    run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		})
+		lastEvID = evID
+	}
+	for i := len(openGraphsOrder) - 1; i >= 0; i-- {
+		og := openGraphsOrder[i]
+		if openGraphClosed[og.graphInstanceID] {
+			continue
+		}
+		openGraphClosed[og.graphInstanceID] = true
+		seq++
+		evID := e.uuids.NewUUIDv7()
+		cause := lastEvID
+		cancelEvs = append(cancelEvs, store.EventEnvelope{
+			SchemaVersion: wayfoundry.SpecVersion,
+			EventID:       evID,
+			RunID:         runID,
+			Sequence:      seq,
+			OccurredAt:    nowStr,
+			Type:          "graph.completed",
+			Subject:       store.EventSubject{Kind: "graph", ID: og.graphID},
+			Execution: store.EventExecution{
+				GraphID:         og.graphID,
+				GraphInstanceID: og.graphInstanceID,
+				Attempt:         run.AttemptNumber,
+			},
+			Data:             map[string]any{"status": "cancelled"},
+			CausationEventID: &cause,
+			CorrelationID:    run.CorrelationID,
+			Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
+		})
+		lastEvID = evID
+	}
+
+	redactedReason, _ := canon.RedactString(reason)
+	seq++
 	ev1ID := e.uuids.NewUUIDv7()
-	ev2ID := e.uuids.NewUUIDv7()
-	cause1 := run.LastEventID
+	cause1 := lastEvID
+	scData := map[string]any{
+		"from":          prevStatus,
+		"to":            targetStatus,
+		"attempt_id":    run.AttemptID,
+		"cancel_reason": redactedReason,
+	}
+	if principal.PrincipalID != "" {
+		scData["principal"] = principal
+	}
 	ev1 := store.EventEnvelope{
 		SchemaVersion:    wayfoundry.SpecVersion,
 		EventID:          ev1ID,
 		RunID:            runID,
-		Sequence:         run.LastSequence + 1,
+		Sequence:         seq,
 		OccurredAt:       nowStr,
 		Type:             "run.status_changed",
 		Subject:          store.EventSubject{Kind: "run", ID: runID},
 		Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
-		Data:             map[string]any{"from": prevStatus, "to": targetStatus, "attempt_id": run.AttemptID},
+		Data:             scData,
 		CausationEventID: &cause1,
 		CorrelationID:    run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	compData := map[string]any{"status": targetStatus}
+	lastEvID = ev1ID
+
+	seq++
+	ev2ID := e.uuids.NewUUIDv7()
+	compData := map[string]any{
+		"status":        targetStatus,
+		"cancel_reason": redactedReason,
+	}
+	if principal.PrincipalID != "" {
+		compData["principal"] = principal
+	}
 	if failData != nil {
 		compData["failure"] = failData
 	}
@@ -561,17 +717,18 @@ func (e *Engine) CancelRun(runID string, principal config.Principal, idempotency
 		SchemaVersion:    wayfoundry.SpecVersion,
 		EventID:          ev2ID,
 		RunID:            runID,
-		Sequence:         run.LastSequence + 2,
+		Sequence:         seq,
 		OccurredAt:       nowStr,
 		Type:             "run.completed",
 		Subject:          store.EventSubject{Kind: "run", ID: runID},
 		Execution:        store.EventExecution{GraphID: run.GraphID, Attempt: run.AttemptNumber},
 		Data:             compData,
-		CausationEventID: &ev1ID,
+		CausationEventID: &lastEvID,
 		CorrelationID:    run.CorrelationID,
 		Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
 	}
-	if err := e.store.UpdateRunAndAppendEvents(run, e.store.OwnerEpoch(), []store.EventEnvelope{ev1, ev2}, nil); err != nil {
+	cancelEvs = append(cancelEvs, ev1, ev2)
+	if err := e.store.UpdateRunAndAppendEvents(run, e.store.OwnerEpoch(), cancelEvs, nil); err != nil {
 		return store.RunRecord{}, err
 	}
 	return e.store.GetRun(runID)
@@ -862,6 +1019,12 @@ func (e *Engine) ResumeRun(ctx context.Context, runID string) (store.RunRecord, 
 			}
 			return e.store.GetRun(runID)
 		}
+		if store.IsTerminalRunStatus(run.Status) {
+			return store.RunRecord{}, &PublicError{
+				Failure:  cap.FailureData{Kind: "invalid_state", Code: "RUN_ALREADY_TERMINAL", Message: fmt.Sprintf("run %q is already in terminal status %q and cannot be resumed", runID, run.Status)},
+				EntityID: runID,
+			}
+		}
 		return run, nil
 	}
 
@@ -870,7 +1033,10 @@ func (e *Engine) ResumeRun(ctx context.Context, runID string) (store.RunRecord, 
 		return store.RunRecord{}, err
 	}
 	if store.IsTerminalRunStatus(run.Status) {
-		return run, nil
+		return store.RunRecord{}, &PublicError{
+			Failure:  cap.FailureData{Kind: "invalid_state", Code: "RUN_ALREADY_TERMINAL", Message: fmt.Sprintf("run %q is already in terminal status %q and cannot be resumed", runID, run.Status)},
+			EntityID: runID,
+		}
 	}
 	if err := e.checkRunCompatibility(run); err != nil {
 		return store.RunRecord{}, &PublicError{

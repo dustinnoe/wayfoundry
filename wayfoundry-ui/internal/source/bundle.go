@@ -25,6 +25,7 @@ var knownBundleFiles = map[string]bool{
 	"operations.json":     true,
 	"tool-outcomes.json":  true,
 	"failure.json":        true,
+	"export-meta.json":    true,
 }
 
 // BundleSource reads canonical JSON artifacts from a local directory or archive

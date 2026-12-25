@@ -206,6 +206,7 @@ type CollectionExecSpec struct {
 	ItemSymbol         string
 	JoinSymbol         string
 	MaxItems           uint32
+	BranchOutcomes     []string
 	IndependentEffects bool
 	RunSelect          func(ctx any, stateJSON []byte) ([][]byte, error)
 	RunKey             func(itemJSON []byte) (string, error)

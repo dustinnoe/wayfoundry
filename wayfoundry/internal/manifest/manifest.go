@@ -112,13 +112,14 @@ type ParallelGroupRecord struct {
 
 // CollectionRecord describes a Collection fan-out/join region.
 type CollectionRecord struct {
-	CollectionID string `json:"collection_id"`
-	Selector     string `json:"selector"`
-	Key          string `json:"key"`
-	Item         string `json:"item"`
-	Join         string `json:"join"`
-	MaxItems     int64  `json:"max_items"`
-	EffectMode   string `json:"effect_mode"` // "pure_or_read" | "declared_independent"
+	CollectionID   string   `json:"collection_id"`
+	Selector       string   `json:"selector"`
+	Key            string   `json:"key"`
+	Item           string   `json:"item"`
+	Join           string   `json:"join"`
+	MaxItems       int64    `json:"max_items"`
+	EffectMode     string   `json:"effect_mode"` // "pure_or_read" | "declared_independent"
+	BranchOutcomes []string `json:"branch_outcomes,omitempty"`
 }
 
 // LoopRecord describes a bounded loop header (WF-FLOW-006).
@@ -130,28 +131,30 @@ type LoopRecord struct {
 
 // GraphRecord describes one compiled graph in the manifest.
 type GraphRecord struct {
-	GraphID        string                `json:"graph_id"`
-	Category       string                `json:"category"`
-	MajorVersion   int                   `json:"major_version"`
-	PublicContract PublicContract        `json:"public_contract"`
-	Description    string                `json:"description,omitempty"`
-	Source         SourceLocation        `json:"source"`
-	InputSchema    string                `json:"input_schema"`
-	StateSchema    string                `json:"state_schema"`
-	OutputSchema   string                `json:"output_schema"`
-	EntryNode      string                `json:"entry_node"`
-	TerminalNodes  []string              `json:"terminal_nodes"`
-	Initialization InitializationRecord  `json:"initialization"`
-	Nodes          []NodeRecord          `json:"nodes"`
-	Edges          []EdgeRecord          `json:"edges"`
-	ParallelGroups []ParallelGroupRecord `json:"parallel_groups"`
-	Collections    []CollectionRecord    `json:"collections"`
-	Loops          []LoopRecord          `json:"loops"`
-	DeclaredGraphs []string              `json:"declared_graphs"`
-	DeclaredTools  []string              `json:"declared_tools"`
-	DeclaredModels []string              `json:"declared_models"`
-	Limits         GraphLimits           `json:"limits"`
-	Recovery       RecoveryPolicy        `json:"recovery"`
+	GraphID                  string                `json:"graph_id"`
+	GraphDefinitionDigest    string                `json:"graph_definition_digest,omitempty"`
+	GraphConfigurationDigest string                `json:"graph_configuration_digest,omitempty"`
+	Category                 string                `json:"category"`
+	MajorVersion             int                   `json:"major_version"`
+	PublicContract           PublicContract        `json:"public_contract"`
+	Description              string                `json:"description,omitempty"`
+	Source                   SourceLocation        `json:"source"`
+	InputSchema              string                `json:"input_schema"`
+	StateSchema              string                `json:"state_schema"`
+	OutputSchema             string                `json:"output_schema"`
+	EntryNode                string                `json:"entry_node"`
+	TerminalNodes            []string              `json:"terminal_nodes"`
+	Initialization           InitializationRecord  `json:"initialization"`
+	Nodes                    []NodeRecord          `json:"nodes"`
+	Edges                    []EdgeRecord          `json:"edges"`
+	ParallelGroups           []ParallelGroupRecord `json:"parallel_groups"`
+	Collections              []CollectionRecord    `json:"collections"`
+	Loops                    []LoopRecord          `json:"loops"`
+	DeclaredGraphs           []string              `json:"declared_graphs"`
+	DeclaredTools            []string              `json:"declared_tools"`
+	DeclaredModels           []string              `json:"declared_models"`
+	Limits                   GraphLimits           `json:"limits"`
+	Recovery                 RecoveryPolicy        `json:"recovery"`
 }
 
 // IdempotencyCapability describes an external target's write-side deduplication capability.
@@ -1020,6 +1023,7 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 	}
 
 	outEdges := make(map[string][]EdgeRecord)
+	seenExactEdge := make(map[string]string)
 	for _, e := range g.Edges {
 		fromNode, fromOK := nodeMap[e.From]
 		if !fromOK {
@@ -1044,6 +1048,20 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 			})
 			continue
 		}
+		exactKey := e.From + "|" + e.To + "|" + e.On + "|" + e.RouteKey
+		if prevEdgeID, dup := seenExactEdge[exactKey]; dup {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-002",
+				GraphID:       g.GraphID,
+				NodeID:        e.From,
+				EdgeID:        e.EdgeID,
+				Source:        fromNode.Source,
+				Message:       fmt.Sprintf("duplicate edge %s (%s -> %s on %s) already declared by %s", e.EdgeID, e.From, e.To, e.On, prevEdgeID),
+				Hint:          "Remove redundant flow.Edge(...) declarations; flow.Parallel already declares fork->branch and branch->join edges automatically.",
+			})
+			continue
+		}
+		seenExactEdge[exactKey] = e.EdgeID
 		if fromNode.Kind == "finish" {
 			issues = append(issues, ValidationIssue{
 				RequirementID: "WF-FLOW-001",

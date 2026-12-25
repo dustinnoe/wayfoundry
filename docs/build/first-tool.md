@@ -162,7 +162,7 @@ Wayfoundry validates your tool and **automatically generates** `internal/wayfoun
 When returning errors from an `Adapter` implementation, wrap failures with `tool.NewAdapterError(tool.CompletionNotPerformed, tool.NewFailure("UPSTREAM_ERROR", tool.FailureDependency, err.Error(), tool.Retryable(true)))` (or `tool.CompletionUnknown` when an external mutation may have succeeded) and always respect `ctx.Cancellation()`.
 
 !!! note "Using `wayfoundry run` vs. Your Compiled Application Binary"
-    Because `wayfoundry run` cannot auto-wire custom Go `Adapter` implementations, adding `type Adapter interface` to any tool means you execute graphs via your compiled application binary (`cmd/<app>/main.go` calling `wayfoundrygen.Registry(adapters, providers)` + `runtime.Open(...)`). `wayfoundry inspect`, `events`, `export`, and `graph` continue to work directly against the `L2`/`L3` store.
+    Because `wayfoundry run` cannot auto-wire custom Go `Adapter` implementations, adding `type Adapter interface` to any tool means you execute graphs via your compiled application binary (`cmd/<app>/main.go` calling `wayfoundrygen.Registry(adapters, providers)` + `runtime.Open(...)`). `wayfoundry inspect`, `events`, `export`, `graph`, `cancel`, and `approvals approve/reject` (without `--resume`) continue to work directly against the `L2`/`L3` store.
 
 Put your concrete GitHub HTTP client and credential lookup in `internal/adapters/github/get_issue/v1/adapter.go` (implementing `getissue.Adapter`). At startup in `cmd/<service>/main.go`, pass your concrete adapters straight into `wayfoundrygen.Registry(adapters, providers)`. Credentials stay inside the adapter and never enter graph `Input`, `State`, prompts, or events.
 

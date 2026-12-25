@@ -9,6 +9,8 @@
   "graphs": [
     {
       "graph_id": "payco/task/dispatch-payout/v1",
+      "graph_definition_digest": "sha256:4c5e664ee4eaf711c29564207f4419be20ca8e64cf265f25affb323b412203fe",
+      "graph_configuration_digest": "sha256:a232b4e10f95638244751d500d8c4b55f010c547825f2aef88c4ccdda505dd99",
       "category": "task",
       "major_version": 1,
       "public_contract": {

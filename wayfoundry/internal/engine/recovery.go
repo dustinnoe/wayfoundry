@@ -10,6 +10,7 @@ import (
 	"github.com/dustinnoe/wayfoundry/wayfoundry"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
 )
 
@@ -702,31 +703,37 @@ func (e *Engine) expireApproval(ap store.ApprovalRecord, now time.Time) (store.A
 
 // RunProjection matches docs/reference/schemas/run-projection.schema.json (WF-INSPECT-001..007).
 type RunProjection struct {
-	SchemaVersion           string                `json:"schema_version"`
-	ProjectionID            string                `json:"projection_id"`
-	WorkflowID              string                `json:"workflow_id"`
-	RunID                   string                `json:"run_id"`
-	DefinitionDigest        string                `json:"definition_digest"`
-	BuildID                 string                `json:"build_id,omitempty"`
-	Status                  string                `json:"status"`
-	ObservedThroughSequence int64                 `json:"observed_through_sequence"`
-	CreatedAt               string                `json:"created_at"`
-	StartedAt               *string               `json:"started_at"`
-	CompletedAt             *string               `json:"completed_at"`
-	Attempts                []ProjectionAttempt   `json:"attempts"`
-	Current                 ProjectionCurrent     `json:"current"`
-	GraphInstances          []ProjectionGraphInst `json:"graph_instances"`
-	NodeVisits              []ProjectionNodeVisit `json:"node_visits"`
-	EdgeTraversals          []ProjectionEdgeTrav  `json:"edge_traversals"`
-	ToolOutcomeIDs          []string              `json:"tool_outcome_ids"`
-	ApprovalIDs             []string              `json:"approval_ids"`
-	ArtifactRefs            []cap.ArtifactRefData `json:"artifact_refs"`
-	LastCheckpointID        *string               `json:"last_checkpoint_id"`
-	Terminal                *ProjectionTerminal   `json:"terminal"`
-	SuspensionFailure       *cap.FailureData      `json:"suspension_failure,omitempty"`
-	HistoryComplete         bool                  `json:"history_complete"`
-	ObservationGaps         []ProjectionGap       `json:"observation_gaps"`
-	Budgets                 *store.BudgetUsage    `json:"budgets,omitempty"`
+	SchemaVersion            string                `json:"schema_version"`
+	ProjectionID             string                `json:"projection_id"`
+	WorkflowID               string                `json:"workflow_id"`
+	RunID                    string                `json:"run_id"`
+	DefinitionDigest         string                `json:"definition_digest"`
+	GraphDefinitionDigest    string                `json:"graph_definition_digest,omitempty"`
+	GraphConfigurationDigest string                `json:"graph_configuration_digest,omitempty"`
+	BuildID                  string                `json:"build_id,omitempty"`
+	Status                   string                `json:"status"`
+	Principal                *config.Principal     `json:"principal,omitempty"`
+	IdempotencyKey           string                `json:"idempotency_key,omitempty"`
+	CancelledBy              *config.Principal     `json:"cancelled_by,omitempty"`
+	CancelReason             string                `json:"cancel_reason,omitempty"`
+	ObservedThroughSequence  int64                 `json:"observed_through_sequence"`
+	CreatedAt                string                `json:"created_at"`
+	StartedAt                *string               `json:"started_at"`
+	CompletedAt              *string               `json:"completed_at"`
+	Attempts                 []ProjectionAttempt   `json:"attempts"`
+	Current                  ProjectionCurrent     `json:"current"`
+	GraphInstances           []ProjectionGraphInst `json:"graph_instances"`
+	NodeVisits               []ProjectionNodeVisit `json:"node_visits"`
+	EdgeTraversals           []ProjectionEdgeTrav  `json:"edge_traversals"`
+	ToolOutcomeIDs           []string              `json:"tool_outcome_ids"`
+	ApprovalIDs              []string              `json:"approval_ids"`
+	ArtifactRefs             []cap.ArtifactRefData `json:"artifact_refs"`
+	LastCheckpointID         *string               `json:"last_checkpoint_id"`
+	Terminal                 *ProjectionTerminal   `json:"terminal"`
+	SuspensionFailure        *cap.FailureData      `json:"suspension_failure,omitempty"`
+	HistoryComplete          bool                  `json:"history_complete"`
+	ObservationGaps          []ProjectionGap       `json:"observation_gaps"`
+	Budgets                  *store.BudgetUsage    `json:"budgets,omitempty"`
 }
 
 type ProjectionAttempt struct {
@@ -747,6 +754,7 @@ type ProjectionGraphInst struct {
 	GraphInstanceID       string  `json:"graph_instance_id"`
 	GraphID               string  `json:"graph_id"`
 	ParentGraphInstanceID *string `json:"parent_graph_instance_id"`
+	ParentNodeID          string  `json:"parent_node_id,omitempty"`
 	Status                string  `json:"status"`
 	StartedAt             string  `json:"started_at"`
 	CompletedAt           *string `json:"completed_at"`
@@ -756,6 +764,7 @@ type ProjectionNodeVisit struct {
 	NodeAttemptID   string  `json:"node_attempt_id"`
 	GraphInstanceID string  `json:"graph_instance_id"`
 	NodeID          string  `json:"node_id"`
+	ItemKey         string  `json:"item_key,omitempty"`
 	Attempt         int64   `json:"attempt"`
 	Status          string  `json:"status"`
 	StartedAt       string  `json:"started_at"`
@@ -793,17 +802,20 @@ func BuildProjection(
 	artifacts []cap.ArtifactRefData,
 ) (*RunProjection, error) {
 	proj := &RunProjection{
-		SchemaVersion:    wayfoundry.SpecVersion,
-		ProjectionID:     projectionID,
-		WorkflowID:       run.WorkflowID,
-		RunID:            run.RunID,
-		DefinitionDigest: run.DefinitionDigest,
-		BuildID:          run.BuildID,
-		Status:           run.Status,
-		CreatedAt:        run.CreatedAt,
-		StartedAt:        run.StartedAt,
-		CompletedAt:      run.CompletedAt,
-		Attempts:         []ProjectionAttempt{},
+		SchemaVersion:            wayfoundry.SpecVersion,
+		ProjectionID:             projectionID,
+		WorkflowID:               run.WorkflowID,
+		RunID:                    run.RunID,
+		DefinitionDigest:         run.DefinitionDigest,
+		GraphDefinitionDigest:    run.GraphDefinitionDigest,
+		GraphConfigurationDigest: run.GraphConfigurationDigest,
+		BuildID:                  run.BuildID,
+		Status:                   run.Status,
+		IdempotencyKey:           run.IdempotencyKey,
+		CreatedAt:                run.CreatedAt,
+		StartedAt:                run.StartedAt,
+		CompletedAt:              run.CompletedAt,
+		Attempts:                 []ProjectionAttempt{},
 		Current: ProjectionCurrent{
 			ActiveGraphInstanceIDs: []string{},
 			ActiveNodeIDs:          []string{},
@@ -824,6 +836,10 @@ func BuildProjection(
 			ToolCallsUsed:   run.BudgetUsed.ToolCallsUsed,
 			RetriesUsed:     run.BudgetUsed.RetriesUsed,
 		},
+	}
+	if run.Principal.PrincipalID != "" {
+		pCopy := run.Principal
+		proj.Principal = &pCopy
 	}
 	if proj.ArtifactRefs == nil {
 		proj.ArtifactRefs = []cap.ArtifactRefData{}
@@ -866,6 +882,12 @@ func BuildProjection(
 			}
 
 		case "run.status_changed":
+			if cr := strVal(ev.Data["cancel_reason"]); cr != "" {
+				proj.CancelReason = cr
+			}
+			if cp := decodePrincipalMap(ev.Data["principal"]); cp != nil {
+				proj.CancelledBy = cp
+			}
 			if to, ok := ev.Data["to"].(string); ok {
 				proj.Status = to
 				if to == "running" {
@@ -890,10 +912,34 @@ func BuildProjection(
 			}
 
 		case "run.completed":
+			if cr := strVal(ev.Data["cancel_reason"]); cr != "" {
+				proj.CancelReason = cr
+			}
+			if cp := decodePrincipalMap(ev.Data["principal"]); cp != nil {
+				proj.CancelledBy = cp
+			}
 			if st, ok := ev.Data["status"].(string); ok {
 				proj.Status = st
 				t := ev.OccurredAt
 				proj.CompletedAt = &t
+				if st == "cancelled" {
+					for i := range proj.NodeVisits {
+						if proj.NodeVisits[i].CompletedAt == nil {
+							proj.NodeVisits[i].Status = "cancelled"
+							ts := ev.OccurredAt
+							proj.NodeVisits[i].CompletedAt = &ts
+						}
+					}
+					for i := range proj.GraphInstances {
+						if proj.GraphInstances[i].CompletedAt == nil {
+							proj.GraphInstances[i].Status = "cancelled"
+							ts := ev.OccurredAt
+							proj.GraphInstances[i].CompletedAt = &ts
+						}
+					}
+					activeNodes = make(map[string]bool)
+					activeGraphs = make(map[string]bool)
+				}
 			}
 
 		case "graph.started":
@@ -907,6 +953,7 @@ func BuildProjection(
 				GraphInstanceID:       gid,
 				GraphID:               ev.Execution.GraphID,
 				ParentGraphInstanceID: parent,
+				ParentNodeID:          strVal(ev.Data["call_node_id"]),
 				Status:                "running",
 				StartedAt:             ev.OccurredAt,
 			})
@@ -934,6 +981,7 @@ func BuildProjection(
 				NodeAttemptID:   naID,
 				GraphInstanceID: ev.Execution.GraphInstanceID,
 				NodeID:          ev.Execution.NodeID,
+				ItemKey:         strVal(ev.Data["item_key"]),
 				Attempt:         nodeAttempt,
 				Status:          "running",
 				StartedAt:       ev.OccurredAt,
@@ -1052,4 +1100,30 @@ func BuildProjection(
 func strVal(v any) string {
 	s, _ := v.(string)
 	return s
+}
+
+func decodePrincipalMap(v any) *config.Principal {
+	if v == nil {
+		return nil
+	}
+	if p, ok := v.(config.Principal); ok && p.PrincipalID != "" {
+		cp := p
+		return &cp
+	}
+	if p, ok := v.(*config.Principal); ok && p != nil && p.PrincipalID != "" {
+		cp := *p
+		return &cp
+	}
+	if m, ok := v.(map[string]any); ok {
+		p := config.Principal{
+			PrincipalID:          strVal(m["principal_id"]),
+			PrincipalClass:       strVal(m["principal_class"]),
+			AuthenticationMethod: strVal(m["authentication_method"]),
+			Assurance:            strVal(m["assurance"]),
+		}
+		if p.PrincipalID != "" {
+			return &p
+		}
+	}
+	return nil
 }

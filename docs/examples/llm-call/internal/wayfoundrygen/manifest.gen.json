@@ -9,6 +9,8 @@
   "graphs": [
     {
       "graph_id": "demo/context/ask-llm/v1",
+      "graph_definition_digest": "sha256:34000735f885b3f5d2c4300909a67acf7cc3170f68b7ff1518408a474965174d",
+      "graph_configuration_digest": "sha256:b0d50afbc4745c1b47ec1e266617078410ca281225b264e13cb0cdc650b635d7",
       "category": "context",
       "major_version": 1,
       "public_contract": {

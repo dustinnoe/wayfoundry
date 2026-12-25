@@ -132,6 +132,9 @@ func RenderMermaid(m *manifest.ApplicationManifest, graphID string, proj *engine
 	if terminalFailureCode != "" && proj != nil && proj.Terminal != nil && proj.Terminal.Failure != nil {
 		failID := sanitizeID(g.GraphID + "#terminal_failure")
 		fmt.Fprintf(&b, "        %s[\"TERMINAL %s: %s\"]\n", failID, escapeLabel(proj.Status), escapeLabel(terminalFailureCode))
+		if srcNode := lastFailedNodeInGraph(g, proj); srcNode != "" {
+			fmt.Fprintf(&b, "        %s -.->|\"%s\"| %s\n", sanitizeID(srcNode), escapeLabel(terminalFailureCode), failID)
+		}
 	}
 	b.WriteString("    end\n")
 	return b.String(), nil
@@ -233,6 +236,9 @@ func RenderDOT(m *manifest.ApplicationManifest, graphID string, proj *engine.Run
 	if terminalFailureCode != "" && proj != nil && proj.Terminal != nil && proj.Terminal.Failure != nil {
 		failID := sanitizeID(g.GraphID + "#terminal_failure")
 		fmt.Fprintf(&b, "    %s [shape=octagon, label=%q];\n", failID, fmt.Sprintf("TERMINAL %s\n%s", proj.Status, terminalFailureCode))
+		if srcNode := lastFailedNodeInGraph(g, proj); srcNode != "" {
+			fmt.Fprintf(&b, "    %s -> %s [style=dashed, label=%q];\n", sanitizeID(srcNode), failID, terminalFailureCode)
+		}
 	}
 	b.WriteString("  }\n")
 	b.WriteString("}\n")
@@ -287,4 +293,39 @@ func sanitizeID(id string) string {
 
 func escapeLabel(s string) string {
 	return strings.ReplaceAll(s, `"`, `'`)
+}
+
+func lastFailedNodeInGraph(g manifest.GraphRecord, proj *engine.RunProjection) string {
+	if proj == nil {
+		return ""
+	}
+	inGraph := make(map[string]bool, len(g.Nodes))
+	for _, n := range g.Nodes {
+		inGraph[n.NodeID] = true
+	}
+	loopHeaders := make(map[string]bool, len(g.Loops))
+	for _, l := range g.Loops {
+		loopHeaders[l.Header] = true
+	}
+	var lastFailed, lastLoopHeader, lastAny string
+	for _, nv := range proj.NodeVisits {
+		if !inGraph[nv.NodeID] {
+			continue
+		}
+		lastAny = nv.NodeID
+		if loopHeaders[nv.NodeID] {
+			lastLoopHeader = nv.NodeID
+		}
+		switch nv.Status {
+		case "failed", "partially_completed", "outcome_unknown", "cancelled":
+			lastFailed = nv.NodeID
+		}
+	}
+	if lastFailed != "" {
+		return lastFailed
+	}
+	if proj.Terminal != nil && proj.Terminal.Failure != nil && proj.Terminal.Failure.Code == "LOOP_MAX_VISITS_EXCEEDED" && lastLoopHeader != "" {
+		return lastLoopHeader
+	}
+	return lastAny
 }
