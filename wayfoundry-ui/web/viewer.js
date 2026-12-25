@@ -205,12 +205,14 @@ function validateManifest(manifest) {
       "loops", "collections",
       "declared_graphs", "declared_tools", "declared_models", "limits", "recovery", "public_contract",
     ];
-    const allowed = [...required, "description"];
+    const allowed = [...required, "description", "graph_definition_digest", "graph_configuration_digest"];
     requireKeys(graph, required, path);
     allowOnlyKeys(graph, allowed, path);
     requireString(graph.graph_id, `${path}.graph_id`);
     if (graphIds.has(graph.graph_id)) invalid(`${path}.graph_id`, "must be unique");
     graphIds.add(graph.graph_id);
+    if (graph.graph_definition_digest !== undefined) requireString(graph.graph_definition_digest, `${path}.graph_definition_digest`);
+    if (graph.graph_configuration_digest !== undefined) requireString(graph.graph_configuration_digest, `${path}.graph_configuration_digest`);
     if (!["orchestrator", "task", "context"].includes(graph.category)) invalid(`${path}.category`, "must be orchestrator, task, or context");
     if (graph.description !== undefined) requireString(graph.description, `${path}.description`);
     validateSource(graph.source, `${path}.source`);
@@ -399,14 +401,35 @@ function validateProjection(run, manifest, manifestIndex, events, eventIndex) {
     "graph_instances", "node_visits", "edge_traversals", "tool_outcome_ids", "approval_ids", "artifact_refs",
     "last_checkpoint_id", "terminal", "history_complete", "observation_gaps",
   ];
-  const allowedRootKeys = [...requiredRootKeys, "build_id"];
+  const allowedRootKeys = [
+    ...requiredRootKeys,
+    "build_id",
+    "graph_definition_digest",
+    "graph_configuration_digest",
+    "principal",
+    "idempotency_key",
+    "cancelled_by",
+    "cancel_reason",
+    "suspension_failure",
+    "budgets",
+    "checkpoints",
+  ];
   requireKeys(run, requiredRootKeys, "run projection");
   allowOnlyKeys(run, allowedRootKeys, "run projection");
   requireVersion(run.schema_version, "run projection.schema_version");
   for (const key of ["projection_id", "workflow_id", "run_id", "definition_digest", "status"]) {
     requireString(run[key], `run projection.${key}`);
   }
-  if (run.build_id !== undefined) requireString(run.build_id, "run projection.build_id");
+  for (const key of ["build_id", "graph_definition_digest", "graph_configuration_digest", "idempotency_key", "cancel_reason"]) {
+    if (run[key] !== undefined) requireString(run[key], `run projection.${key}`);
+  }
+  for (const key of ["principal", "cancelled_by", "budgets"]) {
+    if (run[key] !== undefined && run[key] !== null) requireObject(run[key], `run projection.${key}`);
+  }
+  if (run.suspension_failure !== undefined && run.suspension_failure !== null) {
+    validateFailure(run.suspension_failure, "run projection.suspension_failure");
+  }
+  if (run.checkpoints !== undefined) requireArray(run.checkpoints, "run projection.checkpoints");
   requireTimestamp(run.created_at, "run projection.created_at");
   if (run.started_at !== null) requireTimestamp(run.started_at, "run projection.started_at");
   if (run.completed_at !== null) requireTimestamp(run.completed_at, "run projection.completed_at");
@@ -447,12 +470,15 @@ function validateProjection(run, manifest, manifestIndex, events, eventIndex) {
   for (const [index, instance] of graphInstances.entries()) {
     const path = `run projection.graph_instances[${index}]`;
     requireObject(instance, path);
-    const keys = ["graph_instance_id", "graph_id", "parent_graph_instance_id", "status", "started_at", "completed_at"];
-    requireKeys(instance, keys, path);
-    allowOnlyKeys(instance, keys, path);
+    const required = ["graph_instance_id", "graph_id", "parent_graph_instance_id", "status", "started_at", "completed_at"];
+    const allowed = [...required, "parent_node_id", "retry_count"];
+    requireKeys(instance, required, path);
+    allowOnlyKeys(instance, allowed, path);
     requireString(instance.graph_instance_id, `${path}.graph_instance_id`);
     if (graphInstanceById.has(instance.graph_instance_id)) invalid(`${path}.graph_instance_id`, "must be unique");
     requireReference(instance.graph_id, manifestIndex.graphIds, `${path}.graph_id`);
+    if (instance.parent_node_id !== undefined) requireReference(instance.parent_node_id, manifestIndex.nodeIds, `${path}.parent_node_id`);
+    if (instance.retry_count !== undefined) requireInteger(instance.retry_count, `${path}.retry_count`, 0);
     requireString(instance.status, `${path}.status`);
     requireTimestamp(instance.started_at, `${path}.started_at`);
     if (instance.completed_at !== null) requireTimestamp(instance.completed_at, `${path}.completed_at`);
@@ -477,9 +503,10 @@ function validateProjection(run, manifest, manifestIndex, events, eventIndex) {
   for (const [index, visit] of nodeVisits.entries()) {
     const path = `run projection.node_visits[${index}]`;
     requireObject(visit, path);
-    const keys = ["node_attempt_id", "graph_instance_id", "node_id", "attempt", "status", "started_at", "completed_at"];
-    requireKeys(visit, keys, path);
-    allowOnlyKeys(visit, keys, path);
+    const required = ["node_attempt_id", "graph_instance_id", "node_id", "attempt", "status", "started_at", "completed_at"];
+    const allowed = [...required, "item_key", "retry_count"];
+    requireKeys(visit, required, path);
+    allowOnlyKeys(visit, allowed, path);
     requireString(visit.node_attempt_id, `${path}.node_attempt_id`);
     if (nodeAttemptIds.has(visit.node_attempt_id)) invalid(`${path}.node_attempt_id`, "must be unique");
     nodeAttemptIds.add(visit.node_attempt_id);
@@ -488,7 +515,9 @@ function validateProjection(run, manifest, manifestIndex, events, eventIndex) {
     if (!instance) invalid(`${path}.graph_instance_id`, "must reference a graph instance");
     requireReference(visit.node_id, manifestIndex.nodeIds, `${path}.node_id`);
     if (manifestIndex.nodeToGraph.get(visit.node_id) !== instance.graph_id) invalid(`${path}.node_id`, "must belong to the referenced graph instance");
+    if (visit.item_key !== undefined) requireString(visit.item_key, `${path}.item_key`);
     requireInteger(visit.attempt, `${path}.attempt`, 1);
+    if (visit.retry_count !== undefined) requireInteger(visit.retry_count, `${path}.retry_count`, 0);
     requireString(visit.status, `${path}.status`);
     requireTimestamp(visit.started_at, `${path}.started_at`);
     if (visit.completed_at !== null) requireTimestamp(visit.completed_at, `${path}.completed_at`);
@@ -670,8 +699,13 @@ function validateProjectionSemantics(run, manifest, events) {
     if (record.started === null) invalid(path, "must have a graph.started event");
     if (instance.graph_id !== record.graphId) invalid(`${path}.graph_id`, "must match graph lifecycle events");
     if (instance.started_at !== record.started.occurred_at) invalid(`${path}.started_at`, "must match graph.started");
-    const expectedStatus = record.completed?.data.status ?? "running";
-    if (instance.status !== expectedStatus) invalid(`${path}.status`, "must match the latest graph lifecycle event");
+    const validOpenStatuses = new Set(["running"]);
+    if (run.status === "waiting_approval" || run.status === "suspended") validOpenStatuses.add(run.status);
+    if (record.completed !== null) {
+      if (instance.status !== record.completed.data.status) invalid(`${path}.status`, "must match the latest graph lifecycle event");
+    } else if (!validOpenStatuses.has(instance.status)) {
+      invalid(`${path}.status`, "must match the latest graph lifecycle event");
+    }
     const expectedCompletedAt = record.completed?.occurred_at ?? null;
     if (instance.completed_at !== expectedCompletedAt) invalid(`${path}.completed_at`, "must match graph.completed");
   }
@@ -720,10 +754,15 @@ function validateProjectionSemantics(run, manifest, events) {
       invalid(path, "must match the node attempt's journal identity");
     }
     const attemptOrdinal = nodeAttemptsByNode.get(visit.node_id).indexOf(visit.node_attempt_id) + 1;
-    if (visit.attempt !== attemptOrdinal) invalid(`${path}.attempt`, "must match the node attempt count in journal order");
+    if (visit.item_key === undefined && visit.attempt !== attemptOrdinal) invalid(`${path}.attempt`, "must match the node attempt count in journal order");
     if (visit.started_at !== record.started.occurred_at) invalid(`${path}.started_at`, "must match node.started");
-    const expectedStatus = record.completed?.data.status ?? "running";
-    if (visit.status !== expectedStatus) invalid(`${path}.status`, "must match the latest node lifecycle event");
+    const validOpenStatuses = new Set(["running"]);
+    if (run.status === "waiting_approval" || run.status === "suspended") validOpenStatuses.add(run.status);
+    if (record.completed !== null) {
+      if (visit.status !== record.completed.data.status) invalid(`${path}.status`, "must match the latest node lifecycle event");
+    } else if (!validOpenStatuses.has(visit.status)) {
+      invalid(`${path}.status`, "must match the latest node lifecycle event");
+    }
     const expectedCompletedAt = record.completed?.occurred_at ?? null;
     if (visit.completed_at !== expectedCompletedAt) invalid(`${path}.completed_at`, "must match node.completed");
   }
@@ -2207,6 +2246,7 @@ const KNOWN_BUNDLE_FILES = new Set([
   "operations.json",
   "tool-outcomes.json",
   "failure.json",
+  "export-meta.json",
 ]);
 
 const REQUIRED_BUNDLE_FILES = ["manifest.json", "events.json", "run-projection.json"];
