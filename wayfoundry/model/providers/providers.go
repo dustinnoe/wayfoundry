@@ -37,7 +37,7 @@ func resolveAPIKey(credentialRef, fallbackEnvVar string) (string, error) {
 		if val, ok := os.LookupEnv(fallbackEnvVar); ok && val != "" {
 			return val, nil
 		}
-		return "", fmt.Errorf("missing credential: set model_providers.<key>.credential (secret://env/<VAR>) or environment variable %s", fallbackEnvVar)
+		return "", fmt.Errorf("WF-CONFIG-004: missing credential: set model_providers.<key>.credential (secret://env/<VAR>) or environment variable %s", fallbackEnvVar)
 	}
 	return "", nil
 }
@@ -163,11 +163,14 @@ func ResolveSecret(ref string) (string, error) {
 	}
 	if strings.HasPrefix(ref, "secret://env/") {
 		varName := strings.TrimPrefix(ref, "secret://env/")
+		if varName == "" {
+			return "", fmt.Errorf("WF-CONFIG-004: empty environment variable name in secret reference %q", ref)
+		}
 		val, ok := os.LookupEnv(varName)
 		if !ok || val == "" {
-			return "", fmt.Errorf("environment variable %q referenced by %q is unset", varName, ref)
+			return "", fmt.Errorf("WF-CONFIG-004: environment variable %q referenced by %q is unset", varName, ref)
 		}
 		return val, nil
 	}
-	return "", fmt.Errorf("unsupported secret reference scheme %q (expected secret://env/<VAR>)", ref)
+	return "", fmt.Errorf("WF-CONFIG-004: unsupported secret reference scheme %q (expected secret://env/<VAR>)", ref)
 }

@@ -9,6 +9,8 @@
   "graphs": [
     {
       "graph_id": "hello/task/greet/v1",
+      "graph_definition_digest": "sha256:b7a748fcb600f4074a92246ce06e421ca134843a55e218b79e268f088a41c9a7",
+      "graph_configuration_digest": "sha256:2a1ee5da380664c0e617006e79e915166f2ef7df2f26b8e42e0b8967202df8e1",
       "category": "task",
       "major_version": 1,
       "public_contract": {

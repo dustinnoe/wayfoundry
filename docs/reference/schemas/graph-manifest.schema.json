@@ -156,6 +156,12 @@
         "graph_id": {
           "$ref": "common.schema.json#/$defs/graph_id"
         },
+        "graph_definition_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "graph_configuration_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
         "category": {
           "$ref": "common.schema.json#/$defs/graph_category"
         },
@@ -439,6 +445,20 @@
                   "pure_or_read",
                   "declared_independent"
                 ]
+              },
+              "branch_outcomes": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "succeeded",
+                    "empty",
+                    "failed",
+                    "partially_completed",
+                    "outcome_unknown"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
               }
             },
             "required": [

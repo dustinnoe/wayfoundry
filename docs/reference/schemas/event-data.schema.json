@@ -21,6 +21,14 @@
         },
         "definition_digest": {
           "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "principal": {
+          "$ref": "common.schema.json#/$defs/principal"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         }
       }
     },
@@ -58,10 +66,17 @@
           "$ref": "common.schema.json#/$defs/uuid_v7"
         },
         "reason": {
-          "enum": [
-            "dependency_outage",
-            "model_outage"
-          ]
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cancel_reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "principal": {
+          "$ref": "common.schema.json#/$defs/principal"
         },
         "failure": {
           "$ref": "failure.schema.json"
@@ -88,6 +103,14 @@
         "artifact_id": {
           "$ref": "common.schema.json#/$defs/uuid_v7"
         },
+        "cancel_reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "principal": {
+          "$ref": "common.schema.json#/$defs/principal"
+        },
         "failure": {
           "$ref": "failure.schema.json"
         }
@@ -109,6 +132,9 @@
               "type": "null"
             }
           ]
+        },
+        "call_node_id": {
+          "$ref": "common.schema.json#/$defs/node_id"
         }
       }
     },
@@ -188,6 +214,16 @@
       "properties": {
         "status": {
           "const": "running"
+        },
+        "node_attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "item_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         }
       }
     },
@@ -258,6 +294,11 @@
         },
         "artifact_id": {
           "$ref": "common.schema.json#/$defs/uuid_v7"
+        },
+        "item_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         },
         "failure": {
           "$ref": "failure.schema.json"
@@ -965,7 +1006,17 @@
           "const": "allowed"
         },
         "approval": {
-          "const": "approved"
+          "enum": [
+            "approved",
+            "waived"
+          ]
+        },
+        "waiver_rule_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{0,127}$"
+        },
+        "policy_digest": {
+          "$ref": "common.schema.json#/$defs/sha256"
         }
       }
     },
@@ -1105,6 +1156,14 @@
             "failed",
             "outcome_unknown"
           ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "failure": {
+          "$ref": "failure.schema.json"
         }
       }
     },

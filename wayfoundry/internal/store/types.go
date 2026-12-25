@@ -14,13 +14,14 @@ import (
 const CurrentStoreSchemaVersion = 1
 
 var (
-	ErrNotFound          = errors.New("store: record not found")
-	ErrConflict          = errors.New("store: conflict")
-	ErrStaleOwnerEpoch   = errors.New("store: stale owner epoch")
-	ErrArtifactCorrupt   = errors.New("store: artifact digest or size mismatch")
-	ErrStoreLocked       = errors.New("store: exclusive owner lock already held")
-	ErrLeaseHeld         = errors.New("store: run lease is currently held by another active worker")
-	ErrUnsupportedSchema = errors.New("store: unsupported newer store schema version")
+	ErrNotFound            = errors.New("store: record not found")
+	ErrConflict            = errors.New("store: conflict")
+	ErrStaleOwnerEpoch     = errors.New("store: stale owner epoch")
+	ErrArtifactCorrupt     = errors.New("store: artifact digest or size mismatch")
+	ErrStoreLocked         = errors.New("store: exclusive owner lock already held")
+	ErrLeaseHeld           = errors.New("store: run lease is currently held by another active worker")
+	ErrUnsupportedSchema   = errors.New("store: unsupported newer store schema version")
+	ErrStoreNotInitialized = errors.New("store: L2 database not yet initialized (no runs recorded)")
 )
 
 // EventEnvelope matches docs/reference/schemas/event-envelope.schema.json (WF-EVENT-002..010).
@@ -86,6 +87,7 @@ type RunRecord struct {
 	BuildID                  string               `json:"build_id,omitempty"`
 	Status                   string               `json:"status"`
 	Principal                config.Principal     `json:"principal"`
+	IdempotencyKey           string               `json:"idempotency_key,omitempty"`
 	CorrelationID            *string              `json:"correlation_id"`
 	InputJSON                []byte               `json:"input_json"`
 	OutputJSON               []byte               `json:"output_json,omitempty"`
@@ -254,6 +256,7 @@ type OperationRecord struct {
 	FirstStartedAt    string           `json:"first_started_at,omitempty"`
 	ReconcileAttempts uint32           `json:"reconcile_attempts,omitempty"`
 	ApprovalID        *string          `json:"approval_id"`
+	WaiverRuleID      string           `json:"waiver_rule_id,omitempty"`
 	OutcomeID         string           `json:"outcome_id,omitempty"`
 	OutcomeStatus     string           `json:"outcome_status,omitempty"`
 	OutcomeOutputJSON []byte           `json:"outcome_output_json,omitempty"`

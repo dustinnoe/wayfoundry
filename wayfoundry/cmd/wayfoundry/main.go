@@ -152,6 +152,15 @@ Commands:
   doctor [--repo PATH] [--environment ENV]
   conformance [--repo PATH] [--environment ENV]
   version | --version | -v
+
+Exit Codes:
+  0  success
+  1  internal error
+  2  validation, input, config, or not-found error
+  3  authentication, authorization, or approval error
+  4  compatibility or stale generated code error
+  5  storage or external dependency unavailable
+  6  run terminated in failed, partially_completed, outcome_unknown, or cancelled state
 `, Version, wayfoundry.ProfileIdentity)
 }
 
@@ -507,7 +516,7 @@ func cmdGraph(args []string) int {
 	format := fs.String("format", "mermaid", "Output format: json|dot|mermaid")
 	runID := fs.String("run", "", "Optional run ID for execution overlay")
 	env := fs.String("environment", "", "Environment for store lookup")
-	allowMismatch := fs.Bool("allow-manifest-mismatch", false, "Allow overlaying a historical run whose definition_digest differs from current manifest")
+	allowMismatch := fs.Bool("allow-manifest-mismatch", false, "Allow overlaying a historical run whose graph_definition_digest differs from current manifest")
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: wayfoundry graph GRAPH_ID [--repo PATH] [--environment ENV] [--format json|dot|mermaid] [--run RUN_ID] [--allow-manifest-mismatch]")
 		fs.PrintDefaults()
@@ -541,24 +550,22 @@ func cmdGraph(args []string) int {
 	if *runID != "" {
 		st, err := openReadOnlyStore(*repo, *env)
 		if err != nil {
+			if errors.Is(err, store.ErrStoreNotInitialized) {
+				fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", *runID)
+				return ExitValidation
+			}
 			fmt.Fprintln(os.Stderr, err)
 			return exitCodeForStoreError(err)
 		}
 		defer st.Close()
 		rRec, err := st.GetRun(*runID)
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", *runID)
+				return ExitValidation
+			}
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
-		}
-		if !*allowMismatch {
-			if rRec.GraphID != graphID {
-				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: run %s belongs to graph %q, not %q (pass --allow-manifest-mismatch to override)\n", rRec.RunID, rRec.GraphID, graphID)
-				return ExitCompatibility
-			}
-			if err := checkRunManifestDigestCompat(rRec, m); err != nil {
-				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: %v; recompile matching version or pass --allow-manifest-mismatch\n", err)
-				return ExitCompatibility
-			}
 		}
 		evs, _ := st.ListEvents(*runID, 0)
 		apps, _ := st.ListApprovals(*runID, false)
@@ -568,6 +575,25 @@ func cmdGraph(args []string) int {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return ExitInternal
+		}
+		if !*allowMismatch {
+			inRun := rRec.GraphID == graphID
+			if !inRun {
+				for _, gi := range proj.GraphInstances {
+					if gi.GraphID == graphID {
+						inRun = true
+						break
+					}
+				}
+			}
+			if !inRun {
+				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: run %s belongs to graph %q (and did not invoke %q); pass --allow-manifest-mismatch to override\n", rRec.RunID, rRec.GraphID, graphID)
+				return ExitCompatibility
+			}
+			if err := checkRunManifestDigestCompat(rRec, m); err != nil {
+				fmt.Fprintf(os.Stderr, "WF-INSPECT-003: %v; recompile matching version or pass --allow-manifest-mismatch\n", err)
+				return ExitCompatibility
+			}
 		}
 	}
 
@@ -629,12 +655,20 @@ func cmdInspect(args []string) int {
 	runID := posArgs[0]
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
+		if errors.Is(err, store.ErrStoreNotInitialized) {
+			fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", runID)
+			return ExitValidation
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 	rRec, err := st.GetRun(runID)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", runID)
+			return ExitValidation
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
@@ -654,6 +688,14 @@ func cmdInspect(args []string) int {
 	return writeJSON(proj)
 }
 
+func sanitizeTableText(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\t", " ")
+	return strings.TrimSpace(s)
+}
+
 func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintf(tw, "RUN_ID\t%s\n", proj.RunID)
@@ -670,8 +712,26 @@ func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
 	if proj.CompletedAt != nil {
 		fmt.Fprintf(tw, "COMPLETED_AT\t%s\n", *proj.CompletedAt)
 	}
+	if proj.Principal != nil && proj.Principal.PrincipalID != "" {
+		fmt.Fprintf(tw, "PRINCIPAL\t%s (%s)\n", proj.Principal.PrincipalID, proj.Principal.PrincipalClass)
+	}
+	if proj.IdempotencyKey != "" {
+		fmt.Fprintf(tw, "IDEMPOTENCY_KEY\t%s\n", proj.IdempotencyKey)
+	}
+	if proj.CancelledBy != nil && proj.CancelledBy.PrincipalID != "" {
+		fmt.Fprintf(tw, "CANCELLED_BY\t%s (%s)\n", proj.CancelledBy.PrincipalID, proj.CancelledBy.PrincipalClass)
+	}
+	if proj.CancelReason != "" {
+		fmt.Fprintf(tw, "CANCEL_REASON\t%s\n", sanitizeTableText(proj.CancelReason))
+	}
 	if proj.DefinitionDigest != "" {
 		fmt.Fprintf(tw, "DEFINITION_DIGEST\t%s\n", proj.DefinitionDigest)
+	}
+	if proj.GraphDefinitionDigest != "" {
+		fmt.Fprintf(tw, "GRAPH_DEF_DIGEST\t%s\n", proj.GraphDefinitionDigest)
+	}
+	if proj.GraphConfigurationDigest != "" {
+		fmt.Fprintf(tw, "GRAPH_CFG_DIGEST\t%s\n", proj.GraphConfigurationDigest)
 	}
 	fmt.Fprintf(tw, "NODES\t%d\n", len(proj.NodeVisits))
 	fmt.Fprintf(tw, "EDGES\t%d\n", len(proj.EdgeTraversals))
@@ -687,27 +747,48 @@ func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
 	}
 	if proj.Terminal != nil && proj.Terminal.Failure != nil {
 		f := proj.Terminal.Failure
-		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
+		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, sanitizeTableText(f.Message), f.Retryable)
 	} else if proj.SuspensionFailure != nil {
 		f := proj.SuspensionFailure
-		fmt.Fprintf(tw, "SUSPENDED_REASON\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
+		fmt.Fprintf(tw, "SUSPENDED_REASON\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, sanitizeTableText(f.Message), f.Retryable)
 	} else if run.Failure != nil {
 		f := run.Failure
-		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, f.Message, f.Retryable)
+		fmt.Fprintf(tw, "FAILURE\t[%s] %s: %s (retryable=%v)\n", f.Kind, f.Code, sanitizeTableText(f.Message), f.Retryable)
 	}
 	_ = tw.Flush()
 
 	if len(proj.NodeVisits) > 0 {
 		fmt.Println()
 		ntw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(ntw, "NODE\tATTEMPT\tSTATUS\tRETRIES\tSTARTED_AT\tCOMPLETED_AT")
+		fmt.Fprintln(ntw, "NODE\tVISIT\tSTATUS\tRETRIES\tSTARTED_AT\tCOMPLETED_AT")
 		multiGraph := len(proj.GraphInstances) > 1
+		graphInstCount := make(map[string]int, len(proj.GraphInstances))
+		instByID := make(map[string]engine.ProjectionGraphInst, len(proj.GraphInstances))
+		instOrdinal := make(map[string]int, len(proj.GraphInstances))
+		for _, gi := range proj.GraphInstances {
+			graphInstCount[gi.GraphID]++
+			instOrdinal[gi.GraphInstanceID] = graphInstCount[gi.GraphID]
+			instByID[gi.GraphInstanceID] = gi
+		}
 		for _, nv := range proj.NodeVisits {
 			nodeLabel := nv.NodeID
 			if !multiGraph {
 				if idx := strings.LastIndex(nodeLabel, "#"); idx >= 0 {
 					nodeLabel = nodeLabel[idx+1:]
 				}
+			} else if gi, ok := instByID[nv.GraphInstanceID]; ok && graphInstCount[gi.GraphID] > 1 {
+				if gi.ParentNodeID != "" {
+					pShort := gi.ParentNodeID
+					if idx := strings.LastIndex(pShort, "#"); idx >= 0 {
+						pShort = pShort[idx+1:]
+					}
+					nodeLabel = fmt.Sprintf("%s (@%s#%d)", nodeLabel, pShort, instOrdinal[gi.GraphInstanceID])
+				} else {
+					nodeLabel = fmt.Sprintf("%s (#%d)", nodeLabel, instOrdinal[gi.GraphInstanceID])
+				}
+			}
+			if nv.ItemKey != "" {
+				nodeLabel = fmt.Sprintf("%s[%s]", nodeLabel, nv.ItemKey)
 			}
 			completed := "-"
 			if nv.CompletedAt != nil && *nv.CompletedAt != "" {
@@ -748,12 +829,20 @@ func cmdEvents(args []string) int {
 	}
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
+		if errors.Is(err, store.ErrStoreNotInitialized) {
+			fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", posArgs[0])
+			return ExitValidation
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return exitCodeForStoreError(err)
 	}
 	defer st.Close()
 	evs, err := st.ListEvents(posArgs[0], *after)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			fmt.Fprintf(os.Stderr, "RUN_NOT_FOUND (not_found): run %q not found\n", posArgs[0])
+			return ExitValidation
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
@@ -806,8 +895,11 @@ func cmdApprovals(args []string) int {
 		}
 		st, err := openReadOnlyStore(*repo, *env)
 		if err != nil {
+			if errors.Is(err, store.ErrStoreNotInitialized) {
+				return writeJSON([]store.ApprovalRecord{})
+			}
 			fmt.Fprintln(os.Stderr, err)
-			return ExitUnavailable
+			return exitCodeForStoreError(err)
 		}
 		defer st.Close()
 		apps, err := st.ListApprovals(*runID, true)
@@ -826,12 +918,20 @@ func cmdApprovals(args []string) int {
 		}
 		st, err := openReadOnlyStore(*repo, *env)
 		if err != nil {
+			if errors.Is(err, store.ErrStoreNotInitialized) {
+				fmt.Fprintf(os.Stderr, "APPROVAL_NOT_FOUND (not_found): approval %q not found\n", posArgs[0])
+				return ExitValidation
+			}
 			fmt.Fprintln(os.Stderr, err)
-			return ExitUnavailable
+			return exitCodeForStoreError(err)
 		}
 		defer st.Close()
 		ap, err := st.GetApproval(posArgs[0])
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				fmt.Fprintf(os.Stderr, "APPROVAL_NOT_FOUND (not_found): approval %q not found\n", posArgs[0])
+				return ExitValidation
+			}
 			fmt.Fprintln(os.Stderr, err)
 			return ExitValidation
 		}
@@ -916,7 +1016,7 @@ func cmdDoctor(args []string) int {
 		checks["secret_warnings"] = missingSecrets
 	}
 
-	_, stale, cerr := compiler.Check(compiler.CompileOptions{RepoRoot: *repo, Environment: *env})
+	unit, stale, cerr := compiler.Check(compiler.CompileOptions{RepoRoot: *repo, Environment: *env})
 	if cerr != nil {
 		checks["compiler"] = "error: " + cerr.Error()
 		writeJSON(checks)
@@ -929,6 +1029,13 @@ func cmdDoctor(args []string) int {
 	}
 	checks["compiler"] = "ok"
 	checks["generated"] = "fresh"
+	if unit != nil && len(unit.Warnings) > 0 {
+		warnStrs := make([]string, 0, len(unit.Warnings))
+		for _, w := range unit.Warnings {
+			warnStrs = append(warnStrs, w.Error())
+		}
+		checks["warnings"] = warnStrs
+	}
 
 	// Validate L2 SQLite store integrity & schema_version if initialized (WF-PERSIST-009, WF-MIGRATION-001).
 	if cfg.Durability == "L2" && cfg.Storage != nil && cfg.Storage.Metadata.Kind == "sqlite" {

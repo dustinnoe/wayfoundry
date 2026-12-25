@@ -9,6 +9,8 @@
   "graphs": [
     {
       "graph_id": "acme/context/evidence-search/v1",
+      "graph_definition_digest": "sha256:b2f703564feaf671f228c36ee749dcc002de29868c22e67bd81b68dd497a2380",
+      "graph_configuration_digest": "sha256:a233aa9037df3bb5d6bd4470454c4dec0cc05e6a1acaa735d82a8fbfd1322a13",
       "category": "context",
       "major_version": 1,
       "public_contract": {
@@ -246,6 +248,8 @@
     },
     {
       "graph_id": "acme/orchestrator/issue-triage/v1",
+      "graph_definition_digest": "sha256:11fe307ea003e2740103329f94e421217761a22f61668df0051c31cd0592edfe",
+      "graph_configuration_digest": "sha256:a233aa9037df3bb5d6bd4470454c4dec0cc05e6a1acaa735d82a8fbfd1322a13",
       "category": "orchestrator",
       "major_version": 1,
       "public_contract": {
@@ -451,6 +455,8 @@
     },
     {
       "graph_id": "acme/task/resolve-issue/v1",
+      "graph_definition_digest": "sha256:da82f9c9a17dc04041356fc2de6477c920e3977e5601217b4b735d6138adbc14",
+      "graph_configuration_digest": "sha256:9e55b0f83aa4db31acbbf315042bc549e6e380468635262fbd2766a7cd0cf428",
       "category": "task",
       "major_version": 1,
       "public_contract": {

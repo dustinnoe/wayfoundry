@@ -41,9 +41,9 @@ gh attestation verify wayfoundry_v0.1.0-alpha.4_linux_amd64.tar.gz --repo dustin
 ```
 
 ```powershell
-# Windows PowerShell checksum verification
-Get-FileHash .\wayfoundry_v0.1.0-alpha.4_windows_amd64.zip -Algorithm SHA256
-Select-String "wayfoundry_v0.1.0-alpha.4_windows_amd64.zip" .\checksums.txt
+# Windows PowerShell checksum verification (prints True when verified)
+$expected = (Select-String "wayfoundry_v0.1.0-alpha.4_windows_amd64.zip" .\checksums.txt).Line.Split()[0]
+(Get-FileHash .\wayfoundry_v0.1.0-alpha.4_windows_amd64.zip -Algorithm SHA256).Hash -ieq $expected
 ```
 
 Or install directly via Go (Go 1.26+):

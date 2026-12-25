@@ -34,8 +34,8 @@ Wayfoundry computes a per-graph `graph_definition_digest` and `graph_configurati
 | Change Type | Digest Impact | Effect on Paused `L2`/`L3` Runs |
 | --- | --- | --- |
 | Inline comments, whitespace, Go doc comments | Unchanged | Resumes cleanly on the exact same `run_id`. |
-| Adding a new `--major 2` graph or editing an unrelated graph | Unchanged for `v1` | Paused `v1` runs resume, inspect, and export cleanly alongside `v2`. |
-| Changing `config/policies.yaml` authorization/approval rules | Evaluated live on resume | Existing paused runs re-verify policy live on resume without breaking contract compatibility. |
+| Adding a new `--major 2` graph, adding `v2`-only rules in `config/policies.yaml`, or editing an unrelated graph | Unchanged for `v1` | Paused `v1` runs resume, inspect, and export cleanly alongside `v2`. |
+| Editing `config/policies.yaml` grants or approval rules that match `v1` | Changes `v1`'s `graph_configuration_digest` | `wayfoundry resume` fails closed with exit code `4` (`INCOMPATIBLE_DEFINITION`) and transitions paused `v1` runs to `suspended` so runs never resume silently under changed security rules. |
 | Editing `v1` contracts, nodes, edges, prompts, or `limits` | Changes `graph_definition_digest` / `graph_configuration_digest` | `wayfoundry resume` fails closed with exit code `4` (`INCOMPATIBLE_DEFINITION`) and transitions the run to `suspended`. |
 
 ---
@@ -68,7 +68,7 @@ wayfoundry runs list --repo ./my-app --graph acme/orchestrator/triage/v1 --statu
 wayfoundry runs list --repo ./my-app --graph acme/orchestrator/triage/v1 --status queued
 ```
 
-5. **Export any compliance audit bundles** for `v1` runs (`wayfoundry export <RUN_ID> --out ./archive/<RUN_ID>.zip --include-artifacts`), then quarantine `v1` safely with `wayfoundry destroy app/orchestrators/triage/v1 --repo ./my-app --pretend` followed by `--yes` and `wayfoundry compile`.
+5. **Export any compliance audit bundles** for `v1` runs (`wayfoundry export <RUN_ID> --out ./archive/<RUN_ID>.zip --include-artifacts`), remove any `v1`-only grants and approval rules from `config/policies.yaml` (so `wayfoundry check --release` does not warn on decommissioned graph/tool IDs), then quarantine `v1` safely with `wayfoundry destroy app/orchestrators/triage/v1 --repo ./my-app --pretend` followed by `--yes` and `wayfoundry compile`.
 
 ---
 

@@ -2014,7 +2014,7 @@ func (e *Engine) executeCollectionRegion(
 						Type:             "node.started",
 						Subject:          store.EventSubject{Kind: "node", ID: colRec.Item},
 						Execution:        store.EventExecution{GraphID: graphRec.GraphID, NodeID: colRec.Item, GraphInstanceID: graphInstID, NodeAttemptID: attemptID, Attempt: rs.run.AttemptNumber},
-						Data:             map[string]any{"status": "running", "node_attempt": int64(1)},
+						Data:             map[string]any{"status": "running", "node_attempt": attemptNum, "item_key": keys[idx]},
 						CausationEventID: causeS,
 						CorrelationID:    rs.run.CorrelationID,
 						Redaction:        store.EventRedaction{Classification: "internal", RedactedFields: []string{}},
@@ -2087,7 +2087,7 @@ func (e *Engine) executeCollectionRegion(
 				rs.mu.Lock()
 				seqC, causeC := rs.nextSeqForNodeLocked(attemptID)
 				evCID := e.uuids.NewUUIDv7()
-				compData := map[string]any{"status": res.Status}
+				compData := map[string]any{"status": res.Status, "item_key": keys[idx]}
 				if res.Failure != nil {
 					res.Failure.Message, _ = canon.RedactString(res.Failure.Message)
 					compData["failure"] = res.Failure
@@ -2164,6 +2164,45 @@ func (e *Engine) executeCollectionRegion(
 	rs.mu.Lock()
 	delete(rs.activeNodes[graphInstID], colRec.Item)
 	rs.mu.Unlock()
+
+	// Enforce declared OnBranchOutcomes fail-closed before entering Join (matching flow.Parallel).
+	// When OnBranchOutcomes is omitted, only "succeeded" item outcomes route to Join.
+	allowedOutcomes := colRec.BranchOutcomes
+	if len(allowedOutcomes) == 0 && len(colSpec.BranchOutcomes) > 0 {
+		allowedOutcomes = colSpec.BranchOutcomes
+	}
+	if len(allowedOutcomes) == 0 {
+		allowedOutcomes = []string{"succeeded"}
+	}
+	allowedSet := make(map[string]bool, len(allowedOutcomes))
+	for _, o := range allowedOutcomes {
+		allowedSet[o] = true
+	}
+	var unhandledOutcome *graphOutcome
+	for i := range branchResults {
+		st := branchResults[i].Status
+		if allowedSet[st] {
+			continue
+		}
+		if st == "" || st == "succeeded" {
+			st = "failed"
+		}
+		fail := branchResults[i].Failure
+		if fail == nil {
+			fail = &cap.FailureData{
+				Kind:    "bug",
+				Code:    "COLLECTION_ITEM_UNHANDLED",
+				Message: fmt.Sprintf("collection %s item %q ended with unhandled status %q", colRec.CollectionID, branchResults[i].Key, st),
+			}
+		}
+		if unhandledOutcome == nil || parallelOutcomeSeverity(st) > parallelOutcomeSeverity(unhandledOutcome.Status) {
+			unhandledOutcome = &graphOutcome{Status: st, Failure: fail}
+		}
+	}
+	if unhandledOutcome != nil {
+		return nil, *unhandledOutcome, nil, nil
+	}
+
 	return e.executeJoinNode(ctx, rs, graphRec, graphSpec, graphInstID, joinNode, baseStateJSON, branchResults)
 }
 

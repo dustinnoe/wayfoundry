@@ -1685,15 +1685,16 @@ wayfoundry check --repo ./my-triage-app --release
 
 # Render a compiled graph to Mermaid
 wayfoundry graph --repo ./my-triage-app --format mermaid my_triage_app/task/greet/v1`,
-    run: `# Start the Issue Triage orchestrator (pauses in waiting_approval)
-wayfoundry run acme/orchestrator/issue-triage/v1 \\
-  --repo docs/examples/issue-triage \\
-  --input docs/examples/issue-triage/input.json --wait
+    run: `# Run your compiled graph locally (durable L2 SQLite run)
+wayfoundry run my_triage_app/task/greet/v1 \\
+  --repo ./my-triage-app \\
+  --input '{"input":"hello"}' --wait
 
-# Inspect pending approval & approve as an independent approver
-wayfoundry approvals list --repo docs/examples/issue-triage
-wayfoundry approvals approve <APPROVAL_ID> --repo docs/examples/issue-triage \\
-  --principal user:reviewer --principal-class approver --reason "Verified" --resume`,
+# Inspect the persisted run projection & event stream
+wayfoundry runs list --repo ./my-triage-app
+wayfoundry inspect <RUN_ID> --repo ./my-triage-app
+
+# Want human-in-the-loop approvals? Clone the repo and try docs/examples/issue-triage`,
     inspect: `# Launch the standalone run inspector (zero runtime coupling)
 wayfoundry-ui serve --demo
 

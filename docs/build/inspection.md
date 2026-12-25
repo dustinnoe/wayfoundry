@@ -80,7 +80,7 @@ Every command supports `--help`, writes canonical, ANSI-color-free JSON to `stdo
 
 | Command | What It Does |
 | --- | --- |
-| `wayfoundry run GRAPH_ID --input FILE\|- [--repo PATH] [--environment ENV] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]` | Starts a run (relative `--input` paths fall back to `--repo`); returns after acceptance (`queued` on L2 until resumed, or `succeeded`/terminal when `--wait` is passed, exiting `6` on non-success terminal outcomes). |
+| `wayfoundry run GRAPH_ID --input FILE\|- [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]` | Starts a run (relative `--input` paths fall back to `--repo`); returns after acceptance (`queued` on L2 until resumed, or `succeeded`/terminal when `--wait` is passed, exiting `6` on non-success terminal outcomes). |
 | `wayfoundry approvals list [--repo PATH] [--environment ENV] [--run RUN_ID]` | Lists pending human approval records in the `L2`/`L3` store. |
 | `wayfoundry approvals show APPROVAL_ID [--repo PATH] [--environment ENV]` | Shows the full approval proposal, preview, scope, and `binding_digest`. |
 | `wayfoundry approvals approve\|reject APPROVAL_ID --principal ID --principal-class CLASS --reason TEXT [--resume] [--fixed-clock RFC3339] [--repo PATH] [--environment ENV]` | Records an authenticated approval or rejection decision and optionally resumes the paused run immediately. |
@@ -101,7 +101,7 @@ Every `wayfoundry` command shares one fixed exit code table (`WF-CLI-002`) so sh
 | --- | --- | --- |
 | **`0`** | Success | Command completed cleanly (or a waited run ended `succeeded`). |
 | **`1`** | Unexpected internal failure | Internal I/O or runtime error. |
-| **`2`** | Input / validation failure | Bad CLI flag, invalid YAML, invalid JSON input, or compile validation error. |
+| **`2`** | Input / validation / not-found failure | Bad CLI flag, invalid YAML, invalid JSON input, compile validation error, or missing run/approval/artifact ID (`RUN_NOT_FOUND`). |
 | **`3`** | Authorization / policy failure | Caller lacks permission or an approval decision was denied. |
 | **`4`** | Compatibility / staleness failure | Stale `internal/wayfoundrygen/` files, corrupt manifest, or incompatible resume digest. |
 | **`5`** | Dependency / storage unavailable | Cannot open `L2` SQLite store or inspect an out-of-process `L1` run. |
@@ -117,6 +117,33 @@ When troubleshooting a real run, follow this simple checklist:
 2. **Trace causal order, not just timestamps:** Parallel branches (`flow.Parallel`, `flow.Collection`) overlap in wall-clock time. Follow `causation_event_id` links and gap-free `sequence` numbers (`1, 2, 3, ...`) to see what triggered what.
 3. **Distinguish nodes from retries and attempts:** Tool and model retries execute within the same `node_attempt_id` (tracked via `node.retry_scheduled` events and `retry_count` on `node_visits` + `budgets.retries_used`), while loop re-entries or restarts create new `node_visits`.
 4. **Watch for explicit gaps:** If sensitive fields were redacted or older events were trimmed by retention rules, Wayfoundry inserts explicit redaction metadata or `observation.gap` markers instead of silently omitting history.
+
+### 4.1 Sample Canonical Event Envelope
+
+Every event returned by `wayfoundry events <RUN_ID>` follows `docs/reference/schemas/event-envelope.schema.json`:
+
+```json
+{
+  "schema_version": "0.1.0-alpha",
+  "event_id": "019a9f51-...",
+  "run_id": "019a9f51-...",
+  "sequence": 4,
+  "occurred_at": "2026-01-01T00:00:00Z",
+  "type": "node.completed",
+  "subject": { "kind": "node", "id": "acme/task/greet/v1#prepare" },
+  "execution": {
+    "graph_id": "acme/task/greet/v1",
+    "graph_instance_id": "019a9f51-...",
+    "node_id": "acme/task/greet/v1#prepare",
+    "node_attempt_id": "019a9f51-...",
+    "attempt": 1
+  },
+  "data": { "status": "succeeded", "node_attempt": 1 },
+  "causation_event_id": "019a9f51-...",
+  "correlation_id": "019a9f51-...",
+  "redaction": { "classification": "internal", "redacted_fields": [] }
+}
+```
 
 ---
 

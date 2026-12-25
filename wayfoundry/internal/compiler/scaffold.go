@@ -216,7 +216,7 @@ func ScaffoldTool(repoRoot, namespace, name, effect string, major int, pretend, 
 	case "destroy":
 		ctor = "Destroy"
 	default:
-		return nil, fmt.Errorf("WF-GENERATOR-013: invalid --effect %q", effect)
+		return nil, fmt.Errorf("WF-GENERATOR-013: invalid --effect %q (expected one of: pure, read, write, communicate, destroy)", effect)
 	}
 
 	pkgName := strings.ReplaceAll(name, "_", "")

@@ -77,6 +77,8 @@ model_providers:
 
 Setting `outage_policy: suspend` on `L2` or `L3` tells Wayfoundry to checkpoint and suspend a run on recoverable external tool or LLM provider outages (`rate_limited`, `timeout`, or retryable `dependency` errors) after retries are exhausted, rather than terminating it as `failed`. `outage_policy: suspend` is rejected under `L1` durability.
 
+Note on retry budgets: `limits.retries` sets the **run-wide** retry budget across all tool and model calls in a run (default `32`; exhausting it terminates the run with `budget_exhausted / RETRIES_EXHAUSTED`), whereas each individual tool call also enforces a per-call retry ceiling (`OpenOptions.MaxToolRetries`, default `2`, or `tool.MaxRetries` / `tool.NeverAutoRetry()`). Whichever ceiling is reached first stops further retries.
+
 ### 2.1 Duration and Path Syntax
 
 - **Durations** use one positive whole number plus one of four units (`ms`, `s`, `m`, `h`), such as `3m` or `15m`. Compound or fractional forms like `1h30m` or `1.5h` are rejected so canonicalization is unambiguous.
@@ -171,7 +173,7 @@ Your graph code only ever names the logical profile (`"assistant"`), so you can 
 
 In `development` and `test`, `config/policies.yaml` is optional (built-in safe defaults allow `read` tools and require human approval for mutations). In `production`, `config/policies.yaml` is **required**.
 
-Policies are **fail-closed** (`authorization.default: deny`, `approval.default: required`) and support single-segment `*` wildcards in resource scopes:
+Policies are **fail-closed** (`authorization.default: deny`, `approval.default: required`) and support single-segment `*` wildcards in resource scopes (for example, `issues:acme/*` matches `issues:acme/wayfoundry`, and multi-segment paths require one `*` per segment such as `ti:ioc/*/*` to match `ti:ioc/ipv4/198.51.100.1`):
 
 ```yaml
 schema_version: "0.1.0-alpha"
@@ -249,6 +251,15 @@ Environment overlays use **typed field-specific replacement** (not recursive YAM
 
 `development`, `test`, and `production` are the standard environment names (custom lower-snake names like `staging` or `preprod` are also allowed). Production semantics activate **only** when `production` is explicitly selected — never merely because a custom name sounds similar.
 
+A minimal custom overlay (`config/environments/staging.yaml`) only needs `schema_version` plus the fields you want to override:
+
+```yaml
+schema_version: "0.1.0-alpha"
+limits:
+  wall_clock: 5m
+  concurrency: 4
+```
+
 ---
 
 ## 7. Secret References and Configuration Digest Pinning
@@ -270,12 +281,12 @@ Configure external tool adapters in `config/application.yaml` (or environment ov
 adapters:
   issues/create/v1:
     driver: http
-    endpoint: https://api.example.com/v1
+    endpoint: https://api.example.com/v1 # use allow_insecure_connection: true for http:// outside production
     credential: secret://env/ISSUES_API_TOKEN
     timeout: 5s
 ```
 
-When `timeout` is set, the runtime automatically enforces that per-attempt deadline on `tool.Context` (clamped to the run's remaining `limits.wall_clock`). Custom Go adapters wired via `wayfoundrygen.Adapters` read any endpoint or resolved secret they need at startup in `cmd/<app>/main.go`. Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
+When `timeout` is set, the runtime automatically enforces that per-attempt deadline on `tool.Context` (clamped to the run's remaining `limits.wall_clock`). Outside `production`, you can point an adapter at a local `http://` test server by adding `allow_insecure_connection: true` (rejected in `production`). Note that `adapters:` entries configure runtime deadlines and declarative metadata — custom Go tool `Adapter` interfaces declared in `tool.go` are still wired in Go via `wayfoundrygen.Registry(wayfoundrygen.Adapters{...}, ...)` in `cmd/<app>/main.go` (apps with custom Go tool adapters execute runs via your compiled app binary, though `wayfoundry approvals approve/reject` without `--resume` works directly via the CLI). Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
 
 ### 7.4 Narrowing Only
 

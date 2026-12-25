@@ -9,6 +9,8 @@
   "graphs": [
     {
       "graph_id": "simops/context/investigate-incident/v1",
+      "graph_definition_digest": "sha256:9a9fc3d1660606a0b3c4e832e1ec35adf4fe738917fb4210c7677d9ede71a855",
+      "graph_configuration_digest": "sha256:27c710c7967605f7acb199841f1f83d9b62c296a2f0aff12548f223db24ac64a",
       "category": "context",
       "major_version": 1,
       "public_contract": {
@@ -346,6 +348,8 @@
     },
     {
       "graph_id": "simops/orchestrator/incident-response/v1",
+      "graph_definition_digest": "sha256:4e560bea0d82ce67a34e8735ca993d4225c62335a04f31cd2c1acecea7bbe4b6",
+      "graph_configuration_digest": "sha256:27c710c7967605f7acb199841f1f83d9b62c296a2f0aff12548f223db24ac64a",
       "category": "orchestrator",
       "major_version": 1,
       "public_contract": {
@@ -611,6 +615,8 @@
     },
     {
       "graph_id": "simops/task/contain-identities/v1",
+      "graph_definition_digest": "sha256:6775bf12de03ad806652156e85cdda60c5d2dfc97a2b276f4e3b3ffc11ff0a7a",
+      "graph_configuration_digest": "sha256:cd41601b2d2740bd7c26a3603678570cea3876ce203ea50f37287ec08153a22d",
       "category": "task",
       "major_version": 1,
       "public_contract": {
@@ -799,6 +805,8 @@
     },
     {
       "graph_id": "simops/task/contain-network/v1",
+      "graph_definition_digest": "sha256:89b8c25c7416d658cf8624b978a415c58844f38f4fad06c6e9db641c7031dfbf",
+      "graph_configuration_digest": "sha256:cd41601b2d2740bd7c26a3603678570cea3876ce203ea50f37287ec08153a22d",
       "category": "task",
       "major_version": 1,
       "public_contract": {
@@ -1046,6 +1054,8 @@
     },
     {
       "graph_id": "simops/task/report-and-close/v1",
+      "graph_definition_digest": "sha256:5836990b7f1f04f5bfe5b42bb8c2d4761a7ddbd15d743067bd64090cd1e53983",
+      "graph_configuration_digest": "sha256:cd41601b2d2740bd7c26a3603678570cea3876ce203ea50f37287ec08153a22d",
       "category": "task",
       "major_version": 1,
       "public_contract": {

@@ -13,10 +13,12 @@ import (
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/generated"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/engine"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/manifest"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/prompt"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/schema"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/store"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/model/providers"
 )
@@ -204,6 +206,51 @@ func Open(opts OpenOptions) (*Runtime, error) {
 		return nil, err
 	}
 	return &Runtime{eng: eng, store: st}, nil
+}
+
+// ValidateRunInput validates graph existence, strict JSON encoding, size ceiling, and input
+// contract schema before opening any L2/L3 durable store so rejected inputs leave zero disk side effects.
+func ValidateRunInput(reg generated.Registry, contractSchemas map[string][]byte, graphID string, inputJSON []byte) error {
+	if len(reg.ManifestJSON) == 0 {
+		return nil
+	}
+	m, err := manifest.ParseAndValidate(reg.ManifestJSON)
+	if err != nil {
+		return err
+	}
+	graphRec, ok := m.FindGraph(graphID)
+	if !ok {
+		return &PublicError{
+			Failure:  cap.FailureData{Kind: "not_found", Code: "GRAPH_NOT_FOUND", Message: fmt.Sprintf("graph %q not found in manifest", graphID)},
+			EntityID: graphID,
+		}
+	}
+	_, canonInput, err := canon.DigestRawJSON(inputJSON)
+	if err != nil {
+		return &PublicError{
+			Failure:  cap.FailureData{Kind: "validation", Code: "INVALID_INPUT_JSON", Message: err.Error()},
+			EntityID: graphID,
+		}
+	}
+	if int64(len(canonInput)) > config.MaxStateBytes {
+		return &PublicError{
+			Failure:  cap.FailureData{Kind: "validation", Code: "INPUT_TOO_LARGE", Message: "input exceeds size ceiling"},
+			EntityID: graphID,
+		}
+	}
+	if rawSch, ok := contractSchemas[graphRec.InputSchema]; ok && len(rawSch) > 0 {
+		var schMap map[string]any
+		if err := json.Unmarshal(rawSch, &schMap); err != nil {
+			return fmt.Errorf("decode contract schema %s: %w", graphRec.InputSchema, err)
+		}
+		if err := schema.ValidateJSON(schMap, canonInput); err != nil {
+			return &PublicError{
+				Failure:  cap.FailureData{Kind: "validation", Code: "INPUT_CONTRACT_VIOLATION", Message: err.Error()},
+				EntityID: graphID,
+			}
+		}
+	}
+	return nil
 }
 
 // StartRun validates and accepts a new workflow run (WF-API-001..003).

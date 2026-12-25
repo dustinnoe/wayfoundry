@@ -45,12 +45,34 @@
     "definition_digest": {
       "$ref": "common.schema.json#/$defs/sha256"
     },
+    "graph_definition_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
+    "graph_configuration_digest": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
     "build_id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$"
     },
     "status": {
       "$ref": "common.schema.json#/$defs/run_status"
+    },
+    "principal": {
+      "$ref": "common.schema.json#/$defs/principal"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "cancelled_by": {
+      "$ref": "common.schema.json#/$defs/principal"
+    },
+    "cancel_reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
     },
     "observed_through_sequence": {
       "$ref": "common.schema.json#/$defs/ijson_uint"
@@ -229,6 +251,9 @@
         },
         "retries_used": {
           "$ref": "common.schema.json#/$defs/ijson_uint"
+        },
+        "wall_clock_ms_used": {
+          "$ref": "common.schema.json#/$defs/ijson_uint"
         }
       }
     }
@@ -308,6 +333,9 @@
             }
           ]
         },
+        "parent_node_id": {
+          "$ref": "common.schema.json#/$defs/node_id"
+        },
         "status": {
           "$ref": "common.schema.json#/$defs/graph_status"
         },
@@ -350,6 +378,11 @@
         },
         "node_id": {
           "$ref": "common.schema.json#/$defs/node_id"
+        },
+        "item_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         },
         "attempt": {
           "type": "integer",
