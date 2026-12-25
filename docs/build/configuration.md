@@ -77,7 +77,7 @@ model_providers:
 
 Setting `outage_policy: suspend` on `L2` or `L3` tells Wayfoundry to checkpoint and suspend a run on recoverable external tool or LLM provider outages (`rate_limited`, `timeout`, or retryable `dependency` errors) after retries are exhausted, rather than terminating it as `failed`. `outage_policy: suspend` is rejected under `L1` durability.
 
-Note on retry budgets: `limits.retries` sets the **run-wide** retry budget across all tool and model calls in a run (default `32`; exhausting it terminates the run with `budget_exhausted / RETRIES_EXHAUSTED`), whereas each individual tool call also enforces a per-call retry ceiling (`OpenOptions.MaxToolRetries`, default `2`, or `tool.MaxRetries` / `tool.NeverAutoRetry()`). Whichever ceiling is reached first stops further retries.
+Note on retry budgets: `limits.retries` sets the **run-wide** retry budget across all tool and model calls in a run (default `32`; exhausting it terminates the run with `budget_exhausted / RETRIES_EXHAUSTED`), whereas each individual tool call also enforces a per-call retry ceiling (`runtime.OpenOptions.MaxToolRetries`, default `2`, or disabled via `tool.NeverAutoRetry()`). Whichever ceiling is reached first stops further retries. Custom Go tool retries use a fixed jittered ~4x exponential backoff (~250ms, ~1s, ~4s) clamped to remaining `wall_clock` (`Retry-After` is honored on built-in HTTP model providers, not on `tool.Failure`).
 
 ### 2.1 Duration and Path Syntax
 
@@ -227,7 +227,7 @@ approval:
       self_approval: false
 ```
 
-Note that `decision: trusted_waiver` requires `self_approval: false` and omits `decider_principal_classes` (because no human approver is involved). For human approval rules (`authenticated_human`), keep `validity` within your configured `limits.wall_clock` (default `15m`) or raise `limits.wall_clock` so `wayfoundry check --release` does not flag `WF-RECOVERY-012`.
+Note that `authorization.grants` apply strictly to tool invocations (`tools:` requires 1..128 tool IDs; `actions:` is a closed enum of `invoke` and `approve`). For `approval.rules`, `decision: trusted_waiver` requires `self_approval: false` and omits `decider_principal_classes` (because no human approver is involved). For human approval rules (`authenticated_human`), keep `validity` within your configured `limits.wall_clock` (default `15m`) or raise `limits.wall_clock` so `wayfoundry check --release` does not flag `WF-RECOVERY-012`.
 
 ---
 
@@ -286,7 +286,26 @@ adapters:
     timeout: 5s
 ```
 
-When `timeout` is set, the runtime automatically enforces that per-attempt deadline on `tool.Context` (clamped to the run's remaining `limits.wall_clock`). Outside `production`, you can point an adapter at a local `http://` test server by adding `allow_insecure_connection: true` (rejected in `production`). Note that `adapters:` entries configure runtime deadlines and declarative metadata — custom Go tool `Adapter` interfaces declared in `tool.go` are still wired in Go via `wayfoundrygen.Registry(wayfoundrygen.Adapters{...}, ...)` in `cmd/<app>/main.go` (apps with custom Go tool adapters execute runs via your compiled app binary, though `wayfoundry approvals approve/reject` without `--resume` works directly via the CLI). Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
+When `timeout` is set, the runtime automatically enforces that per-attempt deadline on `tool.Context` (clamped to the run's remaining `limits.wall_clock`). Outside `production`, you can point an adapter at a local `http://` test server by adding `allow_insecure_connection: true` (rejected in `production`).
+
+In `cmd/<app>/main.go`, load the resolved per-environment adapter settings (`Endpoint`, `Timeout`, `AllowInsecureConnection`, and `ResolveCredential()`) with `runtime.LoadConfig` and pass your concrete adapter implementations into `wayfoundrygen.Registry(...)`:
+
+```go
+appCfg, err := runtime.LoadConfig(".", env)
+if err != nil {
+	log.Fatal(err)
+}
+adCfg, _ := appCfg.Adapter("issues/create/v1")
+apiToken, err := adCfg.ResolveCredential()
+if err != nil {
+	log.Fatal(err)
+}
+reg, err := wayfoundrygen.Registry(wayfoundrygen.Adapters{
+	IssuesCreate: issuesadapter.New(adCfg.Endpoint, apiToken, adCfg.Timeout),
+}, wayfoundrygen.Providers{})
+```
+
+Apps with custom Go tool adapters execute runs via your compiled app binary (`cmd/<app>/main.go`), though `wayfoundry inspect`, `events`, `export`, `graph`, `cancel`, and `approvals approve/reject` (without `--resume`) continue to work directly via the CLI. Note also that per `WF-RECOVERY-012`, absolute `wall_clock` deadlines continue across human approval waits (`waiting_approval`), so ensure `limits.wall_clock` accommodates your expected approval SLA.
 
 ### 7.4 Narrowing Only
 

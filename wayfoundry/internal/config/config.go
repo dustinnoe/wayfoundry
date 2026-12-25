@@ -531,9 +531,11 @@ func yamlNodeTypeDesc(n *yaml.Node) string {
 
 // ValidateSecretRef validates a secret:// reference under WF-CONFIG-004.
 // Only secret://env/<VAR> with a valid non-empty environment variable name is supported in 0.1.
+// The raw input value is never echoed in the error message so accidentally pasted plaintext credentials
+// cannot leak to stderr or CI logs.
 func ValidateSecretRef(ref string) error {
 	if !secretRefRe.MatchString(ref) {
-		return fmt.Errorf("invalid secret reference %q (expected secret://env/<VAR> where <VAR> matches ^[A-Za-z_][A-Za-z0-9_]*$)", ref)
+		return errors.New("invalid secret reference (value redacted; expected secret://env/<VAR> where <VAR> matches ^[A-Za-z_][A-Za-z0-9_]*$)")
 	}
 	return nil
 }
@@ -567,9 +569,24 @@ func Load(opts LoadOptions) (*Resolved, error) {
 		return nil, fmt.Errorf("invalid environment name %q", env)
 	}
 
+	if info, statErr := os.Stat(opts.RepoRoot); statErr != nil {
+		if errors.Is(statErr, os.ErrNotExist) {
+			return nil, fmt.Errorf("repository root %q does not exist", opts.RepoRoot)
+		}
+		return nil, fmt.Errorf("stat repository root %q: %w", opts.RepoRoot, statErr)
+	} else if !info.IsDir() {
+		return nil, fmt.Errorf("repository root %q is not a directory", opts.RepoRoot)
+	}
+
 	appPath := filepath.Join(opts.RepoRoot, "config", "application.yaml")
+	if info, statErr := os.Stat(appPath); statErr == nil && info.IsDir() {
+		return nil, errors.New("config/application.yaml is a directory, expected a YAML file")
+	}
 	appRaw, err := os.ReadFile(appPath)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("config/application.yaml not found in %q", opts.RepoRoot)
+		}
 		return nil, fmt.Errorf("read config/application.yaml: %w", err)
 	}
 	var app ApplicationConfig
@@ -1919,7 +1936,7 @@ func (r *Resolved) GraphConfigurationDigest(reachableGraphs, reachableTools, rea
 		authzDefault = r.Policies.Authorization.Default
 		approvalDefault = r.Policies.Approval.Default
 		for _, g := range r.Policies.Authorization.Grants {
-			if !containsStr(g.Environments, r.Environment) {
+			if r.Environment != "base" && !containsStr(g.Environments, r.Environment) {
 				continue
 			}
 			graphMatch := false
@@ -1941,7 +1958,7 @@ func (r *Resolved) GraphConfigurationDigest(reachableGraphs, reachableTools, rea
 			}
 		}
 		for _, rule := range r.Policies.Approval.Rules {
-			if rule.Environment != r.Environment {
+			if r.Environment != "base" && rule.Environment != r.Environment {
 				continue
 			}
 			if graphSet[rule.Graph] && toolSet[rule.Tool] {
@@ -2017,6 +2034,35 @@ func ResolveRuntimeLimit(compiled, base, active int64) int64 {
 		return compiled
 	}
 	return active
+}
+
+// ValidatePrincipalClass validates a principal_class against ^[a-z][a-z0-9_]{0,63}$.
+func ValidatePrincipalClass(s string) error {
+	if !envNameRe.MatchString(s) {
+		return fmt.Errorf("invalid principal_class %q (must match ^[a-z][a-z0-9_]{0,63}$)", s)
+	}
+	return nil
+}
+
+// AdapterConfigForKey returns the merged AdapterConfig for "<namespace>/<name>/v<major>",
+// matching either kebab-case or snake_case segment spelling.
+func (r *Resolved) AdapterConfigForKey(key string) (AdapterConfig, bool) {
+	if r == nil || len(r.Application.Adapters) == 0 {
+		return AdapterConfig{}, false
+	}
+	candidates := []string{key}
+	if strings.Contains(key, "-") {
+		candidates = append(candidates, strings.ReplaceAll(key, "-", "_"))
+	}
+	if strings.Contains(key, "_") {
+		candidates = append(candidates, strings.ReplaceAll(key, "_", "-"))
+	}
+	for _, k := range candidates {
+		if ad, ok := r.Application.Adapters[k]; ok {
+			return ad, true
+		}
+	}
+	return AdapterConfig{}, false
 }
 
 // SortedKeys returns map keys in ascending Unicode code-point order.

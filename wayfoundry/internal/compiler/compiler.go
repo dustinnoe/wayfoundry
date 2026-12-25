@@ -830,9 +830,19 @@ func (c *compilerState) loadAndAnalyze() error {
 				}
 			}
 		}
+		seenImportCycle := false
+		for _, pe := range p.Errors {
+			if strings.Contains(pe.Error(), "import cycle not allowed") {
+				seenImportCycle = true
+				break
+			}
+		}
 		seenPrinted := make(map[string]bool)
 		for _, pe := range p.Errors {
 			msg := pe.Error()
+			if seenImportCycle && strings.Contains(msg, "invalid type") && strings.Contains(msg, "flow.GraphRef") {
+				continue
+			}
 			sigs := normalizeGoCompilerErrLines(msg)
 			if pe.Kind != packages.TypeError && len(sigs) > 0 {
 				allCovered := true
@@ -854,6 +864,12 @@ func (c *compilerState) loadAndAnalyze() error {
 				continue
 			}
 			seenPrinted[key] = true
+			if strings.Contains(msg, "import cycle not allowed") && strings.Contains(msg, "/internal/wayfoundrygen/bindings/") {
+				c.addErrWithHint(p.PkgPath, 0, 0, 0, "", "WF-FLOW-006",
+					fmt.Sprintf("recursive graph-to-graph call detected via import cycle: %s", strings.TrimSpace(msg)),
+					"Graph call hierarchies must be acyclic (self-recursion and mutual recursion via flow.Call are forbidden). Use a bounded flow.Loop(...).Header(...).MaxVisits(N) inside a graph instead.")
+				continue
+			}
 			hint := ""
 			if strings.Contains(msg, `invalid package name: ""`) ||
 				strings.Contains(msg, "missing go.sum entry") ||
@@ -1431,12 +1447,15 @@ func (c *compilerState) analyzeTool(pkg *packages.Package, fset *token.FileSet, 
 				c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-AUTHOR-035", err.Error())
 				continue
 			}
-			// Verify placeholders name required scalar Input fields (WF-AUTHOR-035, WF-FILE-028)
-			for _, ph := range placeholders {
-				fi, exists := inFields[ph]
-				if !exists || !fi.Required {
-					c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-FILE-028",
-						fmt.Sprintf("scope placeholder {%s} must name a required scalar Input field", ph))
+			// Verify placeholders name required scalar Input fields (WF-AUTHOR-035, WF-FILE-028).
+			// Skip when Input contract generation already failed so we don't emit spurious cascading errors.
+			if inFields != nil {
+				for _, ph := range placeholders {
+					fi, exists := inFields[ph]
+					if !exists || !fi.Required {
+						c.addErr(toolRelPath, 0, fset.Position(optCall.Pos()).Line, 1, dt.toolID, "WF-FILE-028",
+							fmt.Sprintf("scope placeholder {%s} must name a required scalar Input field", ph))
+					}
 				}
 			}
 			scopes = append(scopes, s)
@@ -2524,6 +2543,26 @@ func (c *compilerState) analyzeGraph(
 			terminalNodes = append(terminalNodes, nodeID)
 		}
 		nodeRecords = append(nodeRecords, nr)
+	}
+
+	// Flag orphan prompt_*.md.tmpl files inside the graph directory that do not correspond to any model node.
+	usedPrompts := make(map[string]bool)
+	for _, nr := range nodeRecords {
+		if nr.PromptSource != nil && nr.PromptSource.Path != "" {
+			usedPrompts[filepath.Base(nr.PromptSource.Path)] = true
+		}
+	}
+	if dirEntries, rerr := os.ReadDir(dg.absDir); rerr == nil {
+		for _, de := range dirEntries {
+			if de.IsDir() {
+				continue
+			}
+			name := de.Name()
+			if strings.HasPrefix(name, "prompt_") && strings.HasSuffix(name, ".md.tmpl") && !usedPrompts[name] {
+				c.addWarn(dg.relDir+"/"+name, 0, 1, 1, dg.graphID, "WF-FILE-016",
+					fmt.Sprintf("orphan prompt template %q does not match any model-calling node in %s", name, dg.graphID))
+			}
+		}
 	}
 
 	// Enforce WF-DSL-011 statically: concurrent parallel branches / collection items invoking mutating tools

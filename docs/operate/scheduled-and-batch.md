@@ -29,7 +29,10 @@ After reading this guide, you will know:
 
 ## 1. Deduplicating Scheduled Windows with `--idempotency-key`
 
-External schedulers occasionally fire twice for the same time window (retries, leader elections, or manual reruns). Pass a deterministic per-window `--idempotency-key` to `wayfoundry run` so duplicate triggers return the original `run_id` instead of starting duplicate work:
+!!! note "Pure/Model Graphs vs. Custom Go Tool Adapters"
+    Use `wayfoundry run` directly for applications whose graphs use pure Go logic, built-in model providers, or adapter-free tools. If your application declares custom Go `type Adapter interface` tools (e.g., HTTP or database clients wired in `cmd/<app>/main.go` via `wayfoundrygen.Registry`), schedule your compiled application binary (`./bin/<app>`) passing the same `IdempotencyKey` and `Principal` to `rt.StartRun(...)`.
+
+External schedulers occasionally fire twice for the same time window (retries, leader elections, or manual reruns). Pass a deterministic per-window `--idempotency-key` to `wayfoundry run` (or your compiled `cmd/<app>` binary) so duplicate triggers return the original `run_id` instead of starting duplicate work:
 
 ```bash
 WINDOW="2026-12-24T12:00:00Z"
@@ -39,6 +42,19 @@ wayfoundry run secops/orchestrator/threat-hunt/v1 \
   --principal-class service \
   --idempotency-key "threat-hunt-${WINDOW}" \
   --input ./window-input.json \
+  --wait
+```
+
+On Windows Task Scheduler (PowerShell), compute an hourly UTC window key and invoke your compiled binary or `wayfoundry.exe`:
+
+```powershell
+$window = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:00:00Z")
+.\wayfoundry.exe run secops/orchestrator/threat-hunt/v1 `
+  --repo .\threat-hunt `
+  --principal service:hunt-scheduler `
+  --principal-class service `
+  --idempotency-key "threat-hunt-$window" `
+  --input .\window-input.json `
   --wait
 ```
 

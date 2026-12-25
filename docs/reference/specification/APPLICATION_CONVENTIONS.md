@@ -404,7 +404,17 @@ runtime_spec_version: "0.1.0-alpha"
 durability: L2
 ```
 
-When omitted under `durability: L2`, `storage` resolves to `sqlite` at `var/wayfoundry/runtime.db` and `filesystem` at `var/wayfoundry/artifacts`, and `limits` resolves to the runtime defaults. Under `durability: L1`, `storage` is omitted and the runtime uses in-memory metadata and artifacts.
+When omitted under `durability: L2`, `storage` resolves to `sqlite` at `var/wayfoundry/runtime.db` and `filesystem` at `var/wayfoundry/artifacts`, and `limits` resolves to the runtime defaults. Under `durability: L1`, `storage` is omitted and the runtime uses in-memory metadata and artifacts. Optional `outage_policy` may be set to `fail` (default) or `suspend` (`L2`/`L3` only) in `config/application.yaml`, per-environment overlays, or per model profile in `config/models.yaml`.
+
+Environment overlays under `config/environments/<env>.yaml` specify `schema_version` plus only the fields overridden for that environment:
+
+```yaml
+schema_version: "0.1.0-alpha"
+outage_policy: suspend
+limits:
+  wall_clock: 5m
+  concurrency: 4
+```
 
 `config/models.yaml` is optional and needed only when graphs declare `flow.Models`. `config/policies.yaml` is optional in `development`/`test` (safe local defaults apply) and required in `production`.
 

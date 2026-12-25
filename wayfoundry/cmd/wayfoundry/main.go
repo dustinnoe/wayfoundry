@@ -137,19 +137,19 @@ Commands:
   destroy DEFINITION_DIR [--repo PATH] [--pretend] [--yes]
   compile [--repo PATH] [--environment ENV] [--build-id ID]
   check [--repo PATH] [--environment ENV] [--build-id ID] [--release]
-  manifest [--repo PATH] [--format json]
+  manifest [--repo PATH] [--environment ENV] [--format json]
   graph GRAPH_ID [--repo PATH] [--environment ENV] [--format json|dot|mermaid] [--run RUN_ID] [--allow-manifest-mismatch]
-  run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]
-  runs list [--repo PATH] [--environment ENV] [--status STATUS] [--graph GRAPH_ID] [--limit N] [--format json|table]
+  run GRAPH_ID (--input FILE | --input-json JSON) [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--idempotency-key KEY] [--acknowledge-l1-data-loss]
+  runs list [--repo PATH] [--environment ENV] [--status STATUS] [--active] [--graph GRAPH_ID] [--limit N] [--format json|table]
   cancel RUN_ID [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--reason TEXT] [--idempotency-key KEY] [--fixed-clock RFC3339] [--events]
-  inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json]
+  inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json] [--checkpoints]
   export RUN_ID --out PATH [--repo PATH] [--environment ENV] [--format dir|zip|tar.gz] [--include-artifacts] [--principal ID] [--principal-class CLASS] [--allow-manifest-mismatch]
   artifacts list|get [--repo PATH] [--environment ENV]
   events RUN_ID [--repo PATH] [--environment ENV] [--after SEQUENCE]
   approvals list|show|approve|reject [--repo PATH] [--environment ENV]
   resume RUN_ID [--repo PATH] [--environment ENV] [--events] [--fixed-clock RFC3339]
   worker [--repo PATH] [--environment ENV] [--worker-id ID] [--concurrency N]
-  doctor [--repo PATH] [--environment ENV]
+  doctor [--repo PATH] [--environment ENV] [--strict]
   conformance [--repo PATH] [--environment ENV]
   version | --version | -v
 
@@ -160,7 +160,7 @@ Exit Codes:
   3  authentication, authorization, or approval error
   4  compatibility or stale generated code error
   5  storage or external dependency unavailable
-  6  run terminated in failed, partially_completed, outcome_unknown, or cancelled state
+  6  run ended in failed, partially_completed, outcome_unknown, cancelled, or suspended state
 `, Version, wayfoundry.ProfileIdentity)
 }
 
@@ -199,7 +199,7 @@ func cmdNew(args []string) int {
 	fs := flag.NewFlagSet("new", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	pretend := fs.Bool("pretend", false, "Emit plan without writing files")
-	mod := fs.String("module", "", "Go module path for go.mod")
+	mod := fs.String("module", "", "Go module path for go.mod (default: example.com/<APP_ID>)")
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: wayfoundry new APP_ID PATH [--pretend] [--module PATH]")
 		fs.PrintDefaults()
@@ -408,15 +408,37 @@ func cmdCompile(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitInternal
 	}
-	return writeJSON(map[string]any{
+	cfgDigest := unit.Manifest.ConfigurationDigest
+	envName := ""
+	graphCfgDigests := make(map[string]string, len(unit.Manifest.Graphs))
+	if unit.Config != nil {
+		cfgDigest = unit.Config.ConfigurationDigest
+		envName = unit.Config.Environment
+		for _, g := range unit.Manifest.Graphs {
+			closure, cerr := unit.Manifest.TransitiveClosure(g.GraphID)
+			if cerr == nil {
+				if gc, gerr := unit.Config.GraphConfigurationDigest(closure.GraphIDs, closure.ToolIDs, closure.Models, closure.Effects); gerr == nil {
+					graphCfgDigests[g.GraphID] = gc
+				}
+			}
+		}
+	}
+	out := map[string]any{
 		"profile_identity":     wayfoundry.ProfileIdentity,
 		"definition_digest":    unit.Manifest.DefinitionDigest,
-		"configuration_digest": unit.Manifest.ConfigurationDigest,
+		"configuration_digest": cfgDigest,
 		"graphs":               len(unit.Manifest.Graphs),
 		"tools":                len(unit.Manifest.Tools),
 		"contracts":            len(unit.Manifest.Contracts),
 		"generated_files":      len(unit.GeneratedFiles),
-	})
+	}
+	if envName != "" {
+		out["environment"] = envName
+	}
+	if len(graphCfgDigests) > 0 {
+		out["graph_configuration_digests"] = graphCfgDigests
+	}
+	return writeJSON(out)
 }
 
 func cmdCheck(args []string) int {
@@ -471,9 +493,10 @@ func cmdManifest(args []string) int {
 	fs := flag.NewFlagSet("manifest", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
+	env := fs.String("environment", "", "Optional target environment to resolve runtime configuration_digest and graph_configuration_digest")
 	format := fs.String("format", "json", "Output format (json)")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry manifest [--repo PATH] [--format json]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry manifest [--repo PATH] [--environment ENV] [--format json]")
 		fs.PrintDefaults()
 	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
@@ -492,15 +515,43 @@ func cmdManifest(args []string) int {
 		fmt.Fprintf(os.Stderr, "unsupported manifest format %q\n", *format)
 		return ExitValidation
 	}
+	envSet := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "environment" {
+			envSet = true
+		}
+	})
 	mPath := filepath.Join(*repo, "internal", "wayfoundrygen", "manifest.gen.json")
 	raw, err := os.ReadFile(mPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitCompatibility
 	}
-	if _, err := manifest.ParseAndValidate(raw); err != nil {
+	m, err := manifest.ParseAndValidate(raw)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitCompatibility
+	}
+	if envSet && *env != "" {
+		cfg, cerr := config.Load(config.LoadOptions{
+			RepoRoot:     *repo,
+			Environment:  *env,
+			IsProduction: *env == "production",
+		})
+		if cerr != nil {
+			fmt.Fprintln(os.Stderr, cerr)
+			return ExitValidation
+		}
+		m.ConfigurationDigest = cfg.ConfigurationDigest
+		for i := range m.Graphs {
+			closure, terr := m.TransitiveClosure(m.Graphs[i].GraphID)
+			if terr == nil {
+				if gc, gerr := cfg.GraphConfigurationDigest(closure.GraphIDs, closure.ToolIDs, closure.Models, closure.Effects); gerr == nil {
+					m.Graphs[i].GraphConfigurationDigest = gc
+				}
+			}
+		}
+		return writeJSON(m)
 	}
 	_, _ = os.Stdout.Write(raw)
 	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
@@ -632,8 +683,9 @@ func cmdInspect(args []string) int {
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
 	format := fs.String("format", "json", "Output format: json|table")
+	showCheckpoints := fs.Bool("checkpoints", false, "Include persisted checkpoints in output")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry inspect RUN_ID [--repo PATH] [--environment ENV] [--format table|json] [--checkpoints]")
 		fs.PrintDefaults()
 	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
@@ -680,6 +732,17 @@ func cmdInspect(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ExitInternal
+	}
+	if *showCheckpoints {
+		cps, cerr := st.ListCheckpoints(runID)
+		if cerr != nil {
+			fmt.Fprintln(os.Stderr, cerr)
+			return ExitInternal
+		}
+		if cps == nil {
+			cps = []store.Checkpoint{}
+		}
+		proj.Checkpoints = cps
 	}
 	if *format == "table" {
 		renderInspectTable(proj, rRec)
@@ -798,6 +861,16 @@ func renderInspectTable(proj *engine.RunProjection, run store.RunRecord) {
 				nodeLabel, nv.Attempt, nv.Status, nv.RetryCount, nv.StartedAt, completed)
 		}
 		_ = ntw.Flush()
+	}
+	if len(proj.Checkpoints) > 0 {
+		fmt.Println()
+		ctw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(ctw, "CHECKPOINT_ID\tAFTER_SEQ\tRUN_STATUS\tCOMMITTED_AT\tSNAPSHOT_DIGEST")
+		for _, cp := range proj.Checkpoints {
+			fmt.Fprintf(ctw, "%s\t%d\t%s\t%s\t%s\n",
+				cp.CheckpointID, cp.AfterSequence, cp.RunStatus, cp.CommittedAt, cp.SnapshotDigest)
+		}
+		_ = ctw.Flush()
 	}
 }
 
@@ -980,8 +1053,9 @@ func cmdDoctor(args []string) int {
 	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
+	strict := fs.Bool("strict", false, "Fail with exit code 2 if any secret or compiler warnings are present")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry doctor [--repo PATH] [--environment ENV]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry doctor [--repo PATH] [--environment ENV] [--strict]")
 		fs.PrintDefaults()
 	}
 	posArgs, helpReq, err := parseFlexibleFlags(fs, args)
@@ -1012,7 +1086,8 @@ func cmdDoctor(args []string) int {
 	checks["config"] = "ok"
 	checks["durability"] = cfg.Durability
 	checks["configuration_digest"] = cfg.ConfigurationDigest
-	if missingSecrets := checkConfiguredSecrets(cfg); len(missingSecrets) > 0 {
+	missingSecrets := checkConfiguredSecrets(cfg)
+	if len(missingSecrets) > 0 {
 		checks["secret_warnings"] = missingSecrets
 	}
 
@@ -1055,16 +1130,44 @@ func cmdDoctor(args []string) int {
 				return exitCodeForStoreError(serr)
 			}
 			ierr := sq.IntegrityCheck()
-			_ = sq.Close()
 			if ierr != nil {
+				_ = sq.Close()
 				checks["store"] = "error: " + ierr.Error()
 				writeJSON(checks)
 				return ExitUnavailable
 			}
+			if nonTerm, nerr := sq.ListNonTerminalRuns(); nerr == nil {
+				counts := map[string]int{
+					"total":            len(nonTerm),
+					"queued":           0,
+					"running":          0,
+					"waiting_approval": 0,
+					"suspended":        0,
+					"incompatible":     0,
+				}
+				for _, r := range nonTerm {
+					switch r.Status {
+					case "queued", "running", "waiting_approval", "suspended":
+						counts[r.Status]++
+					}
+					if r.Status == "suspended" && r.Failure != nil && r.Failure.Code == "INCOMPATIBLE_DEFINITION" {
+						counts["incompatible"]++
+					}
+				}
+				checks["non_terminal_runs"] = counts
+			}
+			_ = sq.Close()
 			checks["store"] = "ok"
 		}
 	}
-	return writeJSON(checks)
+	code := writeJSON(checks)
+	if code != ExitSuccess {
+		return code
+	}
+	if *strict && (len(missingSecrets) > 0 || (unit != nil && len(unit.Warnings) > 0)) {
+		return ExitValidation
+	}
+	return ExitSuccess
 }
 
 func cmdConformance(args []string) int {

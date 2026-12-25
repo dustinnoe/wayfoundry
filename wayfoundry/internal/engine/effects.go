@@ -106,6 +106,13 @@ func mergeApprovalPaused(list []*errApprovalPaused) *errApprovalPaused {
 }
 
 func isRecoverableOutageFailure(f *cap.FailureData) bool {
+	if f == nil || !f.Retryable {
+		return false
+	}
+	return f.Kind == "dependency" || f.Kind == "timeout" || f.Kind == "rate_limited"
+}
+
+func isRecoverableReconcileOutageFailure(f *cap.FailureData) bool {
 	if f == nil {
 		return false
 	}
@@ -135,6 +142,19 @@ func (n *nodeCtx) shouldSuspendOnOutage(toolRec manifest.ToolRecord, fail *cap.F
 		return false
 	}
 	return isRecoverableOutageFailure(fail)
+}
+
+func (n *nodeCtx) shouldSuspendOnReconcileOutage(toolRec manifest.ToolRecord, fail *cap.FailureData) bool {
+	if n.eng.cfg == nil || n.eng.cfg.OutagePolicy != "suspend" {
+		return false
+	}
+	if n.rs.run.Durability == "L1" {
+		return false
+	}
+	if toolRec.RetryPolicy == "never_auto_retry" {
+		return false
+	}
+	return isRecoverableReconcileOutageFailure(fail)
 }
 
 func (n *nodeCtx) canResumeModelCall(profileName string, prof config.ModelProfile) bool {
@@ -1246,7 +1266,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 			if recFail == nil {
 				recFail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome", Retryable: false}
 			}
-			if n.shouldSuspendOnOutage(toolRec, recFail) {
+			if n.shouldSuspendOnReconcileOutage(toolRec, recFail) {
 				return n.suspendForOutage(&op, "reconciling", recFail)
 			}
 			return n.persistTerminalToolOutcome(&op, toolID, toolRec, scopes, isPure, cap.ToolOutcomeData{Status: "unknown", Failure: recFail})
@@ -1430,7 +1450,7 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 					if recFail != nil {
 						outcome = cap.ToolOutcomeData{Status: "unknown", Failure: recFail}
 					}
-					if n.shouldSuspendOnOutage(toolRec, outcome.Failure) {
+					if n.shouldSuspendOnReconcileOutage(toolRec, outcome.Failure) {
 						return n.suspendForOutage(&op, "reconciling", outcome.Failure)
 					}
 				}
@@ -1502,7 +1522,11 @@ func (n *nodeCtx) InvokeTool(toolID string, inputJSON []byte) cap.ToolOutcomeDat
 
 		// If outage_policy=suspend and retries exhausted on a recoverable external outage,
 		// suspend durably instead of terminating so ResumeRun picks up once the dependency recovers.
-		if (outcome.Status == "failed" || outcome.Status == "unknown") && n.shouldSuspendOnOutage(toolRec, outcome.Failure) {
+		suspendable := n.shouldSuspendOnOutage(toolRec, outcome.Failure)
+		if !suspendable && outcome.Status == "unknown" && toolRec.RetryPolicy == "reconcile" {
+			suspendable = n.shouldSuspendOnReconcileOutage(toolRec, outcome.Failure)
+		}
+		if (outcome.Status == "failed" || outcome.Status == "unknown") && suspendable {
 			nextOpStatus := "ready"
 			if toolRec.RetryPolicy == "reconcile" && outcome.Status == "unknown" {
 				nextOpStatus = "reconciling"

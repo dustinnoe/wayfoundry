@@ -85,7 +85,7 @@
 
           <div class="hero-cmd-bar" role="region" aria-label="Quick CLI command">
             <span class="hero-cmd-prompt">$</span>
-            <code class="hero-cmd-text" id="hero-cmd">wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app &amp;&amp; wayfoundry generate graph task greet --major 1 --repo ./my-triage-app &amp;&amp; wayfoundry compile --repo ./my-triage-app</code>
+            <code class="hero-cmd-text" id="hero-cmd">wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app &amp;&amp; wayfoundry generate graph task greet --major 1 --repo ./my-triage-app &amp;&amp; go -C ./my-triage-app mod tidy &amp;&amp; wayfoundry compile --repo ./my-triage-app</code>
             <button type="button" class="btn btn-ghost btn-sm" data-copy-target="hero-cmd">Copy</button>
           </div>
 

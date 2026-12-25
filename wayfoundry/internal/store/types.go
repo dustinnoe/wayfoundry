@@ -4,6 +4,9 @@
 package store
 
 import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/cap"
@@ -105,6 +108,86 @@ type RunRecord struct {
 	StartedAt                *string              `json:"started_at"`
 	CompletedAt              *string              `json:"completed_at"`
 	DeadlineAt               string               `json:"deadline_at"`
+}
+
+func encodeJSONBytesField(b []byte) (json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(b)
+	if len(trimmed) == 0 {
+		return nil, nil
+	}
+	if json.Valid(trimmed) {
+		return json.RawMessage(trimmed), nil
+	}
+	// Fallback to base64 JSON string for non-JSON byte payloads.
+	enc, err := json.Marshal(b)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(enc), nil
+}
+
+func decodeJSONBytesField(raw json.RawMessage) ([]byte, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	if trimmed[0] == '"' {
+		var s string
+		if err := json.Unmarshal(trimmed, &s); err == nil {
+			if decoded, berr := base64.StdEncoding.DecodeString(s); berr == nil && len(decoded) > 0 && json.Valid(decoded) {
+				return decoded, nil
+			}
+		}
+	}
+	return append([]byte(nil), trimmed...), nil
+}
+
+// MarshalJSON serializes InputJSON and OutputJSON as raw JSON values when valid JSON
+// instead of base64-encoded strings.
+func (r RunRecord) MarshalJSON() ([]byte, error) {
+	type alias RunRecord
+	inRaw, err := encodeJSONBytesField(r.InputJSON)
+	if err != nil {
+		return nil, err
+	}
+	outRaw, err := encodeJSONBytesField(r.OutputJSON)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		alias
+		InputJSON  json.RawMessage `json:"input_json"`
+		OutputJSON json.RawMessage `json:"output_json,omitempty"`
+	}{
+		alias:      alias(r),
+		InputJSON:  inRaw,
+		OutputJSON: outRaw,
+	})
+}
+
+// UnmarshalJSON accepts both raw JSON values and legacy base64-encoded strings for InputJSON/OutputJSON.
+func (r *RunRecord) UnmarshalJSON(data []byte) error {
+	type alias RunRecord
+	var aux struct {
+		alias
+		InputJSON  json.RawMessage `json:"input_json"`
+		OutputJSON json.RawMessage `json:"output_json,omitempty"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*r = RunRecord(aux.alias)
+	inBytes, err := decodeJSONBytesField(aux.InputJSON)
+	if err != nil {
+		return err
+	}
+	outBytes, err := decodeJSONBytesField(aux.OutputJSON)
+	if err != nil {
+		return err
+	}
+	r.InputJSON = inBytes
+	r.OutputJSON = outBytes
+	return nil
 }
 
 // Checkpoint matches docs/reference/schemas/checkpoint.schema.json (WF-PERSIST-031..036).

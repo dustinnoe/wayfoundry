@@ -41,7 +41,7 @@ func isValidRunStatusFilter(s string) bool {
 
 func cmdRuns(args []string) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry runs list [--repo PATH] [--environment ENV] [--status STATUS] [--graph GRAPH_ID] [--limit N] [--format json|table]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry runs list [--repo PATH] [--environment ENV] [--status STATUS] [--active] [--graph GRAPH_ID] [--limit N] [--format json|table]")
 		if len(args) == 0 {
 			return ExitValidation
 		}
@@ -62,13 +62,14 @@ func cmdRunsList(args []string) int {
 	fs := flag.NewFlagSet("runs list", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
-	env := fs.String("environment", "", "Environment")
+	env := fs.String("environment", "", "Environment (filters runs to this environment when explicitly passed)")
 	status := fs.String("status", "", "Filter by run status (e.g. running, waiting_approval, succeeded, failed, cancelled)")
+	activeOnly := fs.Bool("active", false, "Filter to non-terminal runs (queued, running, waiting_approval, suspended)")
 	graph := fs.String("graph", "", "Filter by exact graph ID")
 	limit := fs.Int("limit", 50, "Maximum number of runs to display (0 for all)")
 	format := fs.String("format", "json", "Output format: json|table")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry runs list [--repo PATH] [--environment ENV] [--status STATUS] [--graph GRAPH_ID] [--limit N] [--format json|table]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry runs list [--repo PATH] [--environment ENV] [--status STATUS] [--active] [--graph GRAPH_ID] [--limit N] [--format json|table]")
 		fs.PrintDefaults()
 	}
 
@@ -85,6 +86,12 @@ func cmdRunsList(args []string) int {
 		fs.Usage()
 		return ExitValidation
 	}
+	envExplicit := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "environment" {
+			envExplicit = true
+		}
+	})
 	if *format != "json" && *format != "table" {
 		fmt.Fprintf(os.Stderr, "unsupported format %q (expected json or table)\n", *format)
 		return ExitValidation
@@ -98,14 +105,22 @@ func cmdRunsList(args []string) int {
 		fmt.Fprintf(os.Stderr, "invalid --status %q\n", statusFilter)
 		return ExitValidation
 	}
+	if *activeOnly && statusFilter != "" && store.IsTerminalRunStatus(statusFilter) {
+		fmt.Fprintf(os.Stderr, "conflicting filters: --active cannot be combined with terminal --status %q\n", statusFilter)
+		return ExitValidation
+	}
 	graphFilter := strings.TrimSpace(*graph)
+	envFilter := ""
+	if envExplicit {
+		envFilter = strings.TrimSpace(*env)
+	}
 
 	st, err := openReadOnlyStore(*repo, *env)
 	if err != nil {
 		if errors.Is(err, store.ErrStoreNotInitialized) {
 			if *format == "table" {
 				tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-				fmt.Fprintln(tw, "RUN_ID\tGRAPH_ID\tSTATUS\tCREATED_AT\tCOMPLETED_AT\tSEQ")
+				fmt.Fprintln(tw, "RUN_ID\tGRAPH_ID\tENVIRONMENT\tSTATUS\tCREATED_AT\tCOMPLETED_AT\tSEQ")
 				_ = tw.Flush()
 				return ExitSuccess
 			}
@@ -123,6 +138,12 @@ func cmdRunsList(args []string) int {
 	}
 	filtered := make([]runListEntry, 0, len(runs))
 	for _, r := range runs {
+		if envFilter != "" && r.Environment != envFilter {
+			continue
+		}
+		if *activeOnly && store.IsTerminalRunStatus(r.Status) {
+			continue
+		}
 		if statusFilter != "" && r.Status != statusFilter {
 			continue
 		}
@@ -157,14 +178,18 @@ func cmdRunsList(args []string) int {
 
 	if *format == "table" {
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(tw, "RUN_ID\tGRAPH_ID\tSTATUS\tCREATED_AT\tCOMPLETED_AT\tSEQ")
+		fmt.Fprintln(tw, "RUN_ID\tGRAPH_ID\tENVIRONMENT\tSTATUS\tCREATED_AT\tCOMPLETED_AT\tSEQ")
 		for _, r := range filtered {
 			completed := "-"
 			if r.CompletedAt != nil && *r.CompletedAt != "" {
 				completed = *r.CompletedAt
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\n",
-				r.RunID, r.GraphID, r.Status, r.CreatedAt, completed, r.LastSequence)
+			envCol := r.Environment
+			if envCol == "" {
+				envCol = "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%d\n",
+				r.RunID, r.GraphID, envCol, r.Status, r.CreatedAt, completed, r.LastSequence)
 		}
 		_ = tw.Flush()
 		return ExitSuccess
@@ -174,7 +199,13 @@ func cmdRunsList(args []string) int {
 
 func cmdArtifacts(args []string) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry artifacts <list|get> [flags]")
+		fmt.Fprintln(os.Stderr, `usage: wayfoundry artifacts <list|get> [flags]
+
+Subcommands:
+  list  List committed run-owned artifacts
+        wayfoundry artifacts list [--run RUN_ID] [--repo PATH] [--environment ENV] [--format json|table]
+  get   Verify SHA-256 digest and retrieve an artifact payload
+        wayfoundry artifacts get ARTIFACT_ID [--version N] [--run RUN_ID] [--out PATH] [--principal ID] [--principal-class CLASS] [--repo PATH] [--environment ENV]`)
 		if len(args) == 0 {
 			return ExitValidation
 		}
@@ -303,7 +334,7 @@ func cmdArtifactsGet(args []string) int {
 	repo := fs.String("repo", ".", "Repository root")
 	env := fs.String("environment", "", "Environment")
 	runID := fs.String("run", "", "Optional run ID to verify ownership")
-	version := fs.Int64("version", 1, "Artifact version (default: 1)")
+	version := fs.Int64("version", 1, "Artifact version")
 	outPath := fs.String("out", "", "Write verified artifact bytes to PATH (writes to stdout if omitted)")
 	maxBytes := fs.Uint64("max-bytes", 64*1024*1024, "Maximum verified byte size to read")
 	principalID := fs.String("principal", "", "Principal ID (required to read restricted artifacts)")

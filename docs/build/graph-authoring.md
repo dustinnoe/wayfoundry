@@ -71,10 +71,11 @@ type Output struct {
 - **Embed `Input` in `State`:** Writing `type State struct { Input; ... }` lets Wayfoundry automatically initialize `State` from `Input` without a custom `flow.Init(...)` function, provided every additional required `State` field is zero-valid under its JSON Schema (nil slices/maps canonically encode as `[]`/`{}`; non-zero-valid fields such as `time.Time`, `artifact.Ref`, enums, `UUID`/`URI`/`Decimal`, or `validate:"required"` must either be optional pointers like `*time.Time` / `*artifact.Ref` with `json:"...,omitempty"` or initialized via `flow.Init(InitState)` where `func InitState(ctx flow.NodeContext, in Input) (State, error)`).
 - **Everyday Go types:** `string`, `bool`, `int`, `uint`, `int64`, `float64`, `time.Time`, `time.Duration`, structs, pointers, slices, and string-keyed maps all compile cleanly. (`uint64` is rejected by `WF-FILE-008` due to I-JSON 53-bit safe-integer bounds; store `ctx.RandomUint64` draws in `int64`/`int` within safe bounds.)
 - **Required JSON keys vs. `validate:"required"`:** Every non-pointer struct field (including `bool`, `int`, `string`, slices, and maps) is a required JSON property key in the compiled schema; `validate:"required"` additionally forbids an empty value (`""`, `[]`, `{}`).
-- **Supported `validate:` struct-tag directives:**
-  - Strings: `required`, `min=N`, `max=N` (default `4096`), `resource_name`
+- **Supported `validate:` struct-tag directives (closed set):**
+  - Strings: `required`, `min=N`, `max=N` (default `4096`; maximum contract string ceiling `65536` per `WF-FILE-010` — store larger blobs via `artifact.CommitBytes`/`artifact.CommitJSON`), `resource_name`
   - Slices & maps: `required`, `min=N`, `max=N` (default `256`)
   - Integers & floats: `gte=N`, `lte=N` (do **not** use `min`/`max` on numbers — those apply to string/collection lengths)
+  - Unknown directives (such as `oneof=...`, `ip`, `rfc3339`, or `url`) are rejected statically at compile time; validate custom formats in pure Go helpers inside `app/core/`.
   - Optional fields: use `*T` or `wayfoundry.Option[T]` (`wayfoundry.Some(v)`, `wayfoundry.None[T]()`, `opt.Value()`) with `json:"field,omitempty"`. `WF-CONTRACT-005` forbids `,omitempty` on bare value fields (`bool`, `int`, `string`), and strict contract validation allows omitting optional keys while rejecting explicit JSON `null`.
 - **Plain Go comments:** Doc comments on structs and fields appear in the generated manifest for human readers without altering `definition_digest`.
 
@@ -182,6 +183,7 @@ func MergeEvidence(_ flow.NodeContext, branches flow.Branches[State]) (State, er
 - `branches.At(i)` yields settled branches in exact declaration order (`Ordinal()`, `Key()`, `Status()`, `State() (State, bool)`, `Failure() (tool.Failure, bool)`, `Err()`) regardless of completion timing.
 - By default, only `succeeded` branches enter `Join`; non-success branch outcomes (`failed`, `partially_completed`, `outcome_unknown`) propagate automatically unless you opt in with `.OnBranchOutcomes("succeeded", "failed")` on `flow.Parallel(...)`. Add `.IndependentEffects()` when parallel branches invoke mutating tools on disjoint resource scopes.
 - Default application concurrency is `4` (`limits.concurrency`). Raise `limits.concurrency` in `config/application.yaml` (up to `64`) when fanning out across 5 or more branches simultaneously.
+- **Parallel region boundaries (`WF-FLOW-002`):** External edges must **not** enter a `flow.Parallel` `Join` node or branch node directly — route any bypass path to converge at a node **downstream** of `Join`. Chaining two sequential parallel regions directly (using the `Join` node of the first `flow.Parallel` as the `Fork` node of a second `flow.Parallel`) is supported cleanly.
 - In `L2` mode, each branch's result is saved individually — if `SearchCode` finishes and the process crashes while `SearchDocs` is running, recovery does not re-run `SearchCode`.
 
 ### 3.5 Fan-Out Over Lists with `flow.Collection`
@@ -236,6 +238,7 @@ If a feedback arrow loops back to `EvaluateDraft` without a `flow.Loop` declarat
 
 - **Nested loops:** Loop visit counters are keyed per `(graph_instance_id, loop_id)` — an inner loop's visit count is **cumulative across all outer loop iterations** within the same graph instance (not reset each time the outer loop re-enters it). Size inner `MaxVisits` for total visits across the instance, or extract the inner loop into a child graph (`flow.Call`) if you want a fresh per-invocation counter.
 - **Loop header placement:** Place `Header(...)` on the cycle entry node (for example, `EvaluateDraft` or the router itself), and remember the initial entry counts as visit `1` — `MaxVisits(5)` allows 5 total visits (1 initial + 4 back-edge re-entries).
+- **No recursive `flow.Call`:** Graph-to-graph `flow.Call` dependencies must form a strict DAG; self-recursive or mutually recursive child-graph calls are rejected at compile time (`WF-FLOW-006`). Use a bounded `flow.Loop` for iteration.
 
 ### 3.7 Explicit Human Approval Gates with `flow.Approve`
 
@@ -295,7 +298,7 @@ Rank the evidence items below by relevance and return JSON matching the schema.
 
 What Wayfoundry checks for you automatically:
 
-- **Compile-time template verification:** Every `{{ view.<field> }}` and `{{#each view.<slice> as item}}` reference in `prompt_<step>.md.tmpl` is statically validated against the JSON field names of `RankView`. Plain string fields render as clean text (not wrapped in extra JSON quotes).
+- **Compile-time template verification:** Every `{{ view.<field> }}` and `{{#each view.<slice> as item}}` reference in `prompt_<step>.md.tmpl` is statically validated against the JSON field names of `RankView`. Plain string fields render as clean text (not wrapped in extra JSON quotes). Note that `{{#each view.<slice> as item}}` requires a **struct slice** (`{{ item.<field> }}`) and rejects scalar `{{ item }}` interpolation (`WF-FILE-017`). Unused `prompt_*.md.tmpl` files inside a graph directory trigger a compiler warning (`WF-FILE-016`, promoted to an error under `--release`).
 - **Prompt digest pinning:** Changing a prompt template updates `definition_digest` so runs always record the exact prompt version used.
 - **Strict JSON response validation:** The model's response is validated against `RankResponse` before your step receives it, and model token/usage telemetry is recorded in `model.completed` events.
 
@@ -326,7 +329,7 @@ if err != nil {
 }
 ```
 
-Four sensitivity classifications are supported: `artifact.Public`, `artifact.Internal`, `artifact.Confidential`, and `artifact.Restricted` (downloading `Restricted` bytes via CLI requires an authorized `--principal` and `--principal-class`).
+Four sensitivity classifications are supported: `artifact.Public`, `artifact.Internal`, `artifact.Confidential`, and `artifact.Restricted` (downloading `Restricted` bytes via CLI requires an authorized `--principal` and `--principal-class`). The `logicalRole` parameter must be `lower_snake_case` matching `^[a-z][a-z0-9_]{0,63}$`. Use `ref.ArtifactID()`, `ref.Digest()`, `ref.Version()`, `ref.LogicalRole()`, and `ref.SizeBytes()` to inspect a committed `artifact.Ref` in Go.
 
 `artifact.CommitJSON` and `artifact.CommitBytes` write, flush, hash (SHA-256), and commit the complete file *before* returning a lightweight `artifact.Ref` to store in `State`. `artifact.ReadJSON[T]` and `artifact.ReadBytes(ctx, ref, maxBytes)` re-verify both the SHA-256 digest and byte size on every read. Artifact reads and commits are only permitted in ordinary step nodes — `flow.Finish`, `flow.Router`, `flow.Join`, and `flow.Init` handlers are pure (`WF-AUTHOR-017`).
 
@@ -342,7 +345,7 @@ if err != nil {
 n, err := ctx.RandomUint64("sample_bucket", 100)
 ```
 
-Wayfoundry records each value under your logical key in a `node.value_recorded` event so replays and `--fixed-clock` runs observe the exact same timestamp and random draw every time. Similarly, `time.Sleep`, `time.After`, and external network/file I/O are forbidden inside graph packages (`WF-AUTHOR-060`) — put any bounded I/O or waiting inside an explicit `tool.Read` / `tool.Write` tool implementation.
+By default, each new run seeds `ctx.RandomUint64` from fresh cryptographic entropy (`crypto/rand`) so distinct runs draw independent values; pass `--random-seed N` (or `runtime.OpenOptions{RandomSeed: N, HasRandomSeed: true}`) whenever you want reproducible draws across separate runs. Wayfoundry records each value under your logical key in a `node.value_recorded` event so replays and `--fixed-clock` runs observe the exact same timestamp and random draw every time. Similarly, `time.Sleep`, `time.After`, and external network/file I/O are forbidden inside graph packages (`WF-AUTHOR-060`) — put any bounded I/O or waiting inside an explicit `tool.Read` / `tool.Write` tool implementation.
 
 ---
 

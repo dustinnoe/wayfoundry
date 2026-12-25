@@ -5,7 +5,9 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -24,19 +26,287 @@ import (
 )
 
 // Public DTO types (WF-API-007).
-// Request/response and options structs are declared directly in package runtime
-// so `go doc github.com/dustinnoe/wayfoundry/wayfoundry/runtime.<Type>` renders all fields.
+// Request/response, options, clock, and run record types are declared directly in package runtime
+// so `go doc github.com/dustinnoe/wayfoundry/wayfoundry/runtime.<Type>` renders all fields and methods.
 type (
 	Principal           = config.Principal
-	RunRecord           = store.RunRecord
 	ApprovalRecord      = store.ApprovalRecord
 	EventEnvelope       = store.EventEnvelope
 	RunProjection       = engine.RunProjection
 	CapabilityStatement = engine.CapabilityStatement
 	PublicError         = engine.PublicError
-	Clock               = engine.Clock
 	FaultHook           = engine.FaultHook
 )
+
+// Clock provides the current UTC time for deterministic testing and runtime execution.
+type Clock interface {
+	Now() time.Time
+}
+
+// BudgetUsage tracks consumed finite run budgets (never reset on recovery per WF-RECOVERY-012).
+type BudgetUsage struct {
+	TransitionsUsed int64 `json:"transitions_used"`
+	ModelCallsUsed  int64 `json:"model_calls_used"`
+	ToolCallsUsed   int64 `json:"tool_calls_used"`
+	RetriesUsed     int64 `json:"retries_used"`
+	WallClockMSUsed int64 `json:"wall_clock_ms_used"`
+}
+
+// RunRecord is the persisted authoritative run metadata and pins (WF-GRAPH-009, WF-PERSIST-003).
+type RunRecord struct {
+	WorkflowID               string               `json:"workflow_id"`
+	RunID                    string               `json:"run_id"`
+	GraphID                  string               `json:"graph_id"`
+	Environment              string               `json:"environment"`
+	Durability               string               `json:"durability"`
+	ApplicationID            string               `json:"application_id"`
+	RuntimeSpecVersion       string               `json:"runtime_spec_version"`
+	CoreSourceCommit         string               `json:"core_source_commit"`
+	DefinitionDigest         string               `json:"definition_digest"`
+	GraphDefinitionDigest    string               `json:"graph_definition_digest,omitempty"`
+	ConfigurationDigest      string               `json:"configuration_digest"`
+	GraphConfigurationDigest string               `json:"graph_configuration_digest,omitempty"`
+	BuildID                  string               `json:"build_id,omitempty"`
+	Status                   string               `json:"status"`
+	Principal                Principal            `json:"principal"`
+	IdempotencyKey           string               `json:"idempotency_key,omitempty"`
+	CorrelationID            *string              `json:"correlation_id"`
+	InputJSON                []byte               `json:"input_json"`
+	OutputJSON               []byte               `json:"output_json,omitempty"`
+	Failure                  *cap.FailureData     `json:"failure,omitempty"`
+	Limits                   manifest.GraphLimits `json:"limits"`
+	BudgetUsed               BudgetUsage          `json:"budget_used"`
+	AttemptNumber            int64                `json:"attempt_number"`
+	AttemptID                string               `json:"attempt_id"`
+	OwnerEpoch               int64                `json:"owner_epoch"`
+	LeaseOwner               string               `json:"lease_owner,omitempty"`
+	LeaseExpiresAt           *string              `json:"lease_expires_at,omitempty"`
+	LastSequence             int64                `json:"last_sequence"`
+	LastEventID              string               `json:"last_event_id"`
+	CreatedAt                string               `json:"created_at"`
+	StartedAt                *string              `json:"started_at"`
+	CompletedAt              *string              `json:"completed_at"`
+	DeadlineAt               string               `json:"deadline_at"`
+}
+
+func encodeRunJSONBytes(b []byte) (json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(b)
+	if len(trimmed) == 0 {
+		return nil, nil
+	}
+	if json.Valid(trimmed) {
+		return json.RawMessage(trimmed), nil
+	}
+	enc, err := json.Marshal(b)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(enc), nil
+}
+
+func decodeRunJSONBytes(raw json.RawMessage) ([]byte, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	if trimmed[0] == '"' {
+		var s string
+		if err := json.Unmarshal(trimmed, &s); err == nil {
+			if decoded, berr := base64.StdEncoding.DecodeString(s); berr == nil && len(decoded) > 0 && json.Valid(decoded) {
+				return decoded, nil
+			}
+		}
+	}
+	return append([]byte(nil), trimmed...), nil
+}
+
+// MarshalJSON serializes InputJSON and OutputJSON as raw JSON values when valid JSON
+// instead of base64-encoded byte slices.
+func (r RunRecord) MarshalJSON() ([]byte, error) {
+	type alias RunRecord
+	inRaw, err := encodeRunJSONBytes(r.InputJSON)
+	if err != nil {
+		return nil, err
+	}
+	outRaw, err := encodeRunJSONBytes(r.OutputJSON)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		alias
+		InputJSON  json.RawMessage `json:"input_json"`
+		OutputJSON json.RawMessage `json:"output_json,omitempty"`
+	}{
+		alias:      alias(r),
+		InputJSON:  inRaw,
+		OutputJSON: outRaw,
+	})
+}
+
+// UnmarshalJSON decodes both raw JSON values and legacy base64-encoded strings for InputJSON/OutputJSON.
+func (r *RunRecord) UnmarshalJSON(data []byte) error {
+	type alias RunRecord
+	var aux struct {
+		alias
+		InputJSON  json.RawMessage `json:"input_json"`
+		OutputJSON json.RawMessage `json:"output_json,omitempty"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*r = RunRecord(aux.alias)
+	inBytes, err := decodeRunJSONBytes(aux.InputJSON)
+	if err != nil {
+		return err
+	}
+	outBytes, err := decodeRunJSONBytes(aux.OutputJSON)
+	if err != nil {
+		return err
+	}
+	r.InputJSON = inBytes
+	r.OutputJSON = outBytes
+	return nil
+}
+
+func toPublicRunRecord(s store.RunRecord) RunRecord {
+	return RunRecord{
+		WorkflowID:               s.WorkflowID,
+		RunID:                    s.RunID,
+		GraphID:                  s.GraphID,
+		Environment:              s.Environment,
+		Durability:               s.Durability,
+		ApplicationID:            s.ApplicationID,
+		RuntimeSpecVersion:       s.RuntimeSpecVersion,
+		CoreSourceCommit:         s.CoreSourceCommit,
+		DefinitionDigest:         s.DefinitionDigest,
+		GraphDefinitionDigest:    s.GraphDefinitionDigest,
+		ConfigurationDigest:      s.ConfigurationDigest,
+		GraphConfigurationDigest: s.GraphConfigurationDigest,
+		BuildID:                  s.BuildID,
+		Status:                   s.Status,
+		Principal:                s.Principal,
+		IdempotencyKey:           s.IdempotencyKey,
+		CorrelationID:            s.CorrelationID,
+		InputJSON:                s.InputJSON,
+		OutputJSON:               s.OutputJSON,
+		Failure:                  s.Failure,
+		Limits:                   s.Limits,
+		BudgetUsed: BudgetUsage{
+			TransitionsUsed: s.BudgetUsed.TransitionsUsed,
+			ModelCallsUsed:  s.BudgetUsed.ModelCallsUsed,
+			ToolCallsUsed:   s.BudgetUsed.ToolCallsUsed,
+			RetriesUsed:     s.BudgetUsed.RetriesUsed,
+			WallClockMSUsed: s.BudgetUsed.WallClockMSUsed,
+		},
+		AttemptNumber:  s.AttemptNumber,
+		AttemptID:      s.AttemptID,
+		OwnerEpoch:     s.OwnerEpoch,
+		LeaseOwner:     s.LeaseOwner,
+		LeaseExpiresAt: s.LeaseExpiresAt,
+		LastSequence:   s.LastSequence,
+		LastEventID:    s.LastEventID,
+		CreatedAt:      s.CreatedAt,
+		StartedAt:      s.StartedAt,
+		CompletedAt:    s.CompletedAt,
+		DeadlineAt:     s.DeadlineAt,
+	}
+}
+
+// AdapterConfig holds resolved non-secret settings and credential reference for a
+// configured adapter or model provider from config/application.yaml.
+type AdapterConfig struct {
+	Endpoint                string        `json:"endpoint,omitempty"`
+	Driver                  string        `json:"driver,omitempty"`
+	AllowInsecureConnection bool          `json:"allow_insecure_connection,omitempty"`
+	CredentialRef           string        `json:"credential_ref,omitempty"`
+	Timeout                 time.Duration `json:"timeout,omitempty"`
+}
+
+// ResolveCredential resolves CredentialRef (e.g. secret://env/MY_API_TOKEN) from the
+// configured secret provider. Returns an empty string with nil error if no credential is configured.
+func (a AdapterConfig) ResolveCredential() (string, error) {
+	if a.CredentialRef == "" {
+		return "", nil
+	}
+	return providers.ResolveSecret(a.CredentialRef)
+}
+
+// AppConfig exposes resolved non-secret application configuration for cmd/<app>/main.go
+// adapter and model-provider wiring (WF-CONFIG-001..008).
+type AppConfig struct {
+	ApplicationID       string
+	Environment         string
+	Durability          string
+	OutagePolicy        string
+	ConfigurationDigest string
+	adapters            map[string]AdapterConfig
+	modelProviders      map[string]AdapterConfig
+}
+
+// Adapter returns the resolved configuration for an adapter key declared under
+// config/application.yaml `adapters:` (and merged with any environment overlay).
+func (c *AppConfig) Adapter(key string) (AdapterConfig, bool) {
+	if c == nil {
+		return AdapterConfig{}, false
+	}
+	v, ok := c.adapters[key]
+	return v, ok
+}
+
+// ModelProvider returns the resolved configuration for a provider key declared under
+// config/application.yaml `model_providers:` (and merged with any environment overlay).
+func (c *AppConfig) ModelProvider(key string) (AdapterConfig, bool) {
+	if c == nil {
+		return AdapterConfig{}, false
+	}
+	v, ok := c.modelProviders[key]
+	return v, ok
+}
+
+// LoadConfig loads, validates, and merges config/application.yaml with the target environment
+// overlay so application entrypoints can wire external tool adapters without duplicating YAML parsing.
+func LoadConfig(repoRoot, environment string) (*AppConfig, error) {
+	cfg, err := config.Load(config.LoadOptions{
+		RepoRoot:     repoRoot,
+		Environment:  environment,
+		IsProduction: environment == "production",
+	})
+	if err != nil {
+		return nil, err
+	}
+	convertAdapter := func(in config.AdapterConfig) AdapterConfig {
+		var dur time.Duration
+		if in.Timeout != "" {
+			if ms, perr := config.ParseDuration(in.Timeout); perr == nil {
+				dur = time.Duration(ms) * time.Millisecond
+			}
+		}
+		return AdapterConfig{
+			Endpoint:                in.Endpoint,
+			Driver:                  in.Driver,
+			AllowInsecureConnection: in.AllowInsecureConnection,
+			CredentialRef:           in.Credential,
+			Timeout:                 dur,
+		}
+	}
+	adapters := make(map[string]AdapterConfig, len(cfg.Application.Adapters))
+	for k, v := range cfg.Application.Adapters {
+		adapters[k] = convertAdapter(v)
+	}
+	modelProvs := make(map[string]AdapterConfig, len(cfg.Application.ModelProviders))
+	for k, v := range cfg.Application.ModelProviders {
+		modelProvs[k] = convertAdapter(v)
+	}
+	return &AppConfig{
+		ApplicationID:       cfg.Application.ApplicationID,
+		Environment:         cfg.Environment,
+		Durability:          cfg.Durability,
+		OutagePolicy:        cfg.OutagePolicy,
+		ConfigurationDigest: cfg.ConfigurationDigest,
+		adapters:            adapters,
+		modelProviders:      modelProvs,
+	}, nil
+}
 
 // StartRunRequest carries validated inputs for StartRun (WF-API-002..003).
 type StartRunRequest struct {
@@ -90,6 +360,7 @@ type OpenOptions struct {
 	Clock                 Clock
 	UUIDs                 canon.UUIDSource
 	RandomSeed            uint64
+	HasRandomSeed         bool
 	AcknowledgeL1DataLoss bool
 	ReadOnly              bool
 	FaultHook             FaultHook
@@ -195,6 +466,7 @@ func Open(opts OpenOptions) (*Runtime, error) {
 		Clock:                 opts.Clock,
 		UUIDs:                 opts.UUIDs,
 		RandomSeed:            opts.RandomSeed,
+		HasRandomSeed:         opts.HasRandomSeed || opts.RandomSeed != 0,
 		AcknowledgeL1DataLoss: opts.AcknowledgeL1DataLoss,
 		SkipStartupRecovery:   opts.ReadOnly,
 		FaultHook:             opts.FaultHook,
@@ -272,17 +544,33 @@ func (r *Runtime) StartRun(ctx context.Context, req StartRunRequest) (StartRunRe
 
 // GetRun fetches the current persisted RunRecord (WF-API-001).
 func (r *Runtime) GetRun(runID string) (RunRecord, error) {
-	return r.eng.GetRun(runID)
+	rec, err := r.eng.GetRun(runID)
+	if err != nil {
+		return RunRecord{}, err
+	}
+	return toPublicRunRecord(rec), nil
 }
 
 // ListRuns returns all persisted RunRecords in the configured store.
 func (r *Runtime) ListRuns() ([]RunRecord, error) {
-	return r.eng.ListRuns()
+	recs, err := r.eng.ListRuns()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RunRecord, len(recs))
+	for i, rec := range recs {
+		out[i] = toPublicRunRecord(rec)
+	}
+	return out, nil
 }
 
 // CancelRun durably cancels a run and any pending approvals (WF-API-001).
 func (r *Runtime) CancelRun(runID string, principal Principal, idempotencyKey, reason string) (RunRecord, error) {
-	return r.eng.CancelRun(runID, principal, idempotencyKey, reason)
+	rec, err := r.eng.CancelRun(runID, principal, idempotencyKey, reason)
+	if err != nil {
+		return RunRecord{}, err
+	}
+	return toPublicRunRecord(rec), nil
 }
 
 // ListReadyApprovals returns pending approval records (WF-API-001).
@@ -305,7 +593,11 @@ func (r *Runtime) DecideApproval(ctx context.Context, req DecideApprovalRequest)
 
 // ResumeRun resumes a suspended or approved run (WF-API-001).
 func (r *Runtime) ResumeRun(ctx context.Context, runID string) (RunRecord, error) {
-	return r.eng.ResumeRun(ctx, runID)
+	rec, err := r.eng.ResumeRun(ctx, runID)
+	if err != nil {
+		return RunRecord{}, err
+	}
+	return toPublicRunRecord(rec), nil
 }
 
 // InspectRun rebuilds a RunProjection from the canonical event stream (WF-API-001, WF-INSPECT-004).

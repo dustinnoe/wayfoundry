@@ -117,9 +117,9 @@ When a workflow branches, use `flow.Edges(...)` with `flow.StartAt`, `flow.Edge`
 ```go
 var Graph = flow.Orchestrator[Input, State, Output](
 	flow.Edges(
-		flow.StartAt(GatherEvidence),
+		flow.StartAt(flow.Call(GatherEvidence, evidencesearch.V1).Reduce(MergeEvidence)),
 		flow.Edge(GatherEvidence, flow.Router(DecideResolution)),
-		flow.Edge(DecideResolution, ResolveIssue).Route("create_issue"),
+		flow.Edge(DecideResolution, flow.Call(ResolveIssue, resolveissue.V1).Reduce(MergeResolution)).Route("create_issue"),
 		flow.Edge(DecideResolution, SkipResolution).Default(),
 		flow.Edge(ResolveIssue, flow.Finish(Summarize)),
 		flow.Edge(SkipResolution, Summarize),
@@ -127,16 +127,18 @@ var Graph = flow.Orchestrator[Input, State, Output](
 )
 ```
 
-Every `flow.Router` is a plain Go function returning a route key string, and the compiler requires a `.Default()` fallback edge so no run can ever get stranded on an unhandled route.
+Every `flow.Router` is a plain Go function returning a typed `flow.Route` (`func(flow.NodeContext, State) (flow.Route, error)`), and the compiler requires a `.Default()` fallback edge so no run can ever get stranded on an unhandled route.
 
 ### 4.3 Calling Child Graphs: `flow.Call(...).Reduce(...)`
 
-To invoke another graph, pair an input-mapper function with the child's generated binding and an optional `.Reduce(...)` function to fold the child's `Output` back into your `State`:
+To invoke another graph, place `flow.Call(BuildInput, child.V1).Reduce(MergeOutput)` **inline** inside `flow.Chain` or `flow.Edges` (subsequent edges reference the mapper function name `BuildInput`, never a package-level `var`):
 
 ```go
-var GatherEvidence = flow.Call(BuildSearchInput, evidencesearch.V1).
-	Reduce(MergeEvidence)
+flow.Edge(Prepare, flow.Call(GatherEvidence, evidencesearch.V1).Reduce(MergeEvidence))
+flow.Edge(GatherEvidence, flow.Finish(Summarize))
 ```
+
+Note that `flow.Call` graph-to-graph dependencies must be **acyclic** — recursive or mutually recursive child-graph calls are rejected at compile time (`WF-FLOW-006`). Use a bounded `flow.Loop` for iterative refinement instead.
 
 ### 4.4 Parallel Execution: `flow.Parallel`
 
@@ -154,15 +156,15 @@ flow.Parallel("search_sources", PrepareSearch, SearchCode, SearchDocs).
 
 ### 4.5 Fan-Out Over Lists: `flow.Collection`
 
-To run the same bounded sub-workflow across a slice of items in `State`:
+To run the same bounded sub-workflow across a slice of items in `State`, pass `[State, Item]` type parameters to `flow.Collection[State, Item]`:
 
 ```go
-flow.Collection("triage_items", SelectItems, ItemKey, HandleItem).
+flow.Collection[State, TriageItem]("triage_items", SelectItems, ItemKey, HandleItem).
 	Max(256).
 	Join(MergeItems)
 ```
 
-Each item gets a stable key from `ItemKey` so checkpoints and event traces stay deterministic across retries and restarts.
+Each item gets a stable key from `ItemKey` so checkpoints and event traces stay deterministic across retries and restarts. When writing AI prompt templates (`prompt_<step>.md.tmpl`), note that `{{#each view.<slice> as item}}` iterates over **struct slices** (`{{ item.<field> }}`) rather than scalar slices (`WF-FILE-017`).
 
 ### 4.6 Bounded Cycles: `flow.Loop`
 

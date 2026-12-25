@@ -24,7 +24,7 @@ Compile, verify, and run the deterministic Hello World tutorial in `../docs/exam
 .\wayfoundry.exe check --repo ..\docs\examples\hello-world --release
 .\wayfoundry.exe run hello/task/greet/v1 `
   --repo ..\docs\examples\hello-world `
-  --input input.json `
+  --input-json '{"name":"Ada"}' `
   --wait `
   --fixed-clock 2026-01-01T00:00:00Z `
   --acknowledge-l1-data-loss

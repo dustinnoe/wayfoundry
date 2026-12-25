@@ -172,7 +172,7 @@ func CommitBytes(ctx Invoker, logicalRole, mediaType string, sensitivity Sensiti
 		return Ref{}, &cap.CapabilityErr{Fail: cap.FailureData{
 			Kind:      "validation",
 			Code:      "ARTIFACT_INVALID_ROLE",
-			Message:   fmt.Sprintf("invalid logical role %q", logicalRole),
+			Message:   fmt.Sprintf("invalid logical role %q (must match ^[a-z][a-z0-9_]{0,63}$)", logicalRole),
 			Retryable: false,
 		}}
 	}

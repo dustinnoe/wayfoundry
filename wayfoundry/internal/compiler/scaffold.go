@@ -41,11 +41,22 @@ func ScaffoldNewAppWithVersion(appID, targetDir, modulePath, wfVersion string, p
 	if err := validateSegmentName(appID); err != nil {
 		return nil, fmt.Errorf("WF-NAME-001: %w", err)
 	}
+	if len(appID) > 63 {
+		return nil, fmt.Errorf("WF-NAME-001: application_id %q exceeds maximum length 63", appID)
+	}
 	if modulePath == "" {
-		modulePath = appID
+		modulePath = "example.com/" + appID
 	}
 	if err := module.CheckPath(modulePath); err != nil {
 		return nil, fmt.Errorf("WF-GO-001: invalid Go module path %q: %w", modulePath, err)
+	}
+	// Refuse scaffolding a different application_id into an existing WayFoundry repository.
+	existingCfgPath := filepath.Join(targetDir, "config", "application.yaml")
+	if raw, err := os.ReadFile(existingCfgPath); err == nil {
+		var existingApp config.ApplicationConfig
+		if derr := config.DecodeStrictYAML(raw, &existingApp); derr == nil && existingApp.ApplicationID != "" && existingApp.ApplicationID != appID {
+			return nil, fmt.Errorf("WF-GENERATOR-012: target directory %q already contains WayFoundry application %q (cannot scaffold %q into an existing project)", targetDir, existingApp.ApplicationID, appID)
+		}
 	}
 	modVer := "v0.0.0"
 	if semver.IsValid(wfVersion) {

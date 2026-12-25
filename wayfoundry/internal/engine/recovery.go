@@ -532,7 +532,7 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 			fail = &cap.FailureData{Kind: "dependency", Code: "RECONCILIATION_UNKNOWN", Message: "reconciliation could not prove outcome"}
 		}
 		compData["failure"] = fail
-		if e.cfg != nil && e.cfg.OutagePolicy == "suspend" && isRecoverableOutageFailure(fail) {
+		if e.cfg != nil && e.cfg.OutagePolicy == "suspend" && isRecoverableReconcileOutageFailure(fail) {
 			op.Status = "reconciling"
 			op.Failure = fail
 		} else {
@@ -568,11 +568,23 @@ func (e *Engine) reconcileOperation(ctx context.Context, run *store.RunRecord, o
 }
 
 func (e *Engine) finishRecovery(run store.RunRecord, recoveryID, recoveryStatus, targetRunStatus string, fail *cap.FailureData) error {
-	nowStr := canon.FormatTimestamp(e.clock.Now().UTC())
+	now := e.clock.Now().UTC()
+	nowStr := canon.FormatTimestamp(now)
 	epoch := e.epochForRunRecord(run)
 	var evs []store.EventEnvelope
 	seq := run.LastSequence
 	lastEv := run.LastEventID
+
+	// WF-PERSIST-018: When recovery terminates a run (e.g. WALL_CLOCK_EXHAUSTED, APPROVAL_EXPIRED,
+	// CORRUPT_CHECKPOINT, EFFECT_OUTCOME_UNKNOWN), close any open node visits and graph instances
+	// before run.status_changed/run.completed and update wall_clock_ms_used.
+	if store.IsTerminalRunStatus(targetRunStatus) {
+		closeEvs, nextSeq, nextLastEv := e.buildCloseOpenNodesAndGraphsEvents(run, targetRunStatus, fail, nowStr, seq, lastEv)
+		evs = append(evs, closeEvs...)
+		seq = nextSeq
+		lastEv = nextLastEv
+		run.BudgetUsed.WallClockMSUsed = computeWallClockMSUsed(run, now)
+	}
 
 	if run.Status != targetRunStatus {
 		seq++
@@ -734,6 +746,7 @@ type RunProjection struct {
 	HistoryComplete          bool                  `json:"history_complete"`
 	ObservationGaps          []ProjectionGap       `json:"observation_gaps"`
 	Budgets                  *store.BudgetUsage    `json:"budgets,omitempty"`
+	Checkpoints              []store.Checkpoint    `json:"checkpoints,omitempty"`
 }
 
 type ProjectionAttempt struct {
@@ -892,13 +905,24 @@ func BuildProjection(
 				proj.Status = to
 				if to == "running" {
 					for i := range proj.NodeVisits {
-						if proj.NodeVisits[i].Status == "waiting_approval" && proj.NodeVisits[i].CompletedAt == nil {
+						if (proj.NodeVisits[i].Status == "waiting_approval" || proj.NodeVisits[i].Status == "suspended") && proj.NodeVisits[i].CompletedAt == nil {
 							proj.NodeVisits[i].Status = "running"
 						}
 					}
 					for i := range proj.GraphInstances {
-						if proj.GraphInstances[i].Status == "waiting_approval" && proj.GraphInstances[i].CompletedAt == nil {
+						if (proj.GraphInstances[i].Status == "waiting_approval" || proj.GraphInstances[i].Status == "suspended") && proj.GraphInstances[i].CompletedAt == nil {
 							proj.GraphInstances[i].Status = "running"
+						}
+					}
+				} else if to == "suspended" {
+					for i := range proj.NodeVisits {
+						if proj.NodeVisits[i].Status == "running" && proj.NodeVisits[i].CompletedAt == nil {
+							proj.NodeVisits[i].Status = "suspended"
+						}
+					}
+					for i := range proj.GraphInstances {
+						if proj.GraphInstances[i].Status == "running" && proj.GraphInstances[i].CompletedAt == nil {
+							proj.GraphInstances[i].Status = "suspended"
 						}
 					}
 				}
@@ -922,17 +946,17 @@ func BuildProjection(
 				proj.Status = st
 				t := ev.OccurredAt
 				proj.CompletedAt = &t
-				if st == "cancelled" {
+				if store.IsTerminalRunStatus(st) {
 					for i := range proj.NodeVisits {
 						if proj.NodeVisits[i].CompletedAt == nil {
-							proj.NodeVisits[i].Status = "cancelled"
+							proj.NodeVisits[i].Status = st
 							ts := ev.OccurredAt
 							proj.NodeVisits[i].CompletedAt = &ts
 						}
 					}
 					for i := range proj.GraphInstances {
 						if proj.GraphInstances[i].CompletedAt == nil {
-							proj.GraphInstances[i].Status = "cancelled"
+							proj.GraphInstances[i].Status = st
 							ts := ev.OccurredAt
 							proj.GraphInstances[i].CompletedAt = &ts
 						}
