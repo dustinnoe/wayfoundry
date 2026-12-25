@@ -38,6 +38,10 @@ jobs:
             wayfoundry/go.sum
             wayfoundry-ui/go.sum
 
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
       - name: Build wayfoundry and wayfoundry-ui binaries
         run: |
           mkdir -p /tmp/wf-int-bin
@@ -94,9 +98,25 @@ jobs:
 
             curl -sf http://127.0.0.1:18080/api/v1/health | jq -e '.status == "ok"'
             curl -sf http://127.0.0.1:18080/api/v1/info | jq -e '.contract_version == "0.1.0-alpha"'
-            curl -sf http://127.0.0.1:18080/api/v1/manifest | jq -e '.schema_version == "0.1.0-alpha" and .application_id == "payco"'
-            curl -sf http://127.0.0.1:18080/api/v1/events | jq -e 'length > 0 and .[0].schema_version == "0.1.0-alpha"'
-            curl -sf http://127.0.0.1:18080/api/v1/run-projection | jq -e --arg rid "$RUN_ID" '.schema_version == "0.1.0-alpha" and .run_id == $rid'
+            curl -sf http://127.0.0.1:18080/api/v1/manifest -o "$WORK/${mode_label}-manifest.json"
+            curl -sf http://127.0.0.1:18080/api/v1/events -o "$WORK/${mode_label}-events.json"
+            curl -sf http://127.0.0.1:18080/api/v1/run-projection -o "$WORK/${mode_label}-run-projection.json"
+            jq -e '.schema_version == "0.1.0-alpha" and .application_id == "payco"' "$WORK/${mode_label}-manifest.json"
+            jq -e 'length > 0 and .[0].schema_version == "0.1.0-alpha"' "$WORK/${mode_label}-events.json"
+            jq -e --arg rid "$RUN_ID" '.schema_version == "0.1.0-alpha" and .run_id == $rid' "$WORK/${mode_label}-run-projection.json"
+
+            # Exercise WayFoundry-UI's actual client-side viewer.js validateFixtures() against live outputs.
+            node -e '
+              const fs = require("node:fs");
+              const vm = require("node:vm");
+              const ctx = vm.createContext({ URL, Intl, console, WAYFOUNDRY_TEST: true, window: { location: { href: "http://127.0.0.1:18080/" } } });
+              vm.runInContext(fs.readFileSync("wayfoundry-ui/web/viewer.js", "utf8"), ctx);
+              const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              const e = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+              const r = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+              ctx.validateFixtures(m, e, r, null);
+              console.log("viewer.js validateFixtures passed for", process.argv[4]);
+            ' "$WORK/${mode_label}-manifest.json" "$WORK/${mode_label}-events.json" "$WORK/${mode_label}-run-projection.json" "$mode_label"
 
             kill "$pid" 2>/dev/null || true
             wait "$pid" 2>/dev/null || true

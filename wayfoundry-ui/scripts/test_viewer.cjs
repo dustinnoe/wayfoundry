@@ -30,6 +30,28 @@ const [manifest, events, run, failure] = [
 context.validateFixtures(manifest, events, run, failure);
 context.validateFixtures(manifest, events, run, null);
 
+// Validate current 0.1.0-alpha optional schema fields added in v0.1.0-alpha.5 / v0.1.0-beta.1
+// (per-graph digests, budgets, principal, idempotency_key, parent_node_id, item_key, retry_count).
+const extendedManifest = structuredClone(manifest);
+extendedManifest.graphs[0].graph_definition_digest = "sha256:" + "a".repeat(64);
+extendedManifest.graphs[0].graph_configuration_digest = "sha256:" + "b".repeat(64);
+const extendedRun = structuredClone(run);
+extendedRun.graph_definition_digest = extendedManifest.graphs[0].graph_definition_digest;
+extendedRun.graph_configuration_digest = extendedManifest.graphs[0].graph_configuration_digest;
+extendedRun.principal = { principal_id: "user:ada", principal_class: "operator", authentication_method: "local", assurance: "low" };
+extendedRun.idempotency_key = "idem-1";
+extendedRun.budgets = { transitions_used: 5, model_calls_used: 1, tool_calls_used: 2, retries_used: 0, wall_clock_ms_used: 42 };
+if (extendedRun.graph_instances.length > 1) {
+  extendedRun.graph_instances[1].parent_node_id = extendedManifest.graphs[0].nodes[0].node_id;
+  extendedRun.graph_instances[1].retry_count = 0;
+}
+if (extendedRun.node_visits.length > 0) {
+  extendedRun.node_visits[0].item_key = "item-1";
+  extendedRun.node_visits[0].retry_count = 1;
+}
+context.validateFixtures(extendedManifest, events, extendedRun, failure);
+assert.equal(context.isKnownBundleJsonName("export-meta.json"), true);
+
 for (const graph of context.manifestGraphs(manifest)) {
   const levels = context.graphLevels(graph.nodes, graph.edges);
   assert.equal(levels.size, graph.nodes.length);
