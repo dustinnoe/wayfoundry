@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -67,8 +68,15 @@ func p3BranchGated(ctx flow.NodeContext, st p3ParState) (p3ParState, error) {
 	return st, nil
 }
 
+var p3SlowBranchGate atomic.Pointer[chan struct{}]
+
 func p3BranchSlowAuto(ctx flow.NodeContext, st p3ParState) (p3ParState, error) {
-	time.Sleep(40 * time.Millisecond)
+	if chPtr := p3SlowBranchGate.Load(); chPtr != nil {
+		select {
+		case <-*chPtr:
+		case <-time.After(5 * time.Second):
+		}
+	}
 	res := tool.Call(ctx, p3ToolAutoRef, p3WriteIn{Target: st.ScopeB, Value: "B-done"})
 	if res.Status() != tool.StatusOK {
 		return st, res.Err()
@@ -445,9 +453,19 @@ func TestPhase3_2_ParallelCrashRecoverySkipsSettledBranch(t *testing.T) {
 	dir := t.TempDir()
 	var autoCalls, gatedCalls atomic.Int64
 	var cpCount atomic.Int64
+	gate := make(chan struct{})
+	var closeGateOnce sync.Once
+	releaseGate := func() { closeGateOnce.Do(func() { close(gate) }) }
+	p3SlowBranchGate.Store(&gate)
+	t.Cleanup(func() {
+		releaseGate()
+		p3SlowBranchGate.Store(nil)
+	})
+
 	crashOnce := func(boundary string) error {
 		if boundary == "after_checkpoint_commit" {
 			if autoCalls.Load() == 1 && cpCount.Add(1) == 2 {
+				releaseGate()
 				return errors.New("simulated crash mid-parallel")
 			}
 		}
@@ -461,6 +479,7 @@ func TestPhase3_2_ParallelCrashRecoverySkipsSettledBranch(t *testing.T) {
 		Principal: runtime.Principal{PrincipalID: "user:op", PrincipalClass: "operator"},
 		Wait:      true,
 	})
+	releaseGate()
 	_ = rt1.Shutdown(context.Background())
 
 	rt2, err := runtime.Open(runtime.OpenOptions{
