@@ -47,9 +47,17 @@ Wrapping external calls behind a **tool** makes contract validation, scope norma
 
 Use `wayfoundry generate tool` with the namespace (`github`), tool name (`get_issue`), effect class (`--effect read`), and major version (`--major 1`):
 
-```powershell
-wayfoundry generate tool github get_issue --effect read --major 1
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate tool github get_issue --effect read --major 1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate tool github get_issue --effect read --major 1
+    ```
 
 This creates `app/tools/github/get_issue/v1/` with three starter files:
 
@@ -144,9 +152,17 @@ Look closely at `tool.Scope("github:repository/{repository}/issues/{number}")`:
 
 Run `wayfoundry compile`:
 
-```powershell
-wayfoundry compile
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry compile
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry compile
+    ```
 
 Wayfoundry validates your tool and **automatically generates** `internal/wayfoundrygen/bindings/tools/github/get_issue/v1/binding.gen.go`, exporting the typed `getissue.V1` reference.
 

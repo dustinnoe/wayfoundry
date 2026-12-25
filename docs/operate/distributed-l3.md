@@ -68,13 +68,25 @@ storage:
 
 Export the PostgreSQL DSN in each worker process environment and start one or more worker replicas:
 
-```bash
-export WAYFOUNDRY_POSTGRES_DSN="postgres://wayfoundry:secret@db.internal:5432/wayfoundry?sslmode=require"
+=== "Bash"
 
-# Start worker replicas (CLI or your compiled service binary calling rt.RunWorker)
-wayfoundry worker --repo . --environment production --worker-id worker-a --concurrency 4
-wayfoundry worker --repo . --environment production --worker-id worker-b --concurrency 4
-```
+    ```bash
+    export WAYFOUNDRY_POSTGRES_DSN="postgres://wayfoundry:secret@db.internal:5432/wayfoundry?sslmode=require"
+
+    # Start worker replicas (CLI or your compiled service binary calling rt.RunWorker)
+    wayfoundry worker --repo . --environment production --worker-id worker-a --concurrency 4
+    wayfoundry worker --repo . --environment production --worker-id worker-b --concurrency 4
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    $env:WAYFOUNDRY_POSTGRES_DSN = "postgres://wayfoundry:secret@db.internal:5432/wayfoundry?sslmode=require"
+
+    # Start worker replicas (CLI or your compiled service binary calling rt.RunWorker)
+    wayfoundry worker --repo . --environment production --worker-id worker-a --concurrency 4
+    wayfoundry worker --repo . --environment production --worker-id worker-b --concurrency 4
+    ```
 
 In Go services using the embedded runtime API:
 
@@ -105,7 +117,16 @@ if err := rt.RunWorker(ctx, runtime.WorkerOptions{MaxConcurrentRuns: 4}); err !=
 
 `wayfoundry export` opens the `L3` PostgreSQL store strictly read-only and produces a portable, self-contained bundle that can be inspected offline with `wayfoundry-ui --bundle`:
 
-```bash
-wayfoundry export <RUN_ID> --repo . --environment production --out ./audit-run.zip
-wayfoundry-ui --bundle ./audit-run.zip
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry export <RUN_ID> --repo . --environment production --out ./audit-run.zip
+    wayfoundry-ui serve --bundle ./audit-run.zip
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry export <RUN_ID> --repo . --environment production --out .\audit-run.zip
+    wayfoundry-ui serve --bundle .\audit-run.zip
+    ```

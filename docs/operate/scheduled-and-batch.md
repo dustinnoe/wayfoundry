@@ -34,29 +34,31 @@ After reading this guide, you will know:
 
 External schedulers occasionally fire twice for the same time window (retries, leader elections, or manual reruns). Pass a deterministic per-window `--idempotency-key` to `wayfoundry run` (or your compiled `cmd/<app>` binary) so duplicate triggers return the original `run_id` instead of starting duplicate work:
 
-```bash
-WINDOW="2026-12-24T12:00:00Z"
-wayfoundry run secops/orchestrator/threat-hunt/v1 \
-  --repo ./threat-hunt \
-  --principal service:hunt-scheduler \
-  --principal-class service \
-  --idempotency-key "threat-hunt-${WINDOW}" \
-  --input ./window-input.json \
-  --wait
-```
+=== "Bash"
 
-On Windows Task Scheduler (PowerShell), compute an hourly UTC window key and invoke your compiled binary or `wayfoundry.exe`:
+    ```bash
+    WINDOW="2026-12-24T12:00:00Z"
+    wayfoundry run secops/orchestrator/threat-hunt/v1 \
+      --repo ./threat-hunt \
+      --principal service:hunt-scheduler \
+      --principal-class service \
+      --idempotency-key "threat-hunt-${WINDOW}" \
+      --input ./window-input.json \
+      --wait
+    ```
 
-```powershell
-$window = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:00:00Z")
-.\wayfoundry.exe run secops/orchestrator/threat-hunt/v1 `
-  --repo .\threat-hunt `
-  --principal service:hunt-scheduler `
-  --principal-class service `
-  --idempotency-key "threat-hunt-$window" `
-  --input .\window-input.json `
-  --wait
-```
+=== "PowerShell"
+
+    ```powershell
+    $window = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:00:00Z")
+    .\wayfoundry.exe run secops/orchestrator/threat-hunt/v1 `
+      --repo .\threat-hunt `
+      --principal service:hunt-scheduler `
+      --principal-class service `
+      --idempotency-key "threat-hunt-$window" `
+      --input .\window-input.json `
+      --wait
+    ```
 
 - **Same key + same input:** Returns the existing run without creating a duplicate.
 - **Same key + different input:** Fails closed with `IDEMPOTENCY_CONFLICT` (exit code `2`) so accidental payload mismatches never silently overwrite a window.
@@ -121,12 +123,23 @@ Note that `wayfoundry worker` requires an `L3` PostgreSQL backend (`WF-PROFILE-0
 
 Every scheduled execution records its caller principal, idempotency key, canonical event stream, and SHA-256-verified artifacts. Export a self-contained zip archive at the end of each batch window for long-term compliance storage:
 
-```bash
-wayfoundry export <RUN_ID> \
-  --repo ./threat-hunt \
-  --out ./audit/hunt-${WINDOW}.zip \
-  --include-artifacts
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry export <RUN_ID> \
+      --repo ./threat-hunt \
+      --out "./audit/hunt-${WINDOW}.zip" \
+      --include-artifacts
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry export <RUN_ID> `
+      --repo .\threat-hunt `
+      --out ".\audit\hunt-$window.zip" `
+      --include-artifacts
+    ```
 
 Inspect exported bundles offline at any time with `wayfoundry-ui serve --bundle ./audit/hunt-${WINDOW}.zip`.
 

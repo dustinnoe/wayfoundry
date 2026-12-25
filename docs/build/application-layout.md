@@ -122,9 +122,17 @@ Every workflow graph lives in a versioned directory matching its category:
 
 To create a new graph package with all starter files already wired up, run:
 
-```powershell
-wayfoundry generate graph task resolve_issue --major 1
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate graph task resolve_issue --major 1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate graph task resolve_issue --major 1
+    ```
 
 Inside each graph directory, every file has one clear job:
 
@@ -141,9 +149,17 @@ Inside each graph directory, every file has one clear job:
 
 Every external capability (talking to GitHub, querying a database, sending a notification) lives under `app/tools/` grouped by a logical **namespace** and **tool name**:
 
-```powershell
-wayfoundry generate tool github get_issue --effect read --major 1
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate tool github get_issue --effect read --major 1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate tool github get_issue --effect read --major 1
+    ```
 
 This creates `app/tools/github/get_issue/v1/` with:
 
@@ -161,9 +177,17 @@ This creates `app/tools/github/get_issue/v1/` with:
 
 When several tools talk to the same external system (such as Stripe, GitHub, or an internal ledger), declare that system's baseline consistency and idempotency capabilities **once** under `app/targets/<name>/target.go`:
 
-```powershell
-wayfoundry generate target stripe --consistency strong --idempotency
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate target stripe --consistency strong --idempotency
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate target stripe --consistency strong --idempotency
+    ```
 
 Individual tools import that target profile and pass it to `tool.Target(stripe.Target, ...)`, inheriting the shared guarantees and overriding only fields that differ for a specific endpoint (for example, overriding one endpoint to `tool.EventualConsistency(...)` or `tool.NoIdempotencyKeys()`). Because `app/targets/` is optional, small applications can also declare `tool.Target(...)` inline on a single tool.
 

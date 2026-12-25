@@ -35,7 +35,7 @@ This guide is designed for beginners who want to build a Wayfoundry application 
 To get the most out of this guide, it helps to have:
 
 - **Basic familiarity with Go:** structs, packages, functions, and running `go test`.
-- **A terminal:** commands below assume `wayfoundry` is on your `PATH` (if you built locally into the current directory, use `.\wayfoundry` on Windows PowerShell or `./wayfoundry` on macOS/Linux).
+- **A terminal:** every command block below provides linked **Bash** and **PowerShell** tabs — select your shell once and every example across the guides updates automatically. Commands assume `wayfoundry` is on your `PATH` (if you built locally into the current directory, use `./wayfoundry` in Bash or `.\wayfoundry.exe` in PowerShell).
 
 ---
 
@@ -56,29 +56,61 @@ Wayfoundry is designed around two guiding principles borrowed from Ruby on Rails
 
 Check that you have Go installed (this repository targets Go 1.26+; the specification baseline is Go 1.24+):
 
-```powershell
-go version
-```
+=== "Bash"
+
+    ```bash
+    go version
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go version
+    ```
 
 ### 3.2 Install or Build the CLI Binary
 
 Install directly via Go (or download a pre-compiled binary from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases)):
 
-```powershell
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
-```
+=== "Bash"
+
+    ```bash
+    go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
+    ```
 
 Or, from a local clone of the monorepo, build from `wayfoundry/`:
 
-```powershell
-go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
-```
+=== "Bash"
+
+    ```bash
+    go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
+    ```
 
 Verify that the CLI works by checking its version metadata:
 
-```powershell
-wayfoundry version
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry version
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry version
+    ```
 
 You will see JSON output listing the Wayfoundry profile identity, runtime specification version (`0.1.0-alpha`), pinned core architecture version and commit, and your Go version.
 
@@ -91,15 +123,31 @@ You will see JSON output listing the Wayfoundry profile identity, runtime specif
 
 Wayfoundry includes a generator that creates the starter skeleton of a new application for you. Before writing files to disk, you can preview any generator command with `--pretend`:
 
-```powershell
-wayfoundry new acme ./my-workflow --module example.com/my-workflow --pretend
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry new acme ./my-workflow --module example.com/my-workflow --pretend
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry new acme ./my-workflow --module example.com/my-workflow --pretend
+    ```
 
 The `--pretend` flag prints a JSON plan of every file that *would* be created without touching disk. When you are ready to create the app, run the same command without `--pretend`:
 
-```powershell
-wayfoundry new acme ./my-workflow --module example.com/my-workflow
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry new acme ./my-workflow --module example.com/my-workflow
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry new acme ./my-workflow --module example.com/my-workflow
+    ```
 
 Here:
 
@@ -136,9 +184,17 @@ As you develop and run your application, three more top-level folders come into 
 
 Let's scaffold a **Task Graph** named `greet` inside your app. Run:
 
-```powershell
-wayfoundry generate graph task greet --major 1 --repo ./my-workflow
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate graph task greet --major 1 --repo ./my-workflow
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate graph task greet --major 1 --repo ./my-workflow
+    ```
 
 Wayfoundry creates `app/tasks/greet/v1/` with four files:
 
@@ -221,10 +277,19 @@ Every regular step receives a `flow.NodeContext` and the current `State`, and re
 
 First resolve Go module dependencies once inside `./my-workflow`, then run the static compiler:
 
-```powershell
-go -C ./my-workflow mod tidy
-wayfoundry compile --repo ./my-workflow
-```
+=== "Bash"
+
+    ```bash
+    go -C ./my-workflow mod tidy
+    wayfoundry compile --repo ./my-workflow
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C ./my-workflow mod tidy
+    wayfoundry compile --repo ./my-workflow
+    ```
 
 What just happened?
 
@@ -256,9 +321,17 @@ You will see JSON output summarizing the build:
 
 Because the compiler already built `manifest.gen.json`, you can render a visual flowchart immediately — no external diagramming tool required:
 
-```powershell
-wayfoundry graph acme/task/greet/v1 --repo ./my-workflow --format mermaid
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry graph acme/task/greet/v1 --repo ./my-workflow --format mermaid
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry graph acme/task/greet/v1 --repo ./my-workflow --format mermaid
+    ```
 
 You can also switch `--format` to `dot` (Graphviz) or `json`.
 
@@ -266,14 +339,28 @@ You can also switch `--format` to `dot` (Graphviz) or `json`.
 
 ## 7. Running and Inspecting Your Graph
 
-Let's run `acme/task/greet/v1` with an inline JSON payload (`--input-json`) — or pass `--input path/to/input.json` / `--input -` for stdin — and `--wait` so the CLI waits until the run finishes:
+Let's run `acme/task/greet/v1` with a JSON payload (`--input-json` in Bash, or piped via `--input -` in PowerShell; you can also pass `--input path/to/input.json`) and `--wait` so the CLI waits until the run finishes:
 
-```powershell
-wayfoundry run acme/task/greet/v1 `
-  --repo ./my-workflow `
-  --input-json '{"message": "Hello, Wayfoundry!"}' `
-  --wait
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry run acme/task/greet/v1 \
+      --repo ./my-workflow \
+      --input-json '{"message": "Hello, Wayfoundry!"}' \
+      --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"message": "Hello, Wayfoundry!"}' | wayfoundry run acme/task/greet/v1 `
+      --repo ./my-workflow `
+      --input - `
+      --wait
+    ```
+
+!!! tip "Passing Inline `--input-json` in PowerShell"
+    Piping JSON to `--input -` works identically across every PowerShell version. If you prefer `--input-json` directly on **Windows PowerShell 5.1** or **PowerShell `<7.3`** (which strip unescaped quotes before invoking native executables), escape inner quotes as `--input-json '{\"message\": \"Hello, Wayfoundry!\"}'`; on **PowerShell 7.3+**, pass `--input-json '{"message": "Hello, Wayfoundry!"}'` without backslashes.
 
 Because `wayfoundry new` defaults to **`L2` durability**, Wayfoundry automatically creates `var/wayfoundry/runtime.db` (SQLite in Write-Ahead Logging mode) and `var/wayfoundry/artifacts/`, records every lifecycle event, and prints a JSON summary containing the `run_id`, `status` (`"succeeded"`), `output`, and `event_count`.
 
@@ -281,10 +368,19 @@ Because `wayfoundry new` defaults to **`L2` durability**, Wayfoundry automatical
 
 Copy the `run_id` from the output and inspect the persisted run at any time afterward:
 
-```powershell
-wayfoundry inspect <RUN_ID> --repo ./my-workflow --format table
-wayfoundry events <RUN_ID> --repo ./my-workflow
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry inspect <RUN_ID> --repo ./my-workflow --format table
+    wayfoundry events <RUN_ID> --repo ./my-workflow
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry inspect <RUN_ID> --repo ./my-workflow --format table
+    wayfoundry events <RUN_ID> --repo ./my-workflow
+    ```
 
 - `wayfoundry inspect` reconstructs the current run projection (status, visited nodes, traversed edges, last sequence number) directly from the SQLite event log. Pass `--checkpoints` to also inspect persisted checkpoints.
 - `wayfoundry events` prints every immutable, gap-free event recorded during the run (`run.created`, `node.started`, `node.completed`, `edge.traversed`, `run.completed`, and more).
@@ -303,10 +399,19 @@ state.ReportRef = &ref // *artifact.Ref in contract.go with json:"report_ref,omi
 
 After the run finishes, list and retrieve the verified bytes from the CLI:
 
-```powershell
-wayfoundry artifacts list --run <RUN_ID> --repo ./my-workflow --format table
-wayfoundry artifacts get <ARTIFACT_ID> --repo ./my-workflow --out ./report.json
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry artifacts list --run <RUN_ID> --repo ./my-workflow --format table
+    wayfoundry artifacts get <ARTIFACT_ID> --repo ./my-workflow --out ./report.json
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry artifacts list --run <RUN_ID> --repo ./my-workflow --format table
+    wayfoundry artifacts get <ARTIFACT_ID> --repo ./my-workflow --out ./report.json
+    ```
 
 !!! tip "Try the Bundled Examples Right Now"
     If you want to run working projects immediately without setting up a separate directory, try the three self-contained tutorials already in this repository:
@@ -322,17 +427,33 @@ wayfoundry artifacts get <ARTIFACT_ID> --repo ./my-workflow --out ./report.json
 
 Your scaffolded `graph_test.go` runs with ordinary `go test`:
 
-```powershell
-go -C ./my-workflow test -v ./...
-```
+=== "Bash"
+
+    ```bash
+    go -C ./my-workflow test -v ./...
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C ./my-workflow test -v ./...
+    ```
 
 ### 8.2 Verify Everything with `wayfoundry check`
 
 Before committing or shipping changes, run:
 
-```powershell
-wayfoundry check --repo ./my-workflow --release
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry check --repo ./my-workflow --release
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry check --repo ./my-workflow --release
+    ```
 
 `wayfoundry check` recompiles your app in memory and compares every generated file byte-for-byte against `internal/wayfoundrygen/`. If you edited `graph.go`, `contract.go`, or `config/application.yaml` and forgot to re-run `wayfoundry compile`, `wayfoundry check` stops immediately with exit code `4` and lists the exact stale files.
 

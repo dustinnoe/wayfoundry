@@ -48,10 +48,19 @@ Instead, external-system capabilities and reliability contracts are declared cle
 
 From the repository root:
 
-```powershell
-.\wayfoundry compile --repo docs/examples/side-effect-recovery
-.\wayfoundry check --repo docs/examples/side-effect-recovery
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/side-effect-recovery
+    ./wayfoundry check --repo docs/examples/side-effect-recovery
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/side-effect-recovery
+    .\wayfoundry.exe check --repo docs/examples/side-effect-recovery
+    ```
 
 ---
 
@@ -59,9 +68,17 @@ From the repository root:
 
 Execute the L2 SQLite fault-injection tests, which inject a process crash right at `after_adapter_before_commit` (after the external system has already mutated, before Wayfoundry persists the outcome):
 
-```powershell
-go -C docs/examples/side-effect-recovery test -v ./...
-```
+=== "Bash"
+
+    ```bash
+    go -C docs/examples/side-effect-recovery test -v ./...
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C docs/examples/side-effect-recovery test -v ./...
+    ```
 
 Observe both verified guarantees:
 
@@ -78,17 +95,34 @@ Observe both verified guarantees:
 
 You can also run the task graph directly from the CLI and export its canonical execution bundle for offline inspection in `wayfoundry-ui`:
 
-```powershell
-.\wayfoundry run payco/task/dispatch-payout/v1 `
-  --repo docs/examples/side-effect-recovery `
-  --input input.json `
-  --wait
+=== "Bash"
 
-.\wayfoundry export <RUN_ID> `
-  --repo docs/examples/side-effect-recovery `
-  --out .\payout-bundle.zip
+    ```bash
+    ./wayfoundry run payco/task/dispatch-payout/v1 \
+      --repo docs/examples/side-effect-recovery \
+      --input input.json \
+      --wait
 
-.\wayfoundry-ui\wayfoundry-ui.exe serve --bundle .\payout-bundle.zip
-```
+    ./wayfoundry export <RUN_ID> \
+      --repo docs/examples/side-effect-recovery \
+      --out ./payout-bundle.zip
+
+    ./wayfoundry-ui/wayfoundry-ui serve --bundle ./payout-bundle.zip
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run payco/task/dispatch-payout/v1 `
+      --repo docs/examples/side-effect-recovery `
+      --input input.json `
+      --wait
+
+    .\wayfoundry.exe export <RUN_ID> `
+      --repo docs/examples/side-effect-recovery `
+      --out .\payout-bundle.zip
+
+    .\wayfoundry-ui\wayfoundry-ui.exe serve --bundle .\payout-bundle.zip
+    ```
 
 Open `http://127.0.0.1:8080` to inspect the graph topology, the **Approvals & Effects** panel (showing `reconcile` and `idempotency_key` policies and scopes), and every expandable governance event in the timeline.

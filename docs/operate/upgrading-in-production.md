@@ -47,25 +47,52 @@ When changing a graph's `Input`, `State`, `Output`, step topology, or prompt sem
 
 1. **Generate the next major version side by side** without modifying `v1`:
 
-```bash
-wayfoundry generate graph orchestrator triage --major 2 --repo ./my-app
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate graph orchestrator triage --major 2 --repo ./my-app
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate graph orchestrator triage --major 2 --repo ./my-app
+    ```
 
 2. **Implement and test `v2`**, then recompile and run the full release gate:
 
-```bash
-go -C ./my-app test -v ./...
-wayfoundry compile --repo ./my-app --build-id release-2026-12-24
-wayfoundry check --repo ./my-app --release
-wayfoundry doctor --repo ./my-app
-```
+=== "Bash"
+
+    ```bash
+    go -C ./my-app test -v ./...
+    wayfoundry compile --repo ./my-app --build-id release-2026-12-24
+    wayfoundry check --repo ./my-app --release
+    wayfoundry doctor --repo ./my-app
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C ./my-app test -v ./...
+    wayfoundry compile --repo ./my-app --build-id release-2026-12-24
+    wayfoundry check --repo ./my-app --release
+    wayfoundry doctor --repo ./my-app
+    ```
 
 3. **Route new callers to `v2`** while leaving `v1` compiled into the application so existing paused `v1` runs finish cleanly via `wayfoundry approvals approve --resume` or `wayfoundry resume`.
 4. **Verify zero active `v1` runs remain** before retiring `v1`:
 
-```bash
-wayfoundry runs list --repo ./my-app --graph acme/orchestrator/triage/v1 --active --format table
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry runs list --repo ./my-app --graph acme/orchestrator/triage/v1 --active --format table
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry runs list --repo ./my-app --graph acme/orchestrator/triage/v1 --active --format table
+    ```
 
 5. **Export any compliance audit bundles** for `v1` runs (`wayfoundry export <RUN_ID> --out ./archive/<RUN_ID>.zip --include-artifacts`), remove any `v1`-only grants and approval rules from `config/policies.yaml` (note that `wayfoundry check --release` **fails with exit code `2` (`WF-SECURITY-002`)** if orphaned policies reference removed graph or tool IDs), then quarantine `v1` safely with `wayfoundry destroy app/orchestrators/triage/v1 --repo ./my-app --pretend` followed by `--yes` and `wayfoundry compile`.
 
@@ -77,9 +104,17 @@ Before deploying a new binary or CLI release against an `L2` SQLite repository:
 
 1. **Check store and manifest health:**
 
-```bash
-wayfoundry doctor --repo ./my-app --environment production
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry doctor --repo ./my-app --environment production
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry doctor --repo ./my-app --environment production
+    ```
 
 `wayfoundry doctor` verifies configuration loading, secret reference availability, generated manifest freshness, and L2 SQLite `runtime.db` integrity (`PRAGMA quick_check`) and `schema_version` compatibility.
 
@@ -97,19 +132,39 @@ When upgrading from one Wayfoundry release to another (for example, `v0.1.0-alph
 2. Download and verify the new `wayfoundry` (and `wayfoundry-ui`) release archive against `checksums.txt`.
 3. Update the Go SDK dependency in your application's `go.mod`:
 
-```bash
-go -C ./my-app get github.com/dustinnoe/wayfoundry/wayfoundry@<NEW_TAG>
-go -C ./my-app mod tidy
-```
+=== "Bash"
+
+    ```bash
+    go -C ./my-app get github.com/dustinnoe/wayfoundry/wayfoundry@<NEW_TAG>
+    go -C ./my-app mod tidy
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C ./my-app get github.com/dustinnoe/wayfoundry/wayfoundry@<NEW_TAG>
+    go -C ./my-app mod tidy
+    ```
 
 4. Recompile generated files and verify tests and release checks pass:
 
-```bash
-wayfoundry compile --repo ./my-app
-go -C ./my-app test -v ./...
-wayfoundry check --repo ./my-app --release
-wayfoundry doctor --repo ./my-app
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry compile --repo ./my-app
+    go -C ./my-app test -v ./...
+    wayfoundry check --repo ./my-app --release
+    wayfoundry doctor --repo ./my-app
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry compile --repo ./my-app
+    go -C ./my-app test -v ./...
+    wayfoundry check --repo ./my-app --release
+    wayfoundry doctor --repo ./my-app
+    ```
 
 5. Deploy the updated application binary. Existing compatible paused runs in `runtime.db` resume cleanly without re-executing completed steps.
 

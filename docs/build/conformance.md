@@ -58,11 +58,21 @@ A deployment publishes a **capability statement** declaring the exact profile id
 
 Run your Go unit tests alongside Wayfoundry's release check:
 
-```powershell
-go test -v ./...
-wayfoundry check --release
-wayfoundry conformance
-```
+=== "Bash"
+
+    ```bash
+    go test -v ./...
+    wayfoundry check --release
+    wayfoundry conformance
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go test -v ./...
+    wayfoundry check --release
+    wayfoundry conformance
+    ```
 
 For deterministic unit tests in `graph_test.go` and `tool_test.go`, use `github.com/dustinnoe/wayfoundry/wayfoundry/flowtest`:
 

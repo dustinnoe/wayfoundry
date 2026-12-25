@@ -74,7 +74,7 @@ flowchart TD
 
 ## 3. Prerequisites
 
-- Go 1.26 or newer and the `wayfoundry` CLI installed from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) or via `go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1` (or built locally from this monorepo via `go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry`).
+- Go 1.26 or newer and the `wayfoundry` CLI installed from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) or via `go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1` (or built locally from this monorepo via `go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry` on Linux/macOS or `go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry` on Windows).
 - An Ollama server reachable at the endpoint in `config/application.yaml` (default: `http://localhost:11434`) hosting the model in `config/models.yaml` (default: `ripple-preview:latest`).
 
 ---
@@ -83,11 +83,21 @@ flowchart TD
 
 From the repository root, compile all three graphs, three tools, prompt template, and configuration files. This automatically creates `docs/examples/issue-triage/internal/wayfoundrygen/`:
 
-```powershell
-.\wayfoundry compile --repo docs/examples/issue-triage
-.\wayfoundry check --repo docs/examples/issue-triage --release
-.\wayfoundry graph --repo docs/examples/issue-triage --format mermaid acme/orchestrator/issue-triage/v1
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/issue-triage
+    ./wayfoundry check --repo docs/examples/issue-triage --release
+    ./wayfoundry graph --repo docs/examples/issue-triage --format mermaid acme/orchestrator/issue-triage/v1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/issue-triage
+    .\wayfoundry.exe check --repo docs/examples/issue-triage --release
+    .\wayfoundry.exe graph --repo docs/examples/issue-triage --format mermaid acme/orchestrator/issue-triage/v1
+    ```
 
 ---
 
@@ -95,12 +105,23 @@ From the repository root, compile all three graphs, three tools, prompt template
 
 Start the orchestrator with `wayfoundry run`:
 
-```powershell
-.\wayfoundry run acme/orchestrator/issue-triage/v1 `
-  --repo docs/examples/issue-triage `
-  --input input.json `
-  --wait
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run acme/orchestrator/issue-triage/v1 \
+      --repo docs/examples/issue-triage \
+      --input input.json \
+      --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run acme/orchestrator/issue-triage/v1 `
+      --repo docs/examples/issue-triage `
+      --input input.json `
+      --wait
+    ```
 
 Watch what happens automatically:
 
@@ -111,10 +132,19 @@ Watch what happens automatically:
 
 List or inspect pending approvals at any time — note the cryptographic `binding_digest`, `tool_definition_digest`, proposed preview, and scoped target (`issues:acme/wayfoundry`) that bind the human decision to this exact proposed write:
 
-```powershell
-.\wayfoundry approvals list --repo docs/examples/issue-triage
-.\wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry approvals list --repo docs/examples/issue-triage
+    ./wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe approvals list --repo docs/examples/issue-triage
+    .\wayfoundry.exe approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
+    ```
 
 Any attempt to alter the tool arguments or graph definition after approval fails closed (`APPROVAL_BINDING_MISMATCH` / `INCOMPATIBLE_DEFINITION`) before the write tool can execute.
 
@@ -124,14 +154,27 @@ Any attempt to alter the tool arguments or graph definition after approval fails
 
 Because `config/policies.yaml` sets `self_approval: false`, the requesting `operator` cannot approve their own write. Approve the sealed operation as an `approver` principal and pass `--resume` so Wayfoundry picks up right from the persisted `L2` checkpoint — **without re-running `search/code`, `search/docs`, or the LLM**:
 
-```powershell
-.\wayfoundry approvals approve <APPROVAL_ID> `
-  --repo docs/examples/issue-triage `
-  --principal user:reviewer `
-  --principal-class approver `
-  --reason "Verified evidence; safe to open issue" `
-  --resume
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry approvals approve <APPROVAL_ID> \
+      --repo docs/examples/issue-triage \
+      --principal user:reviewer \
+      --principal-class approver \
+      --reason "Verified evidence; safe to open issue" \
+      --resume
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe approvals approve <APPROVAL_ID> `
+      --repo docs/examples/issue-triage `
+      --principal user:reviewer `
+      --principal-class approver `
+      --reason "Verified evidence; safe to open issue" `
+      --resume
+    ```
 
 Example completed output:
 
@@ -156,19 +199,38 @@ Example completed output:
 
 Inspect the persisted run projection and full 111-event journal afterward, or export a self-contained offline execution bundle for independent review in `wayfoundry-ui` (Scenario C):
 
-```powershell
-.\wayfoundry inspect <RUN_ID> --repo docs/examples/issue-triage --format table
-.\wayfoundry events <RUN_ID> --repo docs/examples/issue-triage
-.\wayfoundry export <RUN_ID> --repo docs/examples/issue-triage --out .\issue-triage-bundle.zip
-.\wayfoundry-ui\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry inspect <RUN_ID> --repo docs/examples/issue-triage --format table
+    ./wayfoundry events <RUN_ID> --repo docs/examples/issue-triage
+    ./wayfoundry export <RUN_ID> --repo docs/examples/issue-triage --out ./issue-triage-bundle.zip
+    ./wayfoundry-ui/wayfoundry-ui serve --bundle ./issue-triage-bundle.zip
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe inspect <RUN_ID> --repo docs/examples/issue-triage --format table
+    .\wayfoundry.exe events <RUN_ID> --repo docs/examples/issue-triage
+    .\wayfoundry.exe export <RUN_ID> --repo docs/examples/issue-triage --out .\issue-triage-bundle.zip
+    .\wayfoundry-ui\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip
+    ```
 
 ---
 
 ## 7. Step 4: Run All Unit Tests
 
-```powershell
-go -C docs/examples/issue-triage test -v ./...
-```
+=== "Bash"
+
+    ```bash
+    go -C docs/examples/issue-triage test -v ./...
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C docs/examples/issue-triage test -v ./...
+    ```
 
 To inspect this exact workflow visually in your browser, open the [Interactive Run Viewer](../../operate/run-viewer.md).

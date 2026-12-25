@@ -3481,9 +3481,89 @@ def check_golden_semantics(
             errors.append(f"{go_path.relative_to(ROOT)}: contains obsolete or explicit identity syntax")
 
 
+def check_shell_examples(errors: list[str]) -> None:
+    """Prevent shell-specific CLI regressions across docs and standalone READMEs."""
+
+    docs_md = sorted(DOCS.rglob("*.md"))
+    readme_md = [
+        ROOT / "README.md",
+        ROOT / "wayfoundry" / "README.md",
+        ROOT / "wayfoundry-ui" / "README.md",
+    ]
+    fence_re = re.compile(r"^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
+    ps_unescaped_json_re = re.compile(r"""(?:--input-json|-d)\s+'[^'\n]*"[^'\n]*'""")
+    bash_ps_pipe_re = re.compile(r"""^\s*'\{[^'\n]*'\s*\|""")
+
+    for path in [*docs_md, *readme_md]:
+        if not path.is_file():
+            continue
+        rel = path.relative_to(ROOT)
+        lines = path.read_text(encoding="utf-8").splitlines()
+        in_docs = path.is_relative_to(DOCS)
+
+        in_fence = False
+        fence_char = ""
+        fence_len = 0
+        lang = ""
+        fence_indent = 0
+        bash_tabs = 0
+        ps_tabs = 0
+
+        for line_no, line in enumerate(lines, start=1):
+            m = fence_re.match(line)
+            if not in_fence:
+                if in_docs and line.strip() == '=== "Bash"':
+                    bash_tabs += 1
+                elif in_docs and line.strip() == '=== "PowerShell"':
+                    ps_tabs += 1
+                if m:
+                    info = m.group("info").strip()
+                    lang = info.split()[0].lower() if info else ""
+                    in_fence = True
+                    fence_char = m.group("fence")[0]
+                    fence_len = len(m.group("fence"))
+                    fence_indent = len(m.group("indent"))
+                    if in_docs and lang in {"bash", "powershell"} and fence_indent == 0:
+                        errors.append(
+                            f"{rel}:{line_no}: standalone '{lang}' fence in docs/ must be "
+                            'wrapped in paired === "Bash" and === "PowerShell" tabs'
+                        )
+            else:
+                if (
+                    m
+                    and m.group("fence")[0] == fence_char
+                    and len(m.group("fence")) >= fence_len
+                    and not m.group("info").strip()
+                ):
+                    in_fence = False
+                    lang = ""
+                    continue
+                if lang in {"powershell", "pwsh"} and ps_unescaped_json_re.search(line):
+                    # Allow escaped quotes (e.g. '{\"k\":\"v\"}') only if no unescaped quotes exist.
+                    for match in ps_unescaped_json_re.finditer(line):
+                        snippet = match.group(0)
+                        if re.search(r'(?<!\\)"', snippet):
+                            errors.append(
+                                f"{rel}:{line_no}: PowerShell block passes unescaped JSON "
+                                "via --input-json/-d; pipe via stdin (--input -) instead"
+                            )
+                if lang in {"bash", "sh"} and bash_ps_pipe_re.match(line):
+                    errors.append(
+                        f"{rel}:{line_no}: Bash block pipes a bare single-quoted JSON string "
+                        "(PowerShell syntax); use printf or --input-json instead"
+                    )
+
+        if in_docs and bash_tabs != ps_tabs:
+            errors.append(
+                f'{rel}: mismatched shell tabs (=== "Bash": {bash_tabs}, '
+                f'=== "PowerShell": {ps_tabs})'
+            )
+
+
 def main() -> int:
     errors: list[str] = []
     check_explanatory_pages(errors)
+    check_shell_examples(errors)
     check_local_documentation_assets(errors)
     check_ijson_schema_bounds(errors)
     schema_registry(errors)

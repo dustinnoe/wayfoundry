@@ -89,21 +89,41 @@ In `config/policies.yaml`, setting `self_approval: false` enforces **separation 
 
 In an `L2` application (such as [End-to-End Issue Triage](../examples/issue-triage/README.md)), operators manage paused runs directly with `wayfoundry approvals`:
 
-```powershell
-# 1. List all pending approvals (optionally filtered by --run)
-wayfoundry approvals list --repo docs/examples/issue-triage
+=== "Bash"
 
-# 2. Inspect the exact proposal, preview, scope, and binding_digest
-wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
+    ```bash
+    # 1. List all pending approvals (optionally filtered by --run)
+    wayfoundry approvals list --repo docs/examples/issue-triage
 
-# 3. Approve as an authorized reviewer and resume from the L2 checkpoint
-wayfoundry approvals approve <APPROVAL_ID> `
-  --repo docs/examples/issue-triage `
-  --principal user:reviewer `
-  --principal-class approver `
-  --reason "Verified evidence; safe to open issue" `
-  --resume
-```
+    # 2. Inspect the exact proposal, preview, scope, and binding_digest
+    wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
+
+    # 3. Approve as an authorized reviewer and resume from the L2 checkpoint
+    wayfoundry approvals approve <APPROVAL_ID> \
+      --repo docs/examples/issue-triage \
+      --principal user:reviewer \
+      --principal-class approver \
+      --reason "Verified evidence; safe to open issue" \
+      --resume
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    # 1. List all pending approvals (optionally filtered by --run)
+    wayfoundry approvals list --repo docs/examples/issue-triage
+
+    # 2. Inspect the exact proposal, preview, scope, and binding_digest
+    wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/issue-triage
+
+    # 3. Approve as an authorized reviewer and resume from the L2 checkpoint
+    wayfoundry approvals approve <APPROVAL_ID> `
+      --repo docs/examples/issue-triage `
+      --principal user:reviewer `
+      --principal-class approver `
+      --reason "Verified evidence; safe to open issue" `
+      --resume
+    ```
 
 To decline a request instead, substitute `reject` for `approve` — the run wakes cleanly with a policy/approval rejection without executing the tool.
 

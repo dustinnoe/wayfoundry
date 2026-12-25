@@ -12,12 +12,39 @@ It compiles to a **single self-contained Go binary** with all HTML, CSS, and Jav
 
 From this directory (`wayfoundry-ui/`):
 
+**Bash (Linux / macOS):**
+
+```bash
+go test ./...
+go build -o wayfoundry-ui ./cmd/wayfoundry-ui
+```
+
+**PowerShell (Windows):**
+
 ```powershell
 go test ./...
 go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
 ```
 
 ### Start Against a WayFoundry SQLite Database or Embedded Demo
+
+**Bash (Linux / macOS):**
+
+```bash
+# Start directly on a WayFoundry L2 app directory (auto-discovers var/wayfoundry/runtime.db + manifest.gen.json):
+./wayfoundry-ui serve --repo ../docs/examples/issue-triage
+
+# Or point directly at a specific SQLite file (manifest is discovered automatically nearby):
+./wayfoundry-ui serve --db ../docs/examples/llm-call/var/wayfoundry/runtime.db
+
+# Or launch with the embedded Issue Triage demo bundle (zero setup):
+./wayfoundry-ui serve --demo
+
+# Or inspect a static directory of canonical JSON files:
+./wayfoundry-ui serve --bundle ./testdata/issue-triage --addr 127.0.0.1:8080
+```
+
+**PowerShell (Windows):**
 
 ```powershell
 # Start directly on a WayFoundry L2 app directory (auto-discovers var/wayfoundry/runtime.db + manifest.gen.json):
@@ -75,6 +102,21 @@ All database access is strictly read-only (`?mode=ro`, `PRAGMA query_only = ON`)
 Strict `Content-Security-Policy` headers block all remote scripts, styles, fonts, and network requests.
 
 ## Running Tests
+
+**Bash (Linux / macOS):**
+
+```bash
+# Go unit tests, SQLite ingestion, runtime switching, and offline-asset guard
+go test -v ./...
+
+# Client-side schema validation, projection cross-checking, and cycle-aware layout checks
+node scripts/test_viewer.cjs
+
+# Optional headless Chromium/Chrome end-to-end smoke test (tests demo + live SQLite switching)
+node scripts/browser_smoke.cjs "$(command -v chromium || command -v google-chrome)"
+```
+
+**PowerShell (Windows):**
 
 ```powershell
 # Go unit tests, SQLite ingestion, runtime switching, and offline-asset guard

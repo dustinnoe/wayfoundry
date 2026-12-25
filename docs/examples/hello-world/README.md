@@ -96,9 +96,17 @@ func BuildGreeting(ctx flow.NodeContext, state State) (State, error) {
 - Go 1.26 or newer (matching the repository `go.mod`).
 - A built `wayfoundry` CLI binary at the repository root:
 
-```powershell
-go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
-```
+=== "Bash"
+
+    ```bash
+    go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
+    ```
 
 ---
 
@@ -106,16 +114,33 @@ go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry
 
 From the repository root, compile the example. This statically validates your Go files and **automatically creates `docs/examples/hello-world/internal/wayfoundrygen/`**:
 
-```powershell
-.\wayfoundry compile --repo docs/examples/hello-world
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/hello-world
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/hello-world
+    ```
 
 Verify that all release checks pass and render the compiled Mermaid diagram straight from `manifest.gen.json`:
 
-```powershell
-.\wayfoundry check --repo docs/examples/hello-world --release
-.\wayfoundry graph --repo docs/examples/hello-world --format mermaid hello/task/greet/v1
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry check --repo docs/examples/hello-world --release
+    ./wayfoundry graph --repo docs/examples/hello-world --format mermaid hello/task/greet/v1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe check --repo docs/examples/hello-world --release
+    .\wayfoundry.exe graph --repo docs/examples/hello-world --format mermaid hello/task/greet/v1
+    ```
 
 ---
 
@@ -123,14 +148,27 @@ Verify that all release checks pass and render the compiled Mermaid diagram stra
 
 Execute `hello/task/greet/v1` with `--fixed-clock` so the clock, UUIDv7 IDs, output, and canonical event log are byte-identical on every run:
 
-```powershell
-.\wayfoundry run hello/task/greet/v1 `
-  --repo docs/examples/hello-world `
-  --input input.json `
-  --wait `
-  --fixed-clock 2026-01-01T00:00:00Z `
-  --acknowledge-l1-data-loss
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run hello/task/greet/v1 \
+      --repo docs/examples/hello-world \
+      --input input.json \
+      --wait \
+      --fixed-clock 2026-01-01T00:00:00Z \
+      --acknowledge-l1-data-loss
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run hello/task/greet/v1 `
+      --repo docs/examples/hello-world `
+      --input input.json `
+      --wait `
+      --fixed-clock 2026-01-01T00:00:00Z `
+      --acknowledge-l1-data-loss
+    ```
 
 !!! note "Why `--acknowledge-l1-data-loss`? (and `--deterministic-ids` on L2/L3)"
     This example uses `durability: L1` (in-memory only) in `config/application.yaml`. Outside the `test` environment, Wayfoundry requires `--acknowledge-l1-data-loss` so nobody accidentally runs in-memory storage when they expected disk persistence. On `L1`, `--fixed-clock` automatically implies deterministic counter-based UUIDv7 IDs; on durable `L2`/`L3` stores, `--fixed-clock` keeps random UUIDv7 entropy by default so repeated runs do not collide, and you must also pass `--deterministic-ids` if you want fixed IDs.
@@ -156,36 +194,71 @@ Expected JSON output (identical on every run):
 
 Use `--input -` to pipe any JSON payload:
 
-```powershell
-'{"name": "  Ada   Lovelace  "}' | .\wayfoundry run hello/task/greet/v1 `
-  --repo docs/examples/hello-world `
-  --input - `
-  --wait `
-  --fixed-clock 2026-01-01T00:00:00Z `
-  --acknowledge-l1-data-loss
-```
+=== "Bash"
+
+    ```bash
+    printf '%s\n' '{"name": "  Ada   Lovelace  "}' | ./wayfoundry run hello/task/greet/v1 \
+      --repo docs/examples/hello-world \
+      --input - \
+      --wait \
+      --fixed-clock 2026-01-01T00:00:00Z \
+      --acknowledge-l1-data-loss
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"name": "  Ada   Lovelace  "}' | .\wayfoundry.exe run hello/task/greet/v1 `
+      --repo docs/examples/hello-world `
+      --input - `
+      --wait `
+      --fixed-clock 2026-01-01T00:00:00Z `
+      --acknowledge-l1-data-loss
+    ```
 
 ### 5.2 Inspect the Full Canonical Event Stream
 
 Add `--events` to print all 19 canonical events inline — including the `node.value_recorded` event captured from `ctx.Now("greeted_at")`:
 
-```powershell
-.\wayfoundry run hello/task/greet/v1 `
-  --repo docs/examples/hello-world `
-  --input input.json `
-  --wait `
-  --events `
-  --fixed-clock 2026-01-01T00:00:00Z `
-  --acknowledge-l1-data-loss
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run hello/task/greet/v1 \
+      --repo docs/examples/hello-world \
+      --input input.json \
+      --wait \
+      --events \
+      --fixed-clock 2026-01-01T00:00:00Z \
+      --acknowledge-l1-data-loss
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run hello/task/greet/v1 `
+      --repo docs/examples/hello-world `
+      --input input.json `
+      --wait `
+      --events `
+      --fixed-clock 2026-01-01T00:00:00Z `
+      --acknowledge-l1-data-loss
+    ```
 
 ---
 
 ## 6. Step 3: Run the Graph Unit Tests
 
-```powershell
-go -C docs/examples/hello-world test -v ./...
-```
+=== "Bash"
+
+    ```bash
+    go -C docs/examples/hello-world test -v ./...
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C docs/examples/hello-world test -v ./...
+    ```
 
 ---
 

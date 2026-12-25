@@ -12,11 +12,34 @@ WayFoundry is a convention-first Go framework, static compiler, durable runtime 
 
 Scaffold and compile a new application (with `wayfoundry` on `PATH`):
 
+**Bash (Linux / macOS):**
+
 ```bash
-wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app && wayfoundry generate graph task greet --major 1 --repo ./my-triage-app && go -C ./my-triage-app mod tidy && wayfoundry compile --repo ./my-triage-app
+wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app \
+  && wayfoundry generate graph task greet --major 1 --repo ./my-triage-app \
+  && go -C ./my-triage-app mod tidy \
+  && wayfoundry compile --repo ./my-triage-app
+```
+
+**PowerShell (Windows):**
+
+```powershell
+wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app
+wayfoundry generate graph task greet --major 1 --repo ./my-triage-app
+go -C ./my-triage-app mod tidy
+wayfoundry compile --repo ./my-triage-app
 ```
 
 Or build from source in this directory (`wayfoundry/`):
+
+**Bash (Linux / macOS):**
+
+```bash
+go test ./...
+go build -o wayfoundry ./cmd/wayfoundry
+```
+
+**PowerShell (Windows):**
 
 ```powershell
 go test ./...
@@ -25,18 +48,33 @@ go build -o wayfoundry.exe ./cmd/wayfoundry
 
 Compile, verify, and run the deterministic Hello World tutorial in `../docs/examples/hello-world`:
 
+**Bash (Linux / macOS):**
+
+```bash
+./wayfoundry compile --repo ../docs/examples/hello-world
+./wayfoundry check --repo ../docs/examples/hello-world --release
+./wayfoundry run hello/task/greet/v1 \
+  --repo ../docs/examples/hello-world \
+  --input-json '{"name":"Ada"}' \
+  --wait \
+  --fixed-clock 2026-01-01T00:00:00Z \
+  --acknowledge-l1-data-loss
+```
+
+**PowerShell (Windows):**
+
 ```powershell
 .\wayfoundry.exe compile --repo ..\docs\examples\hello-world
 .\wayfoundry.exe check --repo ..\docs\examples\hello-world --release
-.\wayfoundry.exe run hello/task/greet/v1 `
+'{"name":"Ada"}' | .\wayfoundry.exe run hello/task/greet/v1 `
   --repo ..\docs\examples\hello-world `
-  --input-json '{"name":"Ada"}' `
+  --input - `
   --wait `
   --fixed-clock 2026-01-01T00:00:00Z `
   --acknowledge-l1-data-loss
 ```
 
-> **PowerShell tip:** On Windows PowerShell 5.1 or PowerShell `<7.3`, pass JSON via `--input <file>` or pipe via `--input -` instead of single-quoted `--input-json`.
+> **PowerShell tip:** Piping JSON to `--input -` works across every PowerShell version. If you pass `--input-json` directly on Windows PowerShell 5.1 or PowerShell `<7.3`, escape inner quotes as `--input-json '{\"name\":\"Ada\"}'`.
 
 Running `wayfoundry compile` automatically generates `internal/wayfoundrygen/` inside your application directory (manifest, contract schemas, typed bindings, and registry).
 
@@ -55,6 +93,14 @@ Running `wayfoundry compile` automatically generates `internal/wayfoundrygen/` i
 ## Exporting a Run Bundle for WayFoundry-UI
 
 Export canonical JSON files from any compiled `L2` WayFoundry application for read-only inspection in `wayfoundry-ui`:
+
+**Bash (Linux / macOS):**
+
+```bash
+./wayfoundry export <RUN_ID> --repo ../docs/examples/issue-triage --out bundle
+```
+
+**PowerShell (Windows):**
 
 ```powershell
 .\wayfoundry.exe export <RUN_ID> --repo ..\docs\examples\issue-triage --out bundle

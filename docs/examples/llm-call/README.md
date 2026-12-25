@@ -89,11 +89,11 @@ Question: {{ view.question }}
 
 ## 3. Prerequisites
 
-- Go 1.26 or newer and a built CLI binary (`go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry`).
+- Go 1.26 or newer and a built CLI binary (`go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry` on Linux/macOS, or `go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry` on Windows).
 - An Ollama server reachable at the endpoint in `config/application.yaml` (default: `http://localhost:11434` with `allow_insecure_connection: true` for non-production HTTP) hosting the model configured in `config/models.yaml` (default: `ripple-preview:latest`).
 
 !!! tip "Switching to a Different Ollama Server or Model"
-    Update `model_providers.ollama.endpoint` in `config/application.yaml` (for example, a remote host or custom port) and `profiles.assistant.model` in `config/models.yaml` to match an installed model (such as `gpt-oss:120b` or `qwen3.5:122b-a10b-q4_K_M`), then re-run `.\wayfoundry compile --repo docs/examples/llm-call`.
+    Update `model_providers.ollama.endpoint` in `config/application.yaml` (for example, a remote host or custom port) and `profiles.assistant.model` in `config/models.yaml` to match an installed model (such as `gpt-oss:120b` or `qwen3.5:122b-a10b-q4_K_M`), then re-run `wayfoundry compile --repo docs/examples/llm-call`.
 
 ---
 
@@ -101,11 +101,21 @@ Question: {{ view.question }}
 
 From the repository root, compile the graph so Wayfoundry validates `prompt_ask_model.md.tmpl`, contracts, and model config and generates `internal/wayfoundrygen/`:
 
-```powershell
-.\wayfoundry compile --repo docs/examples/llm-call
-.\wayfoundry check --repo docs/examples/llm-call --release
-.\wayfoundry graph --repo docs/examples/llm-call --format mermaid demo/context/ask-llm/v1
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/llm-call
+    ./wayfoundry check --repo docs/examples/llm-call --release
+    ./wayfoundry graph --repo docs/examples/llm-call --format mermaid demo/context/ask-llm/v1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/llm-call
+    .\wayfoundry.exe check --repo docs/examples/llm-call --release
+    .\wayfoundry.exe graph --repo docs/examples/llm-call --format mermaid demo/context/ask-llm/v1
+    ```
 
 ---
 
@@ -113,9 +123,17 @@ From the repository root, compile the graph so Wayfoundry validates `prompt_ask_
 
 Because all provider connection details live in `config/application.yaml`, running the graph takes only the graph ID, input file, and `--wait`:
 
-```powershell
-.\wayfoundry run demo/context/ask-llm/v1 --repo docs/examples/llm-call --input input.json --wait
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run demo/context/ask-llm/v1 --repo docs/examples/llm-call --input input.json --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run demo/context/ask-llm/v1 --repo docs/examples/llm-call --input input.json --wait
+    ```
 
 Example JSON output:
 
@@ -135,29 +153,58 @@ Example JSON output:
 
 ### 5.1 Ask a Custom Question via Stdin
 
-```powershell
-'{"question": "Name one benefit of static workflow compilation."}' | .\wayfoundry run demo/context/ask-llm/v1 `
-  --repo docs/examples/llm-call `
-  --input - `
-  --wait
-```
+=== "Bash"
+
+    ```bash
+    printf '%s\n' '{"question": "Name one benefit of static workflow compilation."}' | ./wayfoundry run demo/context/ask-llm/v1 \
+      --repo docs/examples/llm-call \
+      --input - \
+      --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"question": "Name one benefit of static workflow compilation."}' | .\wayfoundry.exe run demo/context/ask-llm/v1 `
+      --repo docs/examples/llm-call `
+      --input - `
+      --wait
+    ```
 
 ### 5.2 Inspect Model Telemetry Events
 
 Print the full event log inline with `--events`, or inspect any persisted `L2` run afterward by its `run_id`:
 
-```powershell
-.\wayfoundry run demo/context/ask-llm/v1 --repo docs/examples/llm-call --input input.json --wait --events
-.\wayfoundry inspect <RUN_ID> --repo docs/examples/llm-call
-.\wayfoundry events <RUN_ID> --repo docs/examples/llm-call
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run demo/context/ask-llm/v1 --repo docs/examples/llm-call --input input.json --wait --events
+    ./wayfoundry inspect <RUN_ID> --repo docs/examples/llm-call
+    ./wayfoundry events <RUN_ID> --repo docs/examples/llm-call
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run demo/context/ask-llm/v1 --repo docs/examples/llm-call --input input.json --wait --events
+    .\wayfoundry.exe inspect <RUN_ID> --repo docs/examples/llm-call
+    .\wayfoundry.exe events <RUN_ID> --repo docs/examples/llm-call
+    ```
 
 ---
 
 ## 6. Step 3: Run the Unit Tests
 
-```powershell
-go -C docs/examples/llm-call test -v ./...
-```
+=== "Bash"
+
+    ```bash
+    go -C docs/examples/llm-call test -v ./...
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C docs/examples/llm-call test -v ./...
+    ```
 
 Next, see how Orchestrators, Context Graphs, Task Graphs, parallel tools, AI ranking, and durable human approvals work together in [Tutorial 3: End-to-End Issue Triage](../issue-triage/README.md).

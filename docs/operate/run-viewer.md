@@ -31,41 +31,79 @@ After reading this guide, you will know:
 
 Because `wayfoundry-ui/` is an independent Go module with zero Go dependency on `wayfoundry/`, you can build and run it directly on its own:
 
-```powershell
-cd wayfoundry-ui
-go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
-.\wayfoundry-ui.exe serve --demo
-```
+=== "Bash"
 
-Then open `http://127.0.0.1:8080` in your browser. On macOS or Linux, build `wayfoundry-ui` without `.exe` and run `./wayfoundry-ui serve --demo`.
+    ```bash
+    cd wayfoundry-ui
+    go build -o wayfoundry-ui ./cmd/wayfoundry-ui
+    ./wayfoundry-ui serve --demo
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    cd wayfoundry-ui
+    go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
+    .\wayfoundry-ui.exe serve --demo
+    ```
+
+Then open `http://127.0.0.1:8080` in your browser.
 
 In `--demo` mode, WayFoundry-UI serves an embedded recorded run from the [End-to-End Issue Triage](../examples/issue-triage/README.md) application (Orchestrator, Context Graph, Task Graph, parallel read tools, and a pending human approval gate). Click any graph, node, router, child call, or timeline event to inspect its Go source location, attempts, tool effects, approval status, and safe-failure rendering.
 
 To inspect a live Wayfoundry `L2` SQLite database directly (opened strictly read-only with `?mode=ro` and `PRAGMA query_only = ON`), pass `--repo` or `--db`:
 
-```powershell
-.\wayfoundry-ui.exe serve --repo ..\docs\examples\issue-triage
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry-ui serve --repo ../docs/examples/issue-triage
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry-ui.exe serve --repo ..\docs\examples\issue-triage
+    ```
 
 While the UI is running, you can **drag and drop** any downloaded run bundle (`.zip`, `.tar.gz`, `.tgz`, unzipped bundle folder, or canonical JSON files) directly onto the browser window — or click **Open bundle…** — to load and inspect the recorded run automatically. You can also use the **Database or app directory** bar (or the **Browse…** directory picker) in the browser to dynamically switch between different Wayfoundry SQLite databases, JSON bundles, and recorded runs at runtime without restarting the server.
 
 To inspect a static directory or archive (`.zip` / `.tar.gz`) of exported canonical JSON files (`manifest.json`, `events.json`, `run-projection.json`, `approvals.json`, `operations.json`, `tool-outcomes.json`, plus optional `failure.json`), pass `--bundle`:
 
-```powershell
-.\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip --addr 127.0.0.1:8080
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry-ui serve --bundle ./issue-triage-bundle.zip --addr 127.0.0.1:8080
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip --addr 127.0.0.1:8080
+    ```
 
 ### Offline Independent Inspection (Proof Point C)
 
 Export a self-contained canonical execution bundle from any `L2` Wayfoundry application with a single command — no live database, runtime process, or Go toolchain is needed by the reviewer:
 
-```powershell
-# Export as a directory, .zip, or .tar.gz archive
-.\wayfoundry export <RUN_ID> --repo docs/examples/issue-triage --out .\issue-triage-bundle.zip
+=== "Bash"
 
-# Move the bundle anywhere and inspect completely offline
-.\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip
-```
+    ```bash
+    # Export as a directory, .zip, or .tar.gz archive
+    ./wayfoundry export <RUN_ID> --repo docs/examples/issue-triage --out ./issue-triage-bundle.zip
+
+    # Move the bundle anywhere and inspect completely offline
+    ./wayfoundry-ui serve --bundle ./issue-triage-bundle.zip
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    # Export as a directory, .zip, or .tar.gz archive
+    .\wayfoundry.exe export <RUN_ID> --repo docs/examples/issue-triage --out .\issue-triage-bundle.zip
+
+    # Move the bundle anywhere and inspect completely offline
+    .\wayfoundry-ui.exe serve --bundle .\issue-triage-bundle.zip
+    ```
 
 Inside the browser UI you can:
 

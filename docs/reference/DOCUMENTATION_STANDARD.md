@@ -96,6 +96,7 @@ A terse summary can still confuse a reader. Every guide follows these clarity st
 - **Define specialized terms at first use:** Explain terms like *manifest*, *projection*, *idempotency key*, or *owner epoch* in plain language the first time they appear.
 - **Start small, then build up:** Show the smallest working snippet before showing a complete multi-file example.
 - **Explain commands and their output:** When showing a CLI command, state what it reads, what files it creates or updates, and what a typical output looks like.
+- **Provide linked `Bash` and `PowerShell` tabs for CLI commands:** In `docs/` pages, present shell commands using paired `=== "Bash"` (first/default) and `=== "PowerShell"` tabs so Zensical's linked tab switcher (`content.tabs.link`) updates every example together across the site. Use `\` line continuations and `./` paths in Bash, and `` ` `` line continuations and `.\` paths where appropriate in PowerShell. For inline JSON payloads in PowerShell, pipe JSON to `--input -` (for example, `'{"message": "Hello"}' | wayfoundry run ... --input -`) rather than passing unescaped single-quoted `--input-json` arguments, which Windows PowerShell 5.1 and PowerShell `<7.3` mangle before invoking native executables. In standalone GitHub-rendered `README.md` files outside `docs/`, use clearly labeled Bash and PowerShell code blocks instead of `===` tabs.
 - **Pair normal behavior with failure behavior:** Explain what fails, when it is caught (compile time vs startup vs runtime), and how to fix it.
 - **Explain every diagram in surrounding prose:** Diagrams reinforce text; they never replace it.
 - **Keep links descriptive:** Write `See the [Application Layout](application-layout.md) guide` rather than `click here`.
@@ -107,12 +108,23 @@ A terse summary can still confuse a reader. Every guide follows these clarity st
 
 Every documentation change is verified with four commands before merging:
 
-```powershell
-.\.venv\Scripts\python scripts\generate_coverage.py
-.\.venv\Scripts\python scripts\check_docs.py
-node wayfoundry-ui\scripts\test_viewer.cjs
-.\.venv\Scripts\zensical build --clean --strict
-```
+=== "Bash"
+
+    ```bash
+    .venv/bin/python scripts/generate_coverage.py
+    .venv/bin/python scripts/check_docs.py
+    node wayfoundry-ui/scripts/test_viewer.cjs
+    .venv/bin/zensical build --clean --strict
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\.venv\Scripts\python scripts\generate_coverage.py
+    .\.venv\Scripts\python scripts\check_docs.py
+    node wayfoundry-ui\scripts\test_viewer.cjs
+    .\.venv\Scripts\zensical build --clean --strict
+    ```
 
 These checks confirm that:
 

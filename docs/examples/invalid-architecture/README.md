@@ -28,9 +28,17 @@ This intentionally invalid mini-application (**Scenario D**) demonstrates two cl
 
 From the repository root, run `wayfoundry compile` against this example:
 
-```powershell
-.\wayfoundry compile --repo docs/examples/invalid-architecture
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/invalid-architecture
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/invalid-architecture
+    ```
 
 The compiler collects **all** violations in a single pass, exits with stable validation exit code **`2`**, and explains the exact source file/line, prohibited capability, violated rule, and corrective action:
 

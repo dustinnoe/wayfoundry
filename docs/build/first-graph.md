@@ -45,9 +45,17 @@ We choose a **Context Graph** (`app/contexts/`) here because cleaning a title is
 
 Inside an existing Wayfoundry project (created with `wayfoundry new acme ./my-workflow`), run the graph generator:
 
-```powershell
-wayfoundry generate graph context normalize_title --major 1
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry generate graph context normalize_title --major 1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry generate graph context normalize_title --major 1
+    ```
 
 !!! tip "Preview Before Writing"
     Add `--pretend` to any `wayfoundry generate` command to print the exact JSON file plan before touching disk.
@@ -189,9 +197,17 @@ func TestNormalizeTitle(t *testing.T) {
 
 Run your test with:
 
-```powershell
-go test -v ./app/contexts/normalize_title/v1
-```
+=== "Bash"
+
+    ```bash
+    go test -v ./app/contexts/normalize_title/v1
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go test -v ./app/contexts/normalize_title/v1
+    ```
 
 !!! tip "Unit-Testing Nodes That Use Clock, Randomness, Artifacts, Tools, or Models (`flowtest`)"
     For handlers that call `ctx.Now`, `ctx.RandomUint64`, `artifact.CommitJSON`/`ReadJSON`, `tool.Call`, or `model.Structured`, use the public `github.com/dustinnoe/wayfoundry/wayfoundry/flowtest` package (`flowtest.NewNodeContext(flowtest.WithFixedClock(...), flowtest.WithRandomSeed(...), flowtest.WithToolStub(...), flowtest.WithModelStub(...))` and `flowtest.NewItemContext(...)`) to test them deterministically in ordinary `go test ./...` without spinning up a full runtime.
@@ -202,26 +218,52 @@ go test -v ./app/contexts/normalize_title/v1
 
 Now resolve Go module dependencies and compile your application so Wayfoundry validates the graph statically and generates `internal/wayfoundrygen/`:
 
-```powershell
-go mod tidy
-wayfoundry compile
-wayfoundry check --release
-```
+=== "Bash"
+
+    ```bash
+    go mod tidy
+    wayfoundry compile
+    wayfoundry check --release
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go mod tidy
+    wayfoundry compile
+    wayfoundry check --release
+    ```
 
 !!! note "What `wayfoundry compile` Just Created"
     You did not have to create `internal/wayfoundrygen/` yourself. Running `wayfoundry compile` automatically created `manifest.gen.json`, `registry.gen.go`, `contracts.gen.go`, `source_map.gen.json`, and the typed binding `internal/wayfoundrygen/bindings/contexts/normalize_title/v1/binding.gen.go`.
 
 Render the compiled graph as a Mermaid diagram:
 
-```powershell
-wayfoundry graph acme/context/normalize-title/v1 --format mermaid
-```
+=== "Bash"
+
+    ```bash
+    wayfoundry graph acme/context/normalize-title/v1 --format mermaid
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    wayfoundry graph acme/context/normalize-title/v1 --format mermaid
+    ```
 
 Now run it with a sample JSON payload:
 
-```powershell
-'{"title": "   Hello    Wayfoundry   "}' | wayfoundry run acme/context/normalize-title/v1 --input - --wait
-```
+=== "Bash"
+
+    ```bash
+    printf '%s\n' '{"title": "   Hello    Wayfoundry   "}' | wayfoundry run acme/context/normalize-title/v1 --input - --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"title": "   Hello    Wayfoundry   "}' | wayfoundry run acme/context/normalize-title/v1 --input - --wait
+    ```
 
 You will receive a structured JSON response containing `"status": "succeeded"` and `"output": {"title": "Hello Wayfoundry"}`, along with the `run_id` you can pass to `wayfoundry inspect <RUN_ID>` and `wayfoundry events <RUN_ID>`.
 

@@ -98,7 +98,7 @@ flowchart TD
 
 ## 3. Prerequisites & Simverse Setup
 
-1. **Go 1.26+** and a built Wayfoundry CLI binary (`go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry`).
+1. **Go 1.26+** and a built Wayfoundry CLI binary (`go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry` on Linux/macOS, or `go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry` on Windows).
 2. **Simverse lab running** (on WSL, Linux, or Docker) with Split-DNS (`*.simverse`), trusted Root CA, WireGuard (`10.10.0.0/16`), and `/_admin` reachable at `http://127.0.0.1:9090`.
 3. **Seeded `default-lab` scenario** containing:
    - GitHub `acme/payments-api` with collaborator `svc-ci` and active PATs `tok-ci-001`, `tok-ci-002`.
@@ -109,18 +109,37 @@ flowchart TD
 
 Verify Simverse connectivity before starting:
 
-```powershell
-curl.exe -s http://127.0.0.1:9090/_admin/health
-curl.exe -s https://jira.simverse/rest/api/3/issue/SEC-102
-```
+=== "Bash"
+
+    ```bash
+    curl -s http://127.0.0.1:9090/_admin/health
+    curl -s https://jira.simverse/rest/api/3/issue/SEC-102
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    curl.exe -s http://127.0.0.1:9090/_admin/health
+    curl.exe -s https://jira.simverse/rest/api/3/issue/SEC-102
+    ```
 
 Take a baseline snapshot in Simverse so you can reset cleanly between runs:
 
-```powershell
-curl.exe -s -X POST http://127.0.0.1:9090/_admin/snapshot `
-  -H "Content-Type: application/json" `
-  -d '{"name":"baseline"}'
-```
+=== "Bash"
+
+    ```bash
+    curl -s -X POST http://127.0.0.1:9090/_admin/snapshot \
+      -H "Content-Type: application/json" \
+      -d '{"name":"baseline"}'
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"name":"baseline"}' | curl.exe -s -X POST http://127.0.0.1:9090/_admin/snapshot `
+      -H "Content-Type: application/json" `
+      --data-binary @-
+    ```
 
 ---
 
@@ -128,10 +147,19 @@ curl.exe -s -X POST http://127.0.0.1:9090/_admin/snapshot `
 
 Compile all 5 graphs, 13 tools, prompt templates, and policies, then verify the release boundary check (`WF-CONVENTION-022`):
 
-```powershell
-.\wayfoundry.exe compile --repo docs/examples/simverse-incident-response
-.\wayfoundry.exe check --repo docs/examples/simverse-incident-response --release
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/simverse-incident-response
+    ./wayfoundry check --repo docs/examples/simverse-incident-response --release
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/simverse-incident-response
+    .\wayfoundry.exe check --repo docs/examples/simverse-incident-response --release
+    ```
 
 `wayfoundry compile` statically verifies that:
 
@@ -145,12 +173,23 @@ Compile all 5 graphs, 13 tools, prompt templates, and policies, then verify the 
 
 Start an incident response run against `SEC-102` as the `operator` principal:
 
-```powershell
-.\wayfoundry.exe run simops/orchestrator/incident-response/v1 `
-  --repo docs/examples/simverse-incident-response `
-  --input input.json `
-  --wait
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run simops/orchestrator/incident-response/v1 \
+      --repo docs/examples/simverse-incident-response \
+      --input input.json \
+      --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run simops/orchestrator/incident-response/v1 `
+      --repo docs/examples/simverse-incident-response `
+      --input input.json `
+      --wait
+    ```
 
 Watch the multi-stage durable execution unfold:
 
@@ -160,17 +199,33 @@ Watch the multi-stage durable execution unfold:
 
 Inspect pending approvals and approve as an independent `approver` principal:
 
-```powershell
-.\wayfoundry.exe approvals list --repo docs/examples/simverse-incident-response
-.\wayfoundry.exe approvals show <APPROVAL_ID> --repo docs/examples/simverse-incident-response
+=== "Bash"
 
-.\wayfoundry.exe approvals approve <APPROVAL_ID> `
-  --repo docs/examples/simverse-incident-response `
-  --principal bob-ic `
-  --principal-class approver `
-  --reason "Authorized SEC-102 containment" `
-  --resume
-```
+    ```bash
+    ./wayfoundry approvals list --repo docs/examples/simverse-incident-response
+    ./wayfoundry approvals show <APPROVAL_ID> --repo docs/examples/simverse-incident-response
+
+    ./wayfoundry approvals approve <APPROVAL_ID> \
+      --repo docs/examples/simverse-incident-response \
+      --principal bob-ic \
+      --principal-class approver \
+      --reason "Authorized SEC-102 containment" \
+      --resume
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe approvals list --repo docs/examples/simverse-incident-response
+    .\wayfoundry.exe approvals show <APPROVAL_ID> --repo docs/examples/simverse-incident-response
+
+    .\wayfoundry.exe approvals approve <APPROVAL_ID> `
+      --repo docs/examples/simverse-incident-response `
+      --principal bob-ic `
+      --principal-class approver `
+      --reason "Authorized SEC-102 containment" `
+      --resume
+    ```
 
 ---
 
@@ -192,9 +247,17 @@ After approving the workflow gate, the run enters two concurrent containment pha
 
 Cross-verify the live Simverse audit log:
 
-```powershell
-curl.exe -s "http://127.0.0.1:9090/_admin/audit?limit=100"
-```
+=== "Bash"
+
+    ```bash
+    curl -s "http://127.0.0.1:9090/_admin/audit?limit=100"
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    curl.exe -s "http://127.0.0.1:9090/_admin/audit?limit=100"
+    ```
 
 ---
 
@@ -202,12 +265,23 @@ curl.exe -s "http://127.0.0.1:9090/_admin/audit?limit=100"
 
 Test the `monitor_only` router branch with `input-monitor.json`:
 
-```powershell
-.\wayfoundry.exe run simops/orchestrator/incident-response/v1 `
-  --repo docs/examples/simverse-incident-response `
-  --input input-monitor.json `
-  --wait
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry run simops/orchestrator/incident-response/v1 \
+      --repo docs/examples/simverse-incident-response \
+      --input input-monitor.json \
+      --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe run simops/orchestrator/incident-response/v1 `
+      --repo docs/examples/simverse-incident-response `
+      --input input-monitor.json `
+      --wait
+    ```
 
 Because `SEC-101` is `Medium` with no active C2 or leaked tokens, `route_severity` routes straight to `mark_monitor_only`, transitions `SEC-101` to `In Review`, posts an update to `#secops`, and completes in one shot with **zero** containment approvals while leaving GitHub, `fw01`, and `sw01` untouched.
 
@@ -217,13 +291,25 @@ Because `SEC-101` is `Medium` with no active C2 or leaked tokens, `route_severit
 
 Export any finished or paused run into a portable archive and explore every node, branch checkpoint, approval binding, and artifact visually:
 
-```powershell
-.\wayfoundry.exe export <RUN_ID> `
-  --repo docs/examples/simverse-incident-response `
-  --out simops-sec102-bundle.zip
+=== "Bash"
 
-go -C wayfoundry-ui run ./cmd/wayfoundry-ui serve --bundle ..\simops-sec102-bundle.zip
-```
+    ```bash
+    ./wayfoundry export <RUN_ID> \
+      --repo docs/examples/simverse-incident-response \
+      --out simops-sec102-bundle.zip
+
+    go -C wayfoundry-ui run ./cmd/wayfoundry-ui serve --bundle ../simops-sec102-bundle.zip
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe export <RUN_ID> `
+      --repo docs/examples/simverse-incident-response `
+      --out simops-sec102-bundle.zip
+
+    go -C wayfoundry-ui run ./cmd/wayfoundry-ui serve --bundle ..\simops-sec102-bundle.zip
+    ```
 
 ---
 
@@ -242,47 +328,97 @@ go -C wayfoundry-ui run ./cmd/wayfoundry-ui serve --bundle ..\simops-sec102-bund
 
 Run the full test suite (all 18 unit test packages + live Simverse E2E & chaos suite):
 
-```powershell
-go -C docs/examples/simverse-incident-response test -v -count=1 ./...
-```
+=== "Bash"
+
+    ```bash
+    go -C docs/examples/simverse-incident-response test -v -count=1 ./...
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    go -C docs/examples/simverse-incident-response test -v -count=1 ./...
+    ```
 
 ### Switching LLM Providers or Running `L3` Multi-Worker Mode
 
 - **OpenAI / Anthropic / Gemini:** Export `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`, recompile with `--environment`, and run:
 
-```powershell
-.\wayfoundry.exe compile --repo docs/examples/simverse-incident-response --environment openai
-.\wayfoundry.exe run simops/orchestrator/incident-response/v1 `
-  --repo docs/examples/simverse-incident-response `
-  --environment openai `
-  --input input.json --wait
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/simverse-incident-response --environment openai
+    ./wayfoundry run simops/orchestrator/incident-response/v1 \
+      --repo docs/examples/simverse-incident-response \
+      --environment openai \
+      --input input.json --wait
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/simverse-incident-response --environment openai
+    .\wayfoundry.exe run simops/orchestrator/incident-response/v1 `
+      --repo docs/examples/simverse-incident-response `
+      --environment openai `
+      --input input.json --wait
+    ```
 
 - **Distributed `L3` PostgreSQL Multi-Worker (`production`):** Export `WAYFOUNDRY_POSTGRES_DSN` and `OPENAI_API_KEY`, compile for `production`, and start stateless workers (see [Distributed Multi-Worker Execution (L3)](../../operate/distributed-l3.md)):
 
-```powershell
-.\wayfoundry.exe compile --repo docs/examples/simverse-incident-response --environment production
-.\wayfoundry.exe worker --repo docs/examples/simverse-incident-response --environment production
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/simverse-incident-response --environment production
+    ./wayfoundry worker --repo docs/examples/simverse-incident-response --environment production
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\wayfoundry.exe compile --repo docs/examples/simverse-incident-response --environment production
+    .\wayfoundry.exe worker --repo docs/examples/simverse-incident-response --environment production
+    ```
 
 Reset Simverse to your saved snapshot whenever you want a fresh lab state:
 
-```powershell
-curl.exe -s -X POST http://127.0.0.1:9090/_admin/rollback `
-  -H "Content-Type: application/json" `
-  -d '{"name":"baseline"}'
-```
+=== "Bash"
+
+    ```bash
+    curl -s -X POST http://127.0.0.1:9090/_admin/rollback \
+      -H "Content-Type: application/json" \
+      -d '{"name":"baseline"}'
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"name":"baseline"}' | curl.exe -s -X POST http://127.0.0.1:9090/_admin/rollback `
+      -H "Content-Type: application/json" `
+      --data-binary @-
+    ```
 
 ---
 
 ## 10. Step 7: Single-Executable Web Console (`simops-web`)
 
-You can also compile the entire Wayfoundry application, generated bindings, runtime engine, and an embedded mission-control web UI into **one standalone Go executable** (`simops-web.exe`):
+You can also compile the entire Wayfoundry application, generated bindings, runtime engine, and an embedded mission-control web UI into **one standalone Go executable** (`simops-web` / `simops-web.exe`):
 
-```powershell
-.\docs\examples\simverse-incident-response\build-web.ps1
-.\docs\examples\simverse-incident-response\simops-web.exe --open
-```
+=== "Bash"
+
+    ```bash
+    ./wayfoundry compile --repo docs/examples/simverse-incident-response
+    ./wayfoundry check --repo docs/examples/simverse-incident-response --release
+    go -C docs/examples/simverse-incident-response build -o simops-web ./cmd/simops-web
+    ./docs/examples/simverse-incident-response/simops-web --open
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    .\docs\examples\simverse-incident-response\build-web.ps1
+    .\docs\examples\simverse-incident-response\simops-web.exe --open
+    ```
 
 The console opens at `http://127.0.0.1:8090` and provides:
 

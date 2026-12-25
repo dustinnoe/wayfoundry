@@ -221,6 +221,31 @@
   line-height: 1.55;
 }
 
+/* Linked Bash / PowerShell content tabs */
+.md-typeset .tabbed-set {
+  border-radius: 0.45rem;
+}
+
+.md-typeset .tabbed-labels {
+  box-shadow: 0 -0.05rem var(--wf-card-border) inset;
+}
+
+.md-typeset .tabbed-labels > label {
+  font-weight: 600;
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+}
+
+.md-typeset .tabbed-labels > label:hover,
+.md-typeset .tabbed-set > input:checked + label {
+  color: var(--wf-ocean-dark);
+}
+
+[data-md-color-scheme="slate"] .md-typeset .tabbed-labels > label:hover,
+[data-md-color-scheme="slate"] .md-typeset .tabbed-set > input:checked + label {
+  color: #5eead4;
+}
+
 /* Admonitions styled cleanly like Rails NOTE / TIP / WARNING boxes */
 .md-typeset .admonition,
 .md-typeset details {
