@@ -259,7 +259,7 @@ flow.Limits(flow.LimitSet{
 })
 ```
 
-A graph can only tighten limits relative to application configuration and its parent graph's remaining budget. For per-tool network timeouts and retry backoff settings, see [Configuring Wayfoundry Applications](configuration.md#73-configuring-tool-adapters-adapters) (`adapters.<key>.timeout`, `limits.retries`) and [Tool Authoring Guide](tool-authoring.md) (`tool.Retryable()`, `tool.NeverAutoRetry()`).
+A graph can only tighten limits relative to application configuration and its parent graph's remaining budget. For per-tool network timeouts and run-wide retry budgets, see [Configuring Wayfoundry Applications](configuration.md#73-configuring-tool-adapters-adapters) (`adapters.<key>.timeout`, `limits.retries`) and [Tool Authoring Guide](tool-authoring.md) (`tool.Retryable()`, `tool.NeverAutoRetry()`). Tool retry backoff timing (~4x jittered exponential starting ~250ms) is runtime-managed and can be overridden in Go tests via `runtime.OpenOptions.RetrySleepFn`.
 
 ---
 

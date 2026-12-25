@@ -157,20 +157,18 @@ func BuildFromRepo(repoRoot, environment, providerKey string) (model.Provider, e
 }
 
 // ResolveSecret resolves supported opaque secret:// references (such as secret://env/<VAR>).
+// Invalid or plaintext values are redacted so raw credentials never enter diagnostics or logs.
 func ResolveSecret(ref string) (string, error) {
 	if ref == "" {
 		return "", nil
 	}
-	if strings.HasPrefix(ref, "secret://env/") {
-		varName := strings.TrimPrefix(ref, "secret://env/")
-		if varName == "" {
-			return "", fmt.Errorf("WF-CONFIG-004: empty environment variable name in secret reference %q", ref)
-		}
-		val, ok := os.LookupEnv(varName)
-		if !ok || val == "" {
-			return "", fmt.Errorf("WF-CONFIG-004: environment variable %q referenced by %q is unset", varName, ref)
-		}
-		return val, nil
+	if err := config.ValidateSecretRef(ref); err != nil {
+		return "", fmt.Errorf("WF-CONFIG-004: %w", err)
 	}
-	return "", fmt.Errorf("WF-CONFIG-004: unsupported secret reference scheme %q (expected secret://env/<VAR>)", ref)
+	varName := strings.TrimPrefix(ref, "secret://env/")
+	val, ok := os.LookupEnv(varName)
+	if !ok || val == "" {
+		return "", fmt.Errorf("WF-CONFIG-004: environment variable %q referenced by %q is unset", varName, ref)
+	}
+	return val, nil
 }

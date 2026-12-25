@@ -356,34 +356,6 @@ pre,
   margin-top: 2rem;
 }
 
-.hero-cmd-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.85rem;
-  padding: 0.48rem 0.55rem 0.48rem 1rem;
-  border-radius: 12px;
-  border: 1px solid var(--line-1);
-  background: rgba(9, 17, 30, 0.82);
-  backdrop-filter: blur(12px);
-  max-width: 100%;
-}
-
-.hero-cmd-prompt {
-  color: var(--teal);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  user-select: none;
-}
-
-.hero-cmd-text {
-  font-family: var(--font-mono);
-  font-size: 0.84rem;
-  color: var(--ink-1);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
 .hero-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

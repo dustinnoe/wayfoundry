@@ -3,6 +3,7 @@ package providers
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,17 @@ func TestResolveSecretEnv(t *testing.T) {
 	got, err := ResolveSecret("secret://env/WF_TEST_API_KEY")
 	if err != nil || got != "sk-test-123" {
 		t.Fatalf("ResolveSecret: got=%q err=%v", got, err)
+	}
+}
+
+func TestResolveSecretRedactsPlaintext(t *testing.T) {
+	const rawSecret = "sk-live-SUPERSECRET999"
+	for _, bad := range []string{rawSecret, "secret://env/" + rawSecret, "secret://env/"} {
+		if _, err := ResolveSecret(bad); err == nil {
+			t.Fatalf("expected error for invalid secret ref %q", bad)
+		} else if !strings.Contains(err.Error(), "WF-CONFIG-004") || strings.Contains(err.Error(), rawSecret) {
+			t.Fatalf("expected redacted WF-CONFIG-004 error without raw secret for %q, got: %v", bad, err)
+		}
 	}
 }
 

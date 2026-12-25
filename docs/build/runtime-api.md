@@ -165,7 +165,7 @@ StreamEvents(run_id = "019a9f51-...", after_sequence = 41)
 
 ## 6. Safe Public Failures and What Can Fail
 
-Every public API error carries a closed machine `code`, a secret-free `safe_message`, a `correlation_id`, an optional `entity_id`, and a `retry_hint` (`retry_with_same_key`, `retry_later`, or `do_not_retry`). Raw stack traces, internal SQL errors, and credentials are never leaked.
+Every public API error carries a closed machine `code`, a secret-free `safe_message`, a `correlation_id`, an optional `entity_id`, and a `retry_hint` (`retry_with_same_key`, `retry_later`, or `do_not_retry`). Raw stack traces, internal SQL errors, and credentials are never leaked. In Go, unwrap errors with `errors.As(err, &pubErr)` into `*runtime.PublicError` and inspect `pubErr.Failure.Code`, `pubErr.Failure.Kind`, `pubErr.Failure.Message`, `pubErr.CorrelationID`, and `pubErr.EntityID`.
 
 Common failure conditions include:
 

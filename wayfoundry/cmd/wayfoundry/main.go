@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,7 +70,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		printHelp()
+		printHelp(os.Stdout)
 		return ExitSuccess
 	}
 	cmd := args[0]
@@ -118,13 +119,13 @@ func run(args []string) int {
 		return cmdWorker(rest)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", cmd)
-		printHelp()
+		printHelp(os.Stderr)
 		return ExitValidation
 	}
 }
 
-func printHelp() {
-	fmt.Printf(`wayfoundry %s (%s)
+func printHelp(w io.Writer) {
+	fmt.Fprintf(w, `wayfoundry %s (%s)
 
 Usage:
   wayfoundry <command> [flags]
