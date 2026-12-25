@@ -6,6 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.5] - 2026-12-24
+
+### Fixed
+
+- **Runtime, governance & durability (P1):**
+  - Fixed past `--fixed-clock` timestamps immediately expiring `tool.Context.Cancellation()` by using relative remaining timeouts (`context.WithTimeout`) instead of wall-clock `context.WithDeadline`.
+  - Made `flow.Collection` fail closed by default on unhandled item failures, added opt-in `.OnBranchOutcomes(...)` (matching `flow.Parallel`), and emitted `item_key` on collection `node.started`/`node.completed` events and `RunProjection.NodeVisits`.
+  - Recorded `approval: "waived"`, `waiver_rule_id`, and `policy_digest` on `effect.started` events and `OperationRecord.WaiverRuleID` for `decision: trusted_waiver` operations.
+  - Closed open `node_visits` and `graph_instances` (`status: "cancelled"`), cleared active sets, and recorded `cancelled_by` / `cancel_reason` on `CancelRun`.
+  - Enforced pre-acceptance `StartRun` authorization when explicit `config/policies.yaml` grants are configured so unauthorized principal classes fail before `run.created`.
+  - Returned `RUN_ALREADY_TERMINAL` from `Engine.ResumeRun` on terminal runs while preserving CLI `wayfoundry resume` exit code `6` recorded-summary output.
+  - Surfaced `budget_exhausted` (`RETRIES_EXHAUSTED`, preserving original `Cause`) when run-wide `limits.retries` cuts off retryable failures before `MaxToolRetries`, and populated `provenance.input_artifact_ids` on derived artifacts committed after `artifact.ReadJSON`/`ReadBytes`.
+- **Configuration, schemas & website (P1):**
+  - Added strict raw-AST YAML type validation in `DecodeStrictYAML` (rejecting `!!null` scalars and bool/int coercion into string fields) and enforced `secret://env/<VAR>` format (`WF-CONFIG-004`), mapping unset secret env var errors to exit code `2`.
+  - Synced `event-data.schema.json`, `graph-manifest.schema.json`, `run-projection.schema.json`, and `application-config.schema.json` with all emitted event fields, per-graph digests, and projection metadata.
+  - Wrapped `go install` commands on `landing/index.html` in `<!--email_off-->` comments to prevent Cloudflare email obfuscation and aligned Quickstart Tab 3 + hero command with `./my-triage-app`.
+- **CLI, store, compiler & documentation polish (P1/P2):**
+  - Handled uninitialized `L2` stores gracefully (`runs list`, `artifacts list`, and `approvals list` exit `0` with `[]`; lookup/cancel/resume/export commands return `RUN_NOT_FOUND` exit `2` without creating `runtime.db`) and validated `--input` contracts before opening SQLite.
+  - Enabled in-process `wayfoundry approvals approve|reject` (without `--resume`) for custom-adapter apps with `local`/`substantial` auth provenance, added content-hashed temp runner binary caching, and added SQLite secondary indexes on `runs`, `checkpoints`, `operations`, `approvals`, `tool_outcomes`, and `artifacts`.
+  - Decoded `arguments_json` and `outcome_output_json` in exported `operations.json`, recorded `manifest_mismatch` + `export-meta.json` (supported by `wayfoundry-ui` bundles), and reported both `artifact_count` and `exported_artifact_count`.
+  - Emitted per-graph `graph_definition_digest` and `graph_configuration_digest` in `manifest.gen.json`, rejected duplicate parallel edges (`WF-FLOW-002`), deduplicated multi-line Windows `WF-COMPILER-002` errors, added line/column tracking + empty-template rejection to prompt parsing (`WF-FILE-017`/`018`), listed allowed `--effect` values on `WF-GENERATOR-013`, connected terminal failure nodes in Mermaid/DOT outputs, and synchronized CLI help and operator/authoring docs.
+
+### Added
+
+- `flow.Collection(...).OnBranchOutcomes(...)` opt-in partial-failure handling for collection joins.
+- `runtime.ValidateRunInput(...)` for pre-store input contract validation.
+- Comprehensive Round 3 regression and event-schema conformance test suite (`wayfoundry/tests/alpha_round3_fixes_test.go`).
+
 ## [v0.1.0-alpha.4] - 2026-12-24
 
 ### Fixed

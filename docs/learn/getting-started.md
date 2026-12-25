@@ -65,7 +65,7 @@ go version
 Install directly via Go (or download a pre-compiled binary from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases)):
 
 ```powershell
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.4
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.5
 ```
 
 Or, from a local clone of the monorepo, build from `wayfoundry/`:
