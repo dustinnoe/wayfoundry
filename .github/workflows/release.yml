@@ -500,10 +500,12 @@ jobs:
 
       - name: Prepare GitHub Release body
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.validate.outputs.version }}
           IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
         run: |
-          PREV_TAG="$(git tag --sort=-v:refname | grep -E '^v[0-9]+' | grep -v "^${VERSION}$" | head -n 1 || true)"
+          set -euo pipefail
+          PREV_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${GITHUB_SHA}^" 2>/dev/null || true)"
           COMPARE_LINE=""
           if [ -n "$PREV_TAG" ]; then
             COMPARE_LINE="**Compare since ${PREV_TAG}:** https://github.com/dustinnoe/wayfoundry/compare/${PREV_TAG}...${VERSION}"
@@ -553,6 +555,20 @@ jobs:
           \`\`\`
           EOF
 
+          if [ -n "$PREV_TAG" ]; then
+            GENERATED_NOTES="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="${VERSION}" \
+              -f previous_tag_name="${PREV_TAG}" \
+              --jq '.body')"
+          else
+            GENERATED_NOTES="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="${VERSION}" \
+              --jq '.body')"
+          fi
+          if [ -n "$GENERATED_NOTES" ]; then
+            printf '\n---\n\n%s\n' "$GENERATED_NOTES" >> "${RUNNER_TEMP}/release-body.md"
+          fi
+
       - name: Publish unified GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
@@ -560,7 +576,7 @@ jobs:
           body_path: ${{ runner.temp }}/release-body.md
           prerelease: ${{ needs.validate.outputs.is_prerelease == 'true' }}
           make_latest: ${{ needs.validate.outputs.make_latest }}
-          generate_release_notes: true
+          generate_release_notes: false
           files: dist/*
 
   deploy-site:
