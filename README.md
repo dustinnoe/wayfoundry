@@ -35,31 +35,52 @@ flowchart TB
 Pre-compiled, zero-dependency executables for **Linux**, **macOS**, and **Windows** (`amd64` and `arm64`) are published together on the [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) page alongside SHA-256 `checksums.txt`, SPDX SBOMs, and GitHub SLSA build provenance attestations.
 
 ```bash
-# Verify downloaded archive integrity (example: v0.1.0-alpha.5)
+# Verify downloaded archive integrity (example: v0.1.0-beta.1)
 sha256sum -c checksums.txt --ignore-missing
-gh attestation verify wayfoundry_v0.1.0-alpha.5_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+gh attestation verify wayfoundry_v0.1.0-beta.1_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
 ```
 
 ```powershell
 # Windows PowerShell checksum verification (prints True when verified)
-$expected = (Select-String "wayfoundry_v0.1.0-alpha.5_windows_amd64.zip" .\checksums.txt).Line.Split()[0]
-(Get-FileHash .\wayfoundry_v0.1.0-alpha.5_windows_amd64.zip -Algorithm SHA256).Hash -ieq $expected
+$expected = (Select-String "wayfoundry_v0.1.0-beta.1_windows_amd64.zip" .\checksums.txt).Line.Split()[0]
+(Get-FileHash .\wayfoundry_v0.1.0-beta.1_windows_amd64.zip -Algorithm SHA256).Hash -ieq $expected
 ```
 
 Or install directly via Go (Go 1.26+):
 
 ```bash
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.5
-go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.5
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
+go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-beta.1
 ```
 
-> **Alpha notice:** Pre-release binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may prompt on first run).
+> **Beta notice:** Release binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may prompt on first run).
 
 ---
 
-## Quick Start (From Source)
+## Quick Start
 
-### 1. Build & Run WayFoundry (Graph Language, Compiler & Runtime)
+### 1. Scaffold & Compile a New App (With `wayfoundry` on `PATH`)
+
+```bash
+wayfoundry new my_triage_app ./my-triage-app --module example.com/my-triage-app && wayfoundry generate graph task greet --major 1 --repo ./my-triage-app && go -C ./my-triage-app mod tidy && wayfoundry compile --repo ./my-triage-app
+```
+
+Run and inspect your compiled `L2` workflow locally:
+
+```bash
+# Inline JSON input:
+wayfoundry run my_triage_app/task/greet/v1 --repo ./my-triage-app --input-json '{"message":"hello"}' --wait
+
+# Or pass JSON via stdin/file:
+printf '{"message":"hello"}\n' | wayfoundry run my_triage_app/task/greet/v1 --repo ./my-triage-app --input - --wait
+
+wayfoundry runs list --repo ./my-triage-app
+wayfoundry inspect <RUN_ID> --repo ./my-triage-app
+```
+
+> **PowerShell tip:** On Windows PowerShell 5.1 or PowerShell `<7.3` (which strip unescaped quotes in native arguments), pass JSON via `--input <file>` or pipe via `--input -`.
+
+### 2. Build & Run WayFoundry From Source
 
 ```powershell
 cd wayfoundry
@@ -78,7 +99,7 @@ go build -o wayfoundry.exe ./cmd/wayfoundry
 
 See [`wayfoundry/README.md`](wayfoundry/README.md) for full CLI and authoring details.
 
-### 2. Build & Launch WayFoundry-UI (Graph & Run Inspector)
+### 3. Build & Launch WayFoundry-UI (Graph & Run Inspector)
 
 ```powershell
 cd wayfoundry-ui
@@ -88,13 +109,14 @@ go build -o wayfoundry-ui.exe ./cmd/wayfoundry-ui
 # Explore the embedded Issue Triage multi-graph run out of the box:
 .\wayfoundry-ui.exe serve --demo
 
-# Or inspect any exported canonical JSON run bundle:
+# Or inspect a local L2 SQLite repo or any exported canonical JSON run bundle:
+.\wayfoundry-ui.exe serve --repo ..\my-triage-app --addr 127.0.0.1:8080
 .\wayfoundry-ui.exe serve --bundle .\path\to\bundle --addr 127.0.0.1:8080
 ```
 
 Then open `http://127.0.0.1:8080` in your browser. See [`wayfoundry-ui/README.md`](wayfoundry-ui/README.md) for API endpoints, bundle layout, and browser tests.
 
-### 3. Build & Preview the Landing Page + Compiled Docs Site
+### 4. Build & Preview the Landing Page + Compiled Docs Site
 
 ```powershell
 py -3.11 -m venv .venv
@@ -121,7 +143,7 @@ GitHub Actions workflows under `.github/workflows/`:
 
 ## Project Status
 
-- **Release status:** Alpha (`v0.1.0-alpha.*` SemVer 2.0.0 pre-releases)
+- **Release status:** Beta (`v0.1.0-beta.*` SemVer 2.0.0 releases)
 - **Specification & wire-contract version:** `WAYFOUNDRY-RUNTIME 0.1.0-alpha`
 - **Core architecture:** [`AI-HARNESS-ARCH 1.0.0` at commit `66aeb8342ca2aa459479de80969793dfd946c2e0`](https://github.com/dustinnoe/workflow-harness-architecture/blob/66aeb8342ca2aa459479de80969793dfd946c2e0/docs/architecture/AI_HARNESS_ARCHITECTURE.md)
 - **Target Go version:** Go 1.26+ (toolchain pinned to Go 1.27.5; specification minimum Go 1.24+)

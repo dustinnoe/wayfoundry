@@ -63,7 +63,7 @@ jobs:
             fi
           fi
 
-          if [[ "$VERSION" == *-* ]]; then
+          if [[ "$VERSION" == *-alpha* || "$VERSION" == *-dryrun* ]]; then
             IS_PRERELEASE="true"
             MAKE_LATEST="false"
           else
@@ -516,7 +516,7 @@ jobs:
           **Specification & wire contract:** \`WAYFOUNDRY-RUNTIME 0.1.0-alpha\` · **License:** Apache-2.0
           ${COMPARE_LINE}
 
-          $(if [ "$IS_PRERELEASE" = "true" ]; then echo "> **Pre-release notice:** This is an early pre-release intended for testing and feedback. Binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may show a warning on first run)."; fi)
+          $(if [ "$IS_PRERELEASE" = "true" ]; then echo "> **Pre-release notice:** This is an early pre-release intended for testing and feedback. Binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may show a warning on first run)."; elif [[ "$VERSION" == *-beta* || "$VERSION" == *-rc* ]]; then echo "> **Beta notice:** Binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may show a warning on first run)."; fi)
 
           ### Pre-Compiled Downloads
 

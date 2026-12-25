@@ -2,9 +2,40 @@
 
 All notable changes to WayFoundry and WayFoundry-UI are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases adhere to Semantic Versioning (`v0.x.y-alpha.N`, `v1.0.0-beta.N`, `v1.0.0`).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases adhere to Semantic Versioning (`v0.x.y-alpha.N`, `v0.x.y-beta.N`, `v1.0.0`).
 
 ## [Unreleased]
+
+## [v0.1.0-beta.1] - 2026-12-25
+
+Promotes WayFoundry and WayFoundry-UI from alpha pre-releases to the first public **Beta** release (published as GitHub **Latest**, no longer marked Pre-release) after passing Rounds 4 and 5 of 10-agent isolated alpha testing with 0 P0/P1 blockers.
+
+### Fixed
+
+- **Security & Secret Redaction (P1):**
+  - Redacted literal plaintext secrets in `WF-CONFIG-004` diagnostics across `config.ValidateSecretRef`, `providers.ResolveSecret`, `wayfoundry compile/check/run`, and `wayfoundry doctor` stdout JSON so accidental credentials or PostgreSQL DSNs never enter stderr, stdout, or CI logs.
+- **Engine, Recovery & Concurrency (P1/P2):**
+  - Required `FailureData.Retryable` before suspending under `outage_policy: suspend`, ensuring non-retryable `tool.FailureDependency` errors fail immediately instead of suspending.
+  - Closed open node visits and graph instances (emitting paired `node.completed`/`graph.completed` events) and recorded elapsed `budgets.wall_clock_ms_used` when startup recovery expires a suspended run's wall-clock deadline (`WALL_CLOCK_EXHAUSTED`).
+  - Rejected external edges entering `flow.Parallel` join or branch nodes (`WF-FLOW-002`), added support for chained sequential `flow.Parallel` regions, surfaced root cause on `RUN_ALREADY_TERMINAL`, reflected `suspended` node status in run projections, and seeded `ctx.RandomUint64` from `crypto/rand` by default when no explicit seed is provided.
+- **Compiler, Digests & Validation:**
+  - Included graph-scoped policies in base manifest `graph_configuration_digest`, reported runtime digests from `compile` and `manifest --environment`, emitted `WF-FLOW-006` on recursive `flow.Call` cycles and `WF-FILE-016` warnings on orphan prompts, guarded cascading `WF-FILE-028` diagnostics, enforced JSON max nesting depth 512 in `canon.DecodeStrict`, and hardened `wayfoundry new` (default `--module`, `<=63`-char `APP_ID`, existing-repo guard).
+- **CLI Hygiene & Fail-Fast Validation:**
+  - Routed unknown top-level command usage output (`wayfoundry <unknown>`) to `stderr` so `stdout` stays empty on all CLI error paths.
+  - Added fail-fast CLI validation for `--principal-class`, `--idempotency-key`, `worker --concurrency`, `export` directory-over-file collisions, `resume` on succeeded runs (exit `2`), unreachable PostgreSQL stores (exit `5`), and fail-closed `approvals approve` on suspended incompatible runs.
+
+### Added
+
+- **Public Go SDK & CLI Operations:**
+  - Declared `runtime.RunRecord`, `runtime.BudgetUsage`, and `runtime.Clock` directly in package `runtime`, marshaled `RunRecord.InputJSON`/`OutputJSON` as raw JSON (backwards-compatible with legacy base64), and added `runtime.LoadConfig` / `AdapterConfig`.
+  - Added `--input-json` on `wayfoundry run`, `wayfoundry inspect --checkpoints`, `wayfoundry runs list --active --environment`, `wayfoundry doctor --strict` (with `non_terminal_runs` summary), and `wayfoundry manifest --environment`.
+- **Release & Testing:**
+  - Added comprehensive Round 4 and Round 5 regression suites (`wayfoundry/tests/alpha_round4_fixes_test.go`, `wayfoundry/tests/alpha_round5_fixes_test.go`) and scoped GitHub release notes generation with explicit `previous_tag_name`.
+
+### Changed
+
+- Promoted beta/RC tags (`-beta*`, `-rc*`) to publish as GitHub **Latest** (`prerelease: false`, `make_latest: true`) in `.github/workflows/release.yml`, keeping only `-alpha*` / `-dryrun*` tags marked as Pre-release.
+- Moved the hero CLI quickstart one-liner from `landing/index.html` into the repository `README.md` / `wayfoundry/README.md`, and synchronized authoring, configuration, runtime API, and recovery guides.
 
 ## [v0.1.0-alpha.5] - 2026-12-24
 

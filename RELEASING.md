@@ -15,10 +15,10 @@ WayFoundry tracks two clean, decoupled SemVer 2.0.0 layers:
 2. **Software Release Version** (Git tags, Go modules, downloadable binaries):
    - Follows strict SemVer 2.0.0:
      - Alpha pre-releases: `v0.1.0-alpha.1`, `v0.1.0-alpha.2`, …
-     - Beta pre-releases: `v0.1.0-beta.1`, …
+     - Beta releases: `v0.1.0-beta.1`, …
      - Release candidates: `v0.1.0-rc.1`, …
      - Stable releases: `v0.1.0`, `v0.1.1`, `v0.2.0`, `v1.0.0`
-   - Any tag containing a hyphen (`-`) is automatically published as a **GitHub Pre-release** (`make_latest: false`). Stable tags (`vX.Y.Z`) automatically become the **Latest** release.
+   - Alpha and dry-run tags (`-alpha*`, `-dryrun*`) are published as **GitHub Pre-releases** (`make_latest: false`). Beta (`-beta*`), release-candidate (`-rc*`), and stable (`vX.Y.Z`) tags are published as **Latest** releases (`prerelease: false`, `make_latest: true`).
 
 ---
 
@@ -75,7 +75,7 @@ Before tagging `main`, trigger a dry-run build from the **Actions** tab → **Re
 
 4. Monitor the **Release WayFoundry & WayFoundry-UI** workflow run in GitHub Actions.
 5. Once published, verify:
-   - The GitHub Release page lists all 12 platform archives, 2 SPDX SBOMs, and `checksums.txt`, with the **Pre-release** badge set for `-alpha`/`-beta`/`-rc` tags.
+   - The GitHub Release page lists all 12 platform archives, 2 SPDX SBOMs, and `checksums.txt`, with **Latest** set for `-beta`/`-rc`/stable tags (and **Pre-release** only for `-alpha` tags).
    - `go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-alpha.1` and `go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-alpha.1` resolve cleanly.
 
 ---
