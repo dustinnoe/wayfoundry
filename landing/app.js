@@ -1688,7 +1688,7 @@ wayfoundry graph --repo ./my-triage-app --format mermaid my_triage_app/task/gree
     run: `# Run your compiled graph locally (durable L2 SQLite run)
 wayfoundry run my_triage_app/task/greet/v1 \\
   --repo ./my-triage-app \\
-  --input '{"input":"hello"}' --wait
+  --input-json '{"message":"hello"}' --wait
 
 # Inspect the persisted run projection & event stream
 wayfoundry runs list --repo ./my-triage-app

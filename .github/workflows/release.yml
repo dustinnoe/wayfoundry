@@ -191,7 +191,7 @@ jobs:
           - **Getting Started:** https://wayfoundry.dev/docs/learn/getting-started/
           - **Releases & Changelog:** https://github.com/dustinnoe/wayfoundry/releases/tag/${VERSION}
 
-          ## Quick Start
+          ## Quick Start (Linux / macOS)
 
           \`\`\`bash
           # Verify the installed binary
@@ -204,7 +204,25 @@ jobs:
           # Resolve Go SDK dependencies, compile, and run
           go -C ./my-app mod tidy
           ./wayfoundry compile --repo ./my-app
-          echo '{"message":"hello"}' | ./wayfoundry run my_app/task/greet/v1 --repo ./my-app --input - --wait
+          ./wayfoundry run my_app/task/greet/v1 --repo ./my-app --input-json '{"message":"hello"}' --wait
+          \`\`\`
+
+          ## Quick Start (Windows PowerShell)
+
+          Each Windows release archive extracts into a versioned directory (e.g. \`wayfoundry_${VERSION}_windows_amd64\\wayfoundry.exe\`).
+
+          \`\`\`powershell
+          # Verify the installed binary
+          .\wayfoundry.exe version
+
+          # Scaffold a new application (--module defaults to example.com/<APP_ID>)
+          .\wayfoundry.exe new my_app .\my-app --module example.com/my-app
+          .\wayfoundry.exe generate graph task greet --major 1 --repo .\my-app
+
+          # Resolve Go SDK dependencies, compile, and run
+          go -C .\my-app mod tidy
+          .\wayfoundry.exe compile --repo .\my-app
+          .\wayfoundry.exe run my_app/task/greet/v1 --repo .\my-app --input-json '{"message":"hello"}' --wait
           \`\`\`
 
           ## Common Commands
@@ -529,9 +547,9 @@ jobs:
           \`\`\`
 
           \`\`\`powershell
-          # Windows PowerShell (built-in, no extra tools required)
-          Get-FileHash .\wayfoundry_${VERSION}_windows_amd64.zip -Algorithm SHA256
-          Select-String "wayfoundry_${VERSION}_windows_amd64.zip" .\checksums.txt
+          # Windows PowerShell checksum verification (prints True when verified)
+          \$expected = (Select-String "wayfoundry_${VERSION}_windows_amd64.zip" .\checksums.txt).Line.Split()[0]
+          (Get-FileHash .\wayfoundry_${VERSION}_windows_amd64.zip -Algorithm SHA256).Hash -ieq \$expected
           \`\`\`
           EOF
 

@@ -10,7 +10,7 @@
     {
       "graph_id": "simops/context/investigate-incident/v1",
       "graph_definition_digest": "sha256:9a9fc3d1660606a0b3c4e832e1ec35adf4fe738917fb4210c7677d9ede71a855",
-      "graph_configuration_digest": "sha256:27c710c7967605f7acb199841f1f83d9b62c296a2f0aff12548f223db24ac64a",
+      "graph_configuration_digest": "sha256:393a6a2b36e6a86ff42d6906b0674ee35b45866c0d9aac51f946aa9493875cf3",
       "category": "context",
       "major_version": 1,
       "public_contract": {
@@ -349,7 +349,7 @@
     {
       "graph_id": "simops/orchestrator/incident-response/v1",
       "graph_definition_digest": "sha256:4e560bea0d82ce67a34e8735ca993d4225c62335a04f31cd2c1acecea7bbe4b6",
-      "graph_configuration_digest": "sha256:27c710c7967605f7acb199841f1f83d9b62c296a2f0aff12548f223db24ac64a",
+      "graph_configuration_digest": "sha256:a3d5ce2099d72ec5dd3b8d6718961bb7461028b9cb590d85dc946a18274fc30d",
       "category": "orchestrator",
       "major_version": 1,
       "public_contract": {
@@ -616,7 +616,7 @@
     {
       "graph_id": "simops/task/contain-identities/v1",
       "graph_definition_digest": "sha256:6775bf12de03ad806652156e85cdda60c5d2dfc97a2b276f4e3b3ffc11ff0a7a",
-      "graph_configuration_digest": "sha256:cd41601b2d2740bd7c26a3603678570cea3876ce203ea50f37287ec08153a22d",
+      "graph_configuration_digest": "sha256:cb1b6a5cdae799dcf030af1f3c34590dd5e62c1f6c1c6fcf977bc3c53e3109ac",
       "category": "task",
       "major_version": 1,
       "public_contract": {
@@ -806,7 +806,7 @@
     {
       "graph_id": "simops/task/contain-network/v1",
       "graph_definition_digest": "sha256:89b8c25c7416d658cf8624b978a415c58844f38f4fad06c6e9db641c7031dfbf",
-      "graph_configuration_digest": "sha256:cd41601b2d2740bd7c26a3603678570cea3876ce203ea50f37287ec08153a22d",
+      "graph_configuration_digest": "sha256:586cc3d0c2ca8a3cd2c0999da7ccdb3bec26601f756fb5734fd7736a02219f84",
       "category": "task",
       "major_version": 1,
       "public_contract": {
@@ -1055,7 +1055,7 @@
     {
       "graph_id": "simops/task/report-and-close/v1",
       "graph_definition_digest": "sha256:5836990b7f1f04f5bfe5b42bb8c2d4761a7ddbd15d743067bd64090cd1e53983",
-      "graph_configuration_digest": "sha256:cd41601b2d2740bd7c26a3603678570cea3876ce203ea50f37287ec08153a22d",
+      "graph_configuration_digest": "sha256:d889ae75f9363fcdccb3a64a15484d2ecb29862f8e35983bcfe121b791b7a020",
       "category": "task",
       "major_version": 1,
       "public_contract": {

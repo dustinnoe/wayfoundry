@@ -136,7 +136,7 @@ if len(pending) > 0 {
 resumed, err := rt.ResumeRun(ctx, resp.RunID) // returns (runtime.RunRecord, error); returns RUN_ALREADY_TERMINAL on terminal runs
 ```
 
-For deterministic tests and custom retry ceilings, `runtime.OpenOptions` also exposes `Clock`, `UUIDs`, `RandomSeed`, `MaxToolRetries` (`*int`, default `2`), and `RetrySleepFn` (`func(context.Context, time.Duration) error` to fast-forward retry backoff in unit tests).
+For wiring external tool adapters from `config/application.yaml` (and environment overlays) without duplicating YAML parsing, call `runtime.LoadConfig(repoRoot, env)` and read `appCfg.Adapter(key)` / `adCfg.ResolveCredential()`. For deterministic tests and custom retry ceilings, `runtime.OpenOptions` also exposes `Clock` (e.g., `&runtime.FixedClock{Current: t}`), `UUIDs` (e.g., `runtime.NewDeterministicUUIDs(t)`), `RandomSeed` + `HasRandomSeed`, `MaxToolRetries` (`*int`, default `2`), and `RetrySleepFn` (`func(context.Context, time.Duration) error` to fast-forward retry backoff in unit tests). `runtime.RunRecord` marshals `InputJSON` and `OutputJSON` as raw JSON values rather than base64 strings.
 
 ### 5.1 API Conformance Vector
 

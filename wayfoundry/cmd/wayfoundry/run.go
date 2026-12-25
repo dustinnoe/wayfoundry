@@ -26,6 +26,7 @@ import (
 	"golang.org/x/mod/modfile"
 
 	"github.com/dustinnoe/wayfoundry/wayfoundry/generated"
+	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/canon"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/compiler"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/config"
 	"github.com/dustinnoe/wayfoundry/wayfoundry/internal/engine"
@@ -46,6 +47,7 @@ type runEnvelopeConfig struct {
 	FixedClock            string          `json:"fixed_clock,omitempty"`
 	UseDeterministicUUIDs bool            `json:"use_deterministic_uuids,omitempty"`
 	RandomSeed            uint64          `json:"random_seed,omitempty"`
+	HasRandomSeed         bool            `json:"has_random_seed,omitempty"`
 	AcknowledgeL1DataLoss bool            `json:"acknowledge_l1_data_loss"`
 	IdempotencyKey        string          `json:"idempotency_key,omitempty"`
 	PrincipalID           string          `json:"principal_id"`
@@ -64,23 +66,39 @@ type providerBinding struct {
 	ProviderKey string
 }
 
+func validateIdempotencyKey(key string) error {
+	if key == "" {
+		return nil
+	}
+	if len(key) > 256 {
+		return fmt.Errorf("invalid --idempotency-key: length %d exceeds maximum 256 bytes", len(key))
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x20 || key[i] == 0x7f {
+			return fmt.Errorf("invalid --idempotency-key: contains illegal ASCII control character 0x%02x", key[i])
+		}
+	}
+	return nil
+}
+
 func cmdRun(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	repo := fs.String("repo", ".", "Repository root")
 	inputPath := fs.String("input", "", "Path to JSON input file (or '-' for stdin)")
+	inputJSONFlag := fs.String("input-json", "", "Inline JSON input payload (mutually exclusive with --input)")
 	env := fs.String("environment", "", "Target environment (default: development)")
 	wait := fs.Bool("wait", false, "Wait for terminal status before exiting; when omitted on L2, the run stays queued until resumed via 'wayfoundry resume' (WF-CLI-006)")
 	events := fs.Bool("events", false, "Include the canonical event stream when --wait is set")
 	fixedClock := fs.String("fixed-clock", "", "Optional fixed RFC3339 UTC clock for deterministic runs (e.g. 2026-01-01T00:00:00Z)")
 	deterministicIDs := fs.Bool("deterministic-ids", false, "Force counter-based deterministic UUIDv7 IDs with --fixed-clock on L2/L3 stores (default true on L1, random on L2/L3)")
-	randomSeed := fs.Uint64("random-seed", 0, "Optional deterministic RNG seed")
+	randomSeed := fs.Uint64("random-seed", 0, "Optional deterministic RNG seed (when omitted, each run uses fresh cryptographic entropy)")
 	ackL1 := fs.Bool("acknowledge-l1-data-loss", false, "Acknowledge L1 in-memory durability outside test environment (WF-PERSIST-008)")
-	idemKey := fs.String("idempotency-key", "", "Optional caller idempotency key")
+	idemKey := fs.String("idempotency-key", "", "Optional caller idempotency key (max 256 bytes, no control characters)")
 	principalID := fs.String("principal", "user:local", "Authenticated principal ID")
 	principalClass := fs.String("principal-class", "operator", "Authenticated principal class")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: wayfoundry run GRAPH_ID --input FILE [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--acknowledge-l1-data-loss] [--idempotency-key KEY]")
+		fmt.Fprintln(os.Stderr, "usage: wayfoundry run GRAPH_ID (--input FILE | --input-json JSON) [--repo PATH] [--environment ENV] [--principal ID] [--principal-class CLASS] [--wait] [--events] [--fixed-clock RFC3339] [--deterministic-ids] [--random-seed N] [--acknowledge-l1-data-loss] [--idempotency-key KEY]")
 		fs.PrintDefaults()
 	}
 
@@ -92,13 +110,36 @@ func cmdRun(args []string) int {
 	if err != nil {
 		return ExitValidation
 	}
-	if len(posArgs) != 1 || *inputPath == "" {
-		if *inputPath == "" {
-			fmt.Fprintln(os.Stderr, "missing required flag --input (provide a JSON file path or '-' for stdin)")
+	randomSeedSet := false
+	inputJSONSet := false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "random-seed":
+			randomSeedSet = true
+		case "input-json":
+			inputJSONSet = true
+		}
+	})
+	if *inputPath != "" && inputJSONSet {
+		fmt.Fprintln(os.Stderr, "flags --input and --input-json are mutually exclusive; specify only one")
+		fs.Usage()
+		return ExitValidation
+	}
+	if len(posArgs) != 1 || (*inputPath == "" && !inputJSONSet) {
+		if *inputPath == "" && !inputJSONSet {
+			fmt.Fprintln(os.Stderr, "missing required flag --input or --input-json (provide a JSON file path, '-' for stdin, or inline JSON)")
 		} else {
 			fmt.Fprintln(os.Stderr, "expected positional argument GRAPH_ID")
 		}
 		fs.Usage()
+		return ExitValidation
+	}
+	if err := config.ValidatePrincipalClass(*principalClass); err != nil {
+		fmt.Fprintf(os.Stderr, "invalid --principal-class: %v\n", err)
+		return ExitValidation
+	}
+	if err := validateIdempotencyKey(*idemKey); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
 	graphID := posArgs[0]
@@ -117,26 +158,33 @@ func cmdRun(args []string) int {
 	}
 
 	// Load and validate JSON input payload (stripping UTF-8 BOM if present on Windows).
-	inputRaw, err := readRunInput(*inputPath, absRepo)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "read --input: %v\n", err)
-		return ExitValidation
+	var inputRaw []byte
+	if inputJSONSet {
+		inputRaw = []byte(*inputJSONFlag)
+	} else {
+		inputRaw, err = readRunInput(*inputPath, absRepo)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "read --input: %v\n", err)
+			return ExitValidation
+		}
 	}
 	inputRaw = bytes.TrimPrefix(inputRaw, []byte{0xEF, 0xBB, 0xBF})
 	inputRaw = bytes.TrimSpace(inputRaw)
 	if len(inputRaw) == 0 {
-		fmt.Fprintln(os.Stderr, "invalid JSON in --input: empty input")
+		fmt.Fprintln(os.Stderr, "invalid JSON in input: empty input")
 		return ExitValidation
 	}
-	var parsedAny any
-	if err := json.Unmarshal(inputRaw, &parsedAny); err != nil {
-		var synErr *json.SyntaxError
-		if errors.As(err, &synErr) {
-			line, col := byteOffsetToLineCol(inputRaw, synErr.Offset)
-			fmt.Fprintf(os.Stderr, "invalid JSON in --input at line %d, column %d (byte offset %d): %v\n", line, col, synErr.Offset, synErr)
-		} else {
-			fmt.Fprintf(os.Stderr, "invalid JSON in --input: %v\n", err)
+	if _, cerr := canon.DecodeStrict(inputRaw); cerr != nil {
+		var parsedAny any
+		if uerr := json.Unmarshal(inputRaw, &parsedAny); uerr != nil {
+			var synErr *json.SyntaxError
+			if errors.As(uerr, &synErr) {
+				line, col := byteOffsetToLineCol(inputRaw, synErr.Offset)
+				fmt.Fprintf(os.Stderr, "invalid JSON in input at line %d, column %d (byte offset %d): %v\n", line, col, synErr.Offset, synErr)
+				return ExitValidation
+			}
 		}
+		fmt.Fprintf(os.Stderr, "invalid JSON in input: %v\n", cerr)
 		return ExitValidation
 	}
 
@@ -151,6 +199,7 @@ func cmdRun(args []string) int {
 		FixedClock:            *fixedClock,
 		UseDeterministicUUIDs: *deterministicIDs,
 		RandomSeed:            *randomSeed,
+		HasRandomSeed:         randomSeedSet,
 		AcknowledgeL1DataLoss: *ackL1,
 		IdempotencyKey:        *idemKey,
 		PrincipalID:           *principalID,
@@ -187,6 +236,14 @@ func cmdApprovalDecide(sub string, args []string) int {
 	}
 	if len(posArgs) != 1 {
 		fs.Usage()
+		return ExitValidation
+	}
+	if err := config.ValidatePrincipalClass(*principalClass); err != nil {
+		fmt.Fprintf(os.Stderr, "invalid --principal-class: %v\n", err)
+		return ExitValidation
+	}
+	if err := validateIdempotencyKey(*idemKey); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
 	if *fixedClock != "" {
@@ -355,6 +412,9 @@ func decideApprovalInProcess(absRepo, env, approvalID string, approve bool, bind
 		}
 		return ExitInternal
 	}
+	if !approve {
+		fmt.Fprintf(os.Stderr, "hint: approval %s rejected; run \"wayfoundry resume %s\" (or pass --resume) to advance the run out of waiting_approval\n", ap.ApprovalID, ap.RunID)
+	}
 	return writeJSON(map[string]any{"approval": ap})
 }
 
@@ -437,6 +497,14 @@ func cmdCancel(args []string) int {
 	if len(posArgs) > 1 {
 		fmt.Fprintf(os.Stderr, "unexpected positional argument %q\n", posArgs[1])
 		fs.Usage()
+		return ExitValidation
+	}
+	if err := config.ValidatePrincipalClass(*principalClass); err != nil {
+		fmt.Fprintf(os.Stderr, "invalid --principal-class: %v\n", err)
+		return ExitValidation
+	}
+	if err := validateIdempotencyKey(*idempKey); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return ExitValidation
 	}
 	var clk engine.Clock
@@ -631,6 +699,10 @@ func cmdWorker(args []string) int {
 			fmt.Fprintf(os.Stderr, "unexpected argument %q\n", posArgs[0])
 			fs.Usage()
 		}
+		return ExitValidation
+	}
+	if *concurrency <= 0 {
+		fmt.Fprintf(os.Stderr, "invalid --concurrency %d (must be >= 1)\n", *concurrency)
 		return ExitValidation
 	}
 	absRepo, err := filepath.Abs(*repo)
@@ -948,12 +1020,18 @@ func readRunInput(path, absRepo string) ([]byte, error) {
 	if path == "-" {
 		return io.ReadAll(os.Stdin)
 	}
+	if info, serr := os.Stat(path); serr == nil && info.IsDir() {
+		return nil, fmt.Errorf("%q is a directory, expected a JSON file", path)
+	}
 	raw, err := os.ReadFile(path)
 	if err == nil {
 		return raw, nil
 	}
 	if !filepath.IsAbs(path) {
 		alt := filepath.Join(absRepo, path)
+		if info, serr := os.Stat(alt); serr == nil && info.IsDir() {
+			return nil, fmt.Errorf("%q is a directory, expected a JSON file", alt)
+		}
 		if altRaw, altErr := os.ReadFile(alt); altErr == nil {
 			return altRaw, nil
 		}
@@ -1140,6 +1218,7 @@ type runnerConfig struct {
 	FixedClock            string          `+"`json:\"fixed_clock\"`"+`
 	UseDeterministicUUIDs bool            `+"`json:\"use_deterministic_uuids\"`"+`
 	RandomSeed            uint64          `+"`json:\"random_seed\"`"+`
+	HasRandomSeed         bool            `+"`json:\"has_random_seed\"`"+`
 	AcknowledgeL1DataLoss bool            `+"`json:\"acknowledge_l1_data_loss\"`"+`
 	IdempotencyKey        string          `+"`json:\"idempotency_key\"`"+`
 	PrincipalID           string          `+"`json:\"principal_id\"`"+`
@@ -1194,7 +1273,10 @@ func exitCodeForError(err error) int {
 	}
 	if strings.Contains(msg, "WF-PERSIST-009") || strings.Contains(msg, "open sqlite") ||
 		strings.Contains(msg, "file is not a database") || strings.Contains(msg, "store locked") ||
-		strings.Contains(msg, "database is locked") || strings.Contains(msg, "verify store schema_version") {
+		strings.Contains(msg, "database is locked") || strings.Contains(msg, "verify store schema_version") ||
+		strings.Contains(msg, "connect postgres") || strings.Contains(msg, "ping postgres") ||
+		strings.Contains(msg, "connection refused") || strings.Contains(msg, "dial tcp") ||
+		strings.Contains(msg, "failed to connect") {
 		return 5
 	}
 	if strings.Contains(msg, "WF-PERSIST-008") || strings.Contains(msg, "WF-CONFIG-") ||
@@ -1283,6 +1365,7 @@ func main() {
 		ContractSchemas:       wayfoundrygen.ContractSchemas,
 		PromptTemplates:       wayfoundrygen.PromptTemplates,
 		RandomSeed:            cfg.RandomSeed,
+		HasRandomSeed:         cfg.HasRandomSeed,
 		AcknowledgeL1DataLoss: cfg.AcknowledgeL1DataLoss,
 	}
 	if cfg.FixedClock != "" {
@@ -1386,10 +1469,14 @@ func main() {
 			var pe *runtime.PublicError
 			if errors.As(rerr, &pe) && pe.Failure.Code == "RUN_ALREADY_TERMINAL" {
 				fmt.Fprintf(os.Stderr, "%%s (returning recorded terminal result; start a new run to re-execute)\n", pe.Failure.Message)
+				exitCode := 6
 				if summary, serr := buildRunSummary(rt, cfg.RunID, cfg.IncludeEvents); serr == nil {
 					writeOut(summary)
+					if summary.Status == "succeeded" || summary.Status == "empty" {
+						exitCode = 2
+					}
 				}
-				os.Exit(6)
+				os.Exit(exitCode)
 			}
 			fmt.Fprintln(os.Stderr, rerr)
 			os.Exit(exitCodeForError(rerr))

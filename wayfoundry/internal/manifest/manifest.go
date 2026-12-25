@@ -1076,9 +1076,14 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 		outEdges[e.From] = append(outEdges[e.From], e)
 	}
 
-	// Validate parallel groups: unique group IDs, valid fork/join/branches, no duplicate branch handlers (WF-FLOW-002, WF-AUTHOR-018)
-	parallelForks := make(map[string]bool)
-	parallelBranchJoin := make(map[string]string)
+	// Validate parallel groups: unique group IDs, valid fork/join/branches, no duplicate branch handlers,
+	// and strict region-boundary entry rules (WF-FLOW-002, WF-AUTHOR-018)
+	parallelForks := make(map[string]string)                 // forkNode -> groupID
+	parallelBranchJoin := make(map[string]string)            // branchNode -> joinNode
+	parallelBranchFork := make(map[string]string)            // branchNode -> forkNode
+	parallelBranchGroup := make(map[string]string)           // branchNode -> groupID
+	parallelJoinBranches := make(map[string]map[string]bool) // joinNode -> set of branchNodes
+	parallelJoinGroup := make(map[string]string)             // joinNode -> groupID
 	seenParallelGroups := make(map[string]bool)
 	for _, pg := range g.ParallelGroups {
 		if seenParallelGroups[pg.GroupID] {
@@ -1091,7 +1096,38 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 			})
 		}
 		seenParallelGroups[pg.GroupID] = true
-		parallelForks[pg.ForkNode] = true
+		if prevGroup, dupFork := parallelForks[pg.ForkNode]; dupFork {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-002",
+				GraphID:       g.GraphID,
+				NodeID:        pg.ForkNode,
+				Source:        nodeMap[pg.ForkNode].Source,
+				Message:       fmt.Sprintf("node %s cannot be the fork of multiple parallel groups (%s and %s)", pg.ForkNode, prevGroup, pg.GroupID),
+				Hint:          "Use distinct fork nodes for distinct flow.Parallel(...) regions.",
+			})
+		}
+		parallelForks[pg.ForkNode] = pg.GroupID
+		if prevGroup, dupJoin := parallelJoinGroup[pg.JoinNode]; dupJoin {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-002",
+				GraphID:       g.GraphID,
+				NodeID:        pg.JoinNode,
+				Source:        nodeMap[pg.JoinNode].Source,
+				Message:       fmt.Sprintf("node %s cannot be the join of multiple parallel groups (%s and %s)", pg.JoinNode, prevGroup, pg.GroupID),
+				Hint:          "Use distinct join handlers for distinct flow.Parallel(...) regions.",
+			})
+		}
+		parallelJoinGroup[pg.JoinNode] = pg.GroupID
+		if pg.ForkNode == pg.JoinNode {
+			issues = append(issues, ValidationIssue{
+				RequirementID: "WF-FLOW-002",
+				GraphID:       g.GraphID,
+				NodeID:        pg.ForkNode,
+				Source:        nodeMap[pg.ForkNode].Source,
+				Message:       fmt.Sprintf("parallel group %s cannot use the same node %s as both fork and join", pg.GroupID, pg.ForkNode),
+				Hint:          "Declare a separate join handler for flow.Parallel(...).Join(...).",
+			})
+		}
 		if _, ok := nodeMap[pg.ForkNode]; !ok {
 			issues = append(issues, ValidationIssue{
 				RequirementID: "WF-AUTHOR-018",
@@ -1111,6 +1147,9 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 			})
 		}
 		seenBranches := make(map[string]bool)
+		if parallelJoinBranches[pg.JoinNode] == nil {
+			parallelJoinBranches[pg.JoinNode] = make(map[string]bool, len(pg.BranchEntryNodes))
+		}
 		for _, bID := range pg.BranchEntryNodes {
 			if _, ok := nodeMap[bID]; !ok {
 				issues = append(issues, ValidationIssue{
@@ -1133,8 +1172,53 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 				})
 				continue
 			}
+			if prevGroup, dupBranch := parallelBranchGroup[bID]; dupBranch {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-FLOW-002",
+					GraphID:       g.GraphID,
+					NodeID:        bID,
+					Source:        nodeMap[bID].Source,
+					Message:       fmt.Sprintf("parallel branch node %s cannot belong to multiple parallel groups (%s and %s)", bID, prevGroup, pg.GroupID),
+					Hint:          fmt.Sprintf("Use distinct branch handlers across parallel groups instead of reusing %s.", NodeSymbolName(bID)),
+				})
+				continue
+			}
 			seenBranches[bID] = true
 			parallelBranchJoin[bID] = pg.JoinNode
+			parallelBranchFork[bID] = pg.ForkNode
+			parallelBranchGroup[bID] = pg.GroupID
+			parallelJoinBranches[pg.JoinNode][bID] = true
+		}
+	}
+
+	// Enforce parallel region entry boundaries (WF-FLOW-002): external edges must not bypass
+	// a flow.Parallel fork by wiring directly into its Join node or any Branch node.
+	for _, e := range g.Edges {
+		if allowedBranches, isParJoin := parallelJoinBranches[e.To]; isParJoin {
+			if !allowedBranches[e.From] {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-FLOW-002",
+					GraphID:       g.GraphID,
+					NodeID:        e.From,
+					EdgeID:        e.EdgeID,
+					Source:        nodeMap[e.From].Source,
+					Message:       fmt.Sprintf("edge %s from %s cannot enter parallel join node %s directly (only branches of parallel group %s may enter its join)", e.EdgeID, e.From, e.To, parallelJoinGroup[e.To]),
+					Hint:          fmt.Sprintf("Converge conditional or bypass paths at a node downstream of %s instead of wiring directly into the parallel join.", NodeSymbolName(e.To)),
+				})
+			}
+		}
+		if expectedFork, isParBranch := parallelBranchFork[e.To]; isParBranch {
+			if e.From != expectedFork {
+				issues = append(issues, ValidationIssue{
+					RequirementID: "WF-FLOW-002",
+					GraphID:       g.GraphID,
+					NodeID:        e.From,
+					EdgeID:        e.EdgeID,
+					Source:        nodeMap[e.From].Source,
+					Message:       fmt.Sprintf("edge %s from %s cannot enter parallel branch node %s directly (only fork node %s may enter parallel group %s)", e.EdgeID, e.From, e.To, expectedFork, parallelBranchGroup[e.To]),
+					Hint:          fmt.Sprintf("Route into fork node %s or converge downstream of parallel join %s.", NodeSymbolName(expectedFork), NodeSymbolName(parallelBranchJoin[e.To])),
+				})
+			}
 		}
 	}
 
@@ -1211,7 +1295,7 @@ func validateGraphAll(g GraphRecord, graphs map[string]GraphRecord, tools map[st
 			}
 			continue
 		}
-		if parallelForks[n.NodeID] {
+		if parallelForks[n.NodeID] != "" {
 			continue
 		}
 		seenTrigger := make(map[string]string)

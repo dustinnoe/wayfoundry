@@ -328,6 +328,10 @@ func cmdExport(args []string) int {
 
 	switch resolvedFormat {
 	case "dir":
+		if info, serr := os.Stat(absOut); serr == nil && !info.IsDir() {
+			fmt.Fprintf(os.Stderr, "invalid --out %q: path already exists and is not a directory (use --format zip or choose a directory path)\n", *outPath)
+			return ExitValidation
+		}
 		err = writeBundleDir(absOut, files)
 	case "zip":
 		err = writeBundleZip(absOut, files)

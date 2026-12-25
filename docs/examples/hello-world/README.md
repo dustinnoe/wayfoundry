@@ -132,8 +132,8 @@ Execute `hello/task/greet/v1` with `--fixed-clock` so the clock, UUIDv7 IDs, out
   --acknowledge-l1-data-loss
 ```
 
-!!! note "Why `--acknowledge-l1-data-loss`?"
-    This example uses `durability: L1` (in-memory only) in `config/application.yaml`. Outside the `test` environment, Wayfoundry requires `--acknowledge-l1-data-loss` so nobody accidentally runs in-memory storage when they expected disk persistence.
+!!! note "Why `--acknowledge-l1-data-loss`? (and `--deterministic-ids` on L2/L3)"
+    This example uses `durability: L1` (in-memory only) in `config/application.yaml`. Outside the `test` environment, Wayfoundry requires `--acknowledge-l1-data-loss` so nobody accidentally runs in-memory storage when they expected disk persistence. On `L1`, `--fixed-clock` automatically implies deterministic counter-based UUIDv7 IDs; on durable `L2`/`L3` stores, `--fixed-clock` keeps random UUIDv7 entropy by default so repeated runs do not collide, and you must also pass `--deterministic-ids` if you want fixed IDs.
 
 Expected JSON output (identical on every run):
 
@@ -193,7 +193,7 @@ go -C docs/examples/hello-world test -v ./...
 
 1. **Pure Go handlers:** `hello/task/greet/v1` declares zero tools and zero model profiles.
 2. **Recorded clock access:** `BuildGreeting` calls `ctx.Now("greeted_at")` instead of `time.Now()`, recording a `node.value_recorded` event so replays observe the exact same timestamp.
-3. **Deterministic runtime sources:** `--fixed-clock` wires `runtime.FixedClock` and `runtime.NewDeterministicUUIDs` for repeatable UUIDv7 IDs, timestamps, and event envelopes.
+3. **Deterministic runtime sources:** On `L1`, `--fixed-clock` wires `&runtime.FixedClock{Current: t}` and `runtime.NewDeterministicUUIDs(t)` for repeatable UUIDv7 IDs, timestamps, and event envelopes (on `L2`/`L3`, add `--deterministic-ids` to enable counter-based UUIDs, and add `--random-seed N` whenever a graph calls `ctx.RandomUint64`).
 4. **Deterministic compilation:** `wayfoundry compile` emits byte-identical files in `internal/wayfoundrygen/` and a stable `definition_digest`.
 
 Next, add a structured AI model call in [Tutorial 2: Minimal LLM Call (Ollama)](../llm-call/README.md).

@@ -90,7 +90,7 @@ type Output struct {
 }
 ```
 
-Notice the `resource_name` tag on `Repository`: it enforces clean, normalized resource identifiers (such as `acme/wayfoundry`) and rejects path-traversal segments (`../`) or malformed percent-encoding before the tool ever runs.
+Notice the `resource_name` tag on `Repository`: it enforces clean, normalized resource identifiers (such as `acme/wayfoundry`) and rejects path-traversal segments (`../`) or malformed percent-encoding before the tool ever runs. Supported `validate:` directives are a closed set (`required`, `min=N`, `max=N` up to `65536` for strings / `256` for slices & maps, `gte=N`/`lte=N` for numbers, `resource_name`); every non-pointer field (including `bool`) is a required JSON property key in the compiled schema (use `*bool` with `json:"...,omitempty"` for optional booleans).
 
 ---
 

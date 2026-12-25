@@ -103,9 +103,9 @@ wayfoundry new acme ./my-workflow --module example.com/my-workflow
 
 Here:
 
-- `acme` is your **application ID** (`application_id`). It prefixes every compiled graph and tool identity (for example, `acme/task/greet/v1`).
+- `acme` is your **application ID** (`application_id`). It prefixes every compiled graph and tool identity (for example, `acme/task/greet/v1`) and must be `lower_snake_case` (max 63 characters).
 - `./my-workflow` is the directory where the new application will be created.
-- `--module example.com/my-workflow` sets the Go module path in `go.mod`. Because Wayfoundry derives runtime IDs from `application_id` rather than your Go module path, you can rename or move your Go module without breaking workflow identities.
+- `--module example.com/my-workflow` sets the Go module path in `go.mod` (when omitted, defaults to `example.com/<APP_ID>`). Because Wayfoundry derives runtime IDs from `application_id` rather than your Go module path, you can rename or move your Go module without breaking workflow identities.
 
 ### 4.1 What `wayfoundry new` Creates (and What Appears Later)
 
@@ -266,12 +266,12 @@ You can also switch `--format` to `dot` (Graphviz) or `json`.
 
 ## 7. Running and Inspecting Your Graph
 
-Let's run `acme/task/greet/v1` with a JSON input payload piped through standard input (`--input -`) and `--wait` so the CLI waits until the run finishes:
+Let's run `acme/task/greet/v1` with an inline JSON payload (`--input-json`) — or pass `--input path/to/input.json` / `--input -` for stdin — and `--wait` so the CLI waits until the run finishes:
 
 ```powershell
-'{"message": "Hello, Wayfoundry!"}' | wayfoundry run acme/task/greet/v1 `
+wayfoundry run acme/task/greet/v1 `
   --repo ./my-workflow `
-  --input - `
+  --input-json '{"message": "Hello, Wayfoundry!"}' `
   --wait
 ```
 
@@ -286,8 +286,27 @@ wayfoundry inspect <RUN_ID> --repo ./my-workflow --format table
 wayfoundry events <RUN_ID> --repo ./my-workflow
 ```
 
-- `wayfoundry inspect` reconstructs the current run projection (status, visited nodes, traversed edges, last sequence number) directly from the SQLite event log.
+- `wayfoundry inspect` reconstructs the current run projection (status, visited nodes, traversed edges, last sequence number) directly from the SQLite event log. Pass `--checkpoints` to also inspect persisted checkpoints.
 - `wayfoundry events` prints every immutable, gap-free event recorded during the run (`run.created`, `node.started`, `node.completed`, `edge.traversed`, `run.completed`, and more).
+
+### 7.2 Writing and Retrieving Output Artifacts
+
+When a step produces a report or payload larger than inline `State`, commit it as a SHA-256-verified run-owned artifact inside an ordinary step node (`nodes.go`) using a `lower_snake_case` `logicalRole` (`^[a-z][a-z0-9_]{0,63}$`):
+
+```go
+ref, err := artifact.CommitJSON(ctx, "greeting_report", artifact.Internal, report)
+if err != nil {
+	return state, err
+}
+state.ReportRef = &ref // *artifact.Ref in contract.go with json:"report_ref,omitempty"
+```
+
+After the run finishes, list and retrieve the verified bytes from the CLI:
+
+```powershell
+wayfoundry artifacts list --run <RUN_ID> --repo ./my-workflow --format table
+wayfoundry artifacts get <ARTIFACT_ID> --repo ./my-workflow --out ./report.json
+```
 
 !!! tip "Try the Bundled Examples Right Now"
     If you want to run working projects immediately without setting up a separate directory, try the three self-contained tutorials already in this repository:

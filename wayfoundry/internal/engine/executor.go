@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	cryptorand "crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +73,23 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 		conc = 1
 	}
 
+	var prng *rand.Rand
+	if e.hasRandSeed {
+		prng = rand.New(rand.NewPCG(e.randSeed+1, 0x9e3779b97f4a7c15))
+	} else if _, isReal := e.clock.(realClock); isReal {
+		var seedBuf [16]byte
+		_, _ = cryptorand.Read(seedBuf[:])
+		s1 := binary.LittleEndian.Uint64(seedBuf[:8])
+		s2 := binary.LittleEndian.Uint64(seedBuf[8:])
+		if s1 == 0 && s2 == 0 {
+			s1 = uint64(time.Now().UnixNano())
+			s2 = 0x9e3779b97f4a7c15
+		}
+		prng = rand.New(rand.NewPCG(s1, s2))
+	} else {
+		prng = rand.New(rand.NewPCG(1, 0x9e3779b97f4a7c15))
+	}
+
 	rs := &runState{
 		run:               runRec,
 		ownerEpoch:        ownerEpoch,
@@ -91,7 +110,7 @@ func (e *Engine) executeRunCore(parentCtx context.Context, runID string, ownerEp
 		modelTokensUsed:   make(map[string]int64),
 		modelCostUsed:     make(map[string]int64),
 		deadline:          deadline,
-		prng:              rand.New(rand.NewPCG(e.randSeed+1, 0x9e3779b97f4a7c15)),
+		prng:              prng,
 		sem:               make(chan struct{}, conc),
 	}
 
@@ -609,7 +628,8 @@ func (e *Engine) executeGraphInstance(
 		}
 	}
 
-	// If resuming mid-Parallel region, finish remaining branches and Join before re-entering main loop.
+	// If resuming mid-Parallel region, finish remaining branches and Join (plus any directly chained
+	// Parallel regions where Join1 is Fork2) before re-entering main loop.
 	if resumingParallel != nil {
 		pgRec := *resumingParallel
 		nextState, pgOutcome, pgPaused, pgErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, pgRec, nodeByID, nodeOrdByID, outEdges, stateJSON, resumeCP, true)
@@ -627,7 +647,25 @@ func (e *Engine) executeGraphInstance(
 		rs.mu.Lock()
 		rs.graphStates[graphInstID] = stateJSON
 		rs.mu.Unlock()
-		nextEdge := findMatchingEdge(outEdges[pgRec.JoinNode], "succeeded", "")
+		lastJoin := pgRec.JoinNode
+		for nextPG, isChainedFork := parallelByFork[lastJoin]; isChainedFork; nextPG, isChainedFork = parallelByFork[lastJoin] {
+			chainedState, chainedOutcome, chainedPaused, chainedErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, nextPG, nodeByID, nodeOrdByID, outEdges, stateJSON, nil, false)
+			if chainedPaused != nil {
+				return graphOutcome{}, chainedPaused, nil
+			}
+			if chainedErr != nil {
+				return graphOutcome{}, nil, chainedErr
+			}
+			if chainedOutcome.Status != "succeeded" {
+				return e.completeGraph(rs, graphRec, graphInstID, chainedOutcome), nil, nil
+			}
+			stateJSON = chainedState
+			rs.mu.Lock()
+			rs.graphStates[graphInstID] = stateJSON
+			rs.mu.Unlock()
+			lastJoin = nextPG.JoinNode
+		}
+		nextEdge := findMatchingEdge(outEdges[lastJoin], "succeeded", "")
 		if nextEdge == nil {
 			return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
 				Status:  "failed",
@@ -744,24 +782,33 @@ func (e *Engine) executeGraphInstance(
 			rs.mu.Unlock()
 		}
 
-		// Check if this node is a Parallel region fork node (WF-FLOW-005)!
+		// Check if this node is a Parallel region fork node (WF-FLOW-005), supporting directly chained parallel regions (Join1 as Fork2)!
 		if pgRec, isFork := parallelByFork[currentNodeID]; isFork && res.Status == "succeeded" {
-			nextState, pgOutcome, pgPaused, pgErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, pgRec, nodeByID, nodeOrdByID, outEdges, stateJSON, nil, false)
-			if pgPaused != nil {
-				return graphOutcome{}, pgPaused, nil
+			lastJoin := ""
+			for {
+				nextState, pgOutcome, pgPaused, pgErr := e.executeParallelRegion(ctx, rs, graphRec, bound.Spec, graphInstID, pgRec, nodeByID, nodeOrdByID, outEdges, stateJSON, nil, false)
+				if pgPaused != nil {
+					return graphOutcome{}, pgPaused, nil
+				}
+				if pgErr != nil {
+					return graphOutcome{}, nil, pgErr
+				}
+				if pgOutcome.Status != "succeeded" {
+					return e.completeGraph(rs, graphRec, graphInstID, pgOutcome), nil, nil
+				}
+				stateJSON = nextState
+				rs.mu.Lock()
+				rs.graphStates[graphInstID] = stateJSON
+				rs.mu.Unlock()
+				lastJoin = pgRec.JoinNode
+				nextPG, isChainedFork := parallelByFork[lastJoin]
+				if !isChainedFork {
+					break
+				}
+				pgRec = nextPG
 			}
-			if pgErr != nil {
-				return graphOutcome{}, nil, pgErr
-			}
-			if pgOutcome.Status != "succeeded" {
-				return e.completeGraph(rs, graphRec, graphInstID, pgOutcome), nil, nil
-			}
-			stateJSON = nextState
-			rs.mu.Lock()
-			rs.graphStates[graphInstID] = stateJSON
-			rs.mu.Unlock()
-			// Proceed from Parallel Join node
-			nextEdge := findMatchingEdge(outEdges[pgRec.JoinNode], "succeeded", "")
+			// Proceed from final Parallel Join node
+			nextEdge := findMatchingEdge(outEdges[lastJoin], "succeeded", "")
 			if nextEdge == nil {
 				return e.completeGraph(rs, graphRec, graphInstID, graphOutcome{
 					Status:  "failed",
@@ -1152,6 +1199,17 @@ func (e *Engine) executeSingleNode(
 
 	default:
 		// init, deterministic, tool, model, artifact
+		if nodeSpec.RunNode == nil {
+			result = nodeStepResult{
+				Status: "failed",
+				Failure: &cap.FailureData{
+					Kind:    "bug",
+					Code:    "HANDLER_UNAVAILABLE",
+					Message: fmt.Sprintf("node %s (kind=%s) cannot be invoked directly as a single-step handler", nodeRec.NodeID, nodeRec.Kind),
+				},
+			}
+			break
+		}
 		nextRaw, nerr := safeCall(func() ([]byte, error) { return nodeSpec.RunNode(nctx, snapshotCopy) })
 		if nctx.crashErr != nil {
 			return nodeStepResult{}, nil, nctx.crashErr

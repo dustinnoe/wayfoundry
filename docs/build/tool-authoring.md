@@ -51,7 +51,7 @@ internal/adapters/github/update_labels/v1/
 ```
 
 !!! tip "Use `app/core/` for Ordinary Pure Helpers"
-    You do not need a tool for plain math, text formatting, or domain calculations. Put ordinary deterministic Go helpers in `app/core/<domain>/` and call them directly from your graph steps.
+    You do not need a tool for plain math, text formatting, or domain calculations. Put ordinary deterministic Go helpers in `app/core/<domain>/` and call them directly from your graph steps. Note that `WF-CONVENTION-006` forbids package-level `var` declarations (including `var re = regexp.MustCompile(...)`) in `app/core/` to prevent mutable global state — compile regexes or lookup tables inside helper functions or use `const` values instead.
 
 ---
 
@@ -176,6 +176,20 @@ For eventually consistent targets, return `tool.ReconcilePending("still indexing
 Every `tool.Communicate` and `tool.Destroy` tool (and optionally `tool.Write` tools) declares a `tool.Preview(BuildPreview)` function so human reviewers see a bounded, secret-free summary of *exactly* what will be sent or deleted before approving:
 
 ```go
+type NotificationPreview struct {
+	DestinationClass string `json:"destination_class" validate:"required,max=64"`
+	RecipientID      string `json:"recipient_id" validate:"required,max=128"`
+	ContentDigest    string `json:"content_digest" validate:"required,max=128"`
+}
+
+func BuildPreview(_ tool.PreviewContext, in Input) (NotificationPreview, error) {
+	return NotificationPreview{
+		DestinationClass: "internal_webhook",
+		RecipientID:      in.RecipientID,
+		ContentDigest:    in.BodyDigest,
+	}, nil
+}
+
 // Sends one reviewed notification to the chosen recipient.
 var Tool = tool.Communicate[Input, Output](
 	Run,
@@ -185,7 +199,7 @@ var Tool = tool.Communicate[Input, Output](
 )
 ```
 
-For `destroy` tools, the preview identifies the exact target being removed (vague summaries like `"allow all"` are rejected). For `communicate` tools, it identifies the destination class and a content digest. Any secret fields are automatically replaced with classification, digest, and redaction reason.
+`BuildPreview` implements `tool.PreviewHandler[Input, P]` (`func(tool.PreviewContext, Input) (P, error)`), where `P` is a contract-valid struct. For `destroy` tools, the preview identifies the exact target being removed (vague summaries like `"allow all"` are rejected). For `communicate` tools, it identifies the destination class and a content digest. Any secret fields are automatically replaced with classification, digest, and redaction reason.
 
 ---
 
@@ -215,7 +229,10 @@ failure := tool.NewFailure(
 
 ### 6.1 Closed Failure Kinds and Default Retryability
 
-Every `tool.FailureKind` has an explicit default retryability (`DefaultRetryable()`). Notably, `tool.FailureDependency` defaults to **`false`**, so pass `tool.Retryable(true)` explicitly for transient HTTP 5xx or upstream outages. Read-only (`pure`, `read`) tools and idempotent write tools automatically retry retryable failures up to the retry ceiling (default `2` retries, configurable via `runtime.OpenOptions.MaxToolRetries`) with jittered ~4x exponential backoff (~250ms, ~1s, ~4s) clamped to remaining `wall_clock`:
+Every `tool.FailureKind` has an explicit default retryability (`DefaultRetryable()`). Notably, `tool.FailureDependency` defaults to **`false`**, so pass `tool.Retryable(true)` explicitly for transient HTTP 5xx or upstream outages.
+
+!!! note "Tool Retry & Backoff Behavior"
+    Read-only (`pure`, `read`) tools and idempotent write tools automatically retry failures with `Retryable == true` up to `runtime.OpenOptions.MaxToolRetries` (default `2`) bounded by the run's `limits.retries`. Backoff is a fixed jittered ~4x exponential schedule (~250ms, ~1s, ~4s) clamped to remaining `wall_clock` (`Retry-After` is not currently propagated on `tool.Failure`). Under `outage_policy: suspend`, only recoverable retryable outages (`FailureRateLimited`, `FailureTimeout`, or `FailureDependency` with `tool.Retryable(true)`) suspend the run; non-retryable `FailureDependency` errors fail normally and honor `flow.Parallel`/`flow.Collection` `.OnBranchOutcomes(...)`.
 
 | Constant | Default Retryable | Typical Use |
 | --- | :---: | --- |
