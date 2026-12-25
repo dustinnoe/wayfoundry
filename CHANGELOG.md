@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v0.1.0-beta.2] - 2026-12-25
+
+### Fixed
+
+- **WayFoundry-UI Contract Sync:**
+  - Updated `wayfoundry-ui/web/viewer.js` fixture validation allowlists to accept the full `0.1.0-alpha` schema surface emitted by `wayfoundry` (`graph_definition_digest` and `graph_configuration_digest` on manifests and run projections, `principal`, `idempotency_key`, `cancelled_by`, `cancel_reason`, `suspension_failure`, `budgets`, `checkpoints`, `parent_node_id`, `item_key`, `retry_count`, `export-meta.json`, and `waiting_approval`/`suspended` statuses on paused graph instances and node visits).
+  - Hardened `.github/workflows/integration.yml` to run `viewer.js`'s `validateFixtures()` against live `wayfoundry` SQLite (`--repo`) and exported bundle (`--bundle`) outputs in CI, and added regression coverage in `wayfoundry-ui/scripts/test_viewer.cjs`.
+
+### Changed
+
+- Added linked Bash (Linux/macOS) and PowerShell (Windows) CLI examples across documentation and READMEs.
+
 ## [v0.1.0-beta.1] - 2026-12-25
 
 Promotes WayFoundry and WayFoundry-UI from alpha pre-releases to the first public **Beta** release (published as GitHub **Latest**, no longer marked Pre-release) after passing Rounds 4 and 5 of 10-agent isolated alpha testing with 0 P0/P1 blockers.

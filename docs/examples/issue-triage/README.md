@@ -74,7 +74,7 @@ flowchart TD
 
 ## 3. Prerequisites
 
-- Go 1.26 or newer and the `wayfoundry` CLI installed from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) or via `go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1` (or built locally from this monorepo via `go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry` on Linux/macOS or `go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry` on Windows).
+- Go 1.26 or newer and the `wayfoundry` CLI installed from [GitHub Releases](https://github.com/dustinnoe/wayfoundry/releases) or via `go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.2` (or built locally from this monorepo via `go -C wayfoundry build -o ../wayfoundry ./cmd/wayfoundry` on Linux/macOS or `go -C wayfoundry build -o ../wayfoundry.exe ./cmd/wayfoundry` on Windows).
 - An Ollama server reachable at the endpoint in `config/application.yaml` (default: `http://localhost:11434`) hosting the model in `config/models.yaml` (default: `ripple-preview:latest`).
 
 ---

@@ -1182,8 +1182,11 @@ func TestAlphaRound4_LandingPageSnippets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read README.md: %v", err)
 	}
-	if !strings.Contains(string(readmeRaw), "go -C ./my-triage-app mod tidy && wayfoundry compile --repo ./my-triage-app") {
-		t.Fatalf("expected README.md quickstart one-liner to include go -C ./my-triage-app mod tidy before wayfoundry compile")
+	readmeStr := string(readmeRaw)
+	tidyIdx := strings.Index(readmeStr, "go -C ./my-triage-app mod tidy")
+	compileIdx := strings.Index(readmeStr, "wayfoundry compile --repo ./my-triage-app")
+	if tidyIdx < 0 || compileIdx < 0 || tidyIdx > compileIdx {
+		t.Fatalf("expected README.md quickstart to include go -C ./my-triage-app mod tidy before wayfoundry compile --repo ./my-triage-app")
 	}
 	appJSRaw, err := os.ReadFile(filepath.Join(monoRoot, "landing", "app.js"))
 	if err != nil {

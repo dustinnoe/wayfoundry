@@ -75,13 +75,13 @@ Install directly via Go (or download a pre-compiled binary from [GitHub Releases
 === "Bash"
 
     ```bash
-    go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
+    go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.2
     ```
 
 === "PowerShell"
 
     ```powershell
-    go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
+    go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.2
     ```
 
 Or, from a local clone of the monorepo, build from `wayfoundry/`:

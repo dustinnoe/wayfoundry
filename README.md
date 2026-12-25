@@ -37,24 +37,24 @@ Pre-compiled, zero-dependency executables for **Linux**, **macOS**, and **Window
 **Bash (Linux / macOS):**
 
 ```bash
-# Verify downloaded archive integrity (example: v0.1.0-beta.1)
+# Verify downloaded archive integrity (example: v0.1.0-beta.2)
 sha256sum -c checksums.txt --ignore-missing
-gh attestation verify wayfoundry_v0.1.0-beta.1_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
+gh attestation verify wayfoundry_v0.1.0-beta.2_linux_amd64.tar.gz --repo dustinnoe/wayfoundry
 ```
 
 **PowerShell (Windows):**
 
 ```powershell
 # Windows PowerShell checksum verification (prints True when verified)
-$expected = (Select-String "wayfoundry_v0.1.0-beta.1_windows_amd64.zip" .\checksums.txt).Line.Split()[0]
-(Get-FileHash .\wayfoundry_v0.1.0-beta.1_windows_amd64.zip -Algorithm SHA256).Hash -ieq $expected
+$expected = (Select-String "wayfoundry_v0.1.0-beta.2_windows_amd64.zip" .\checksums.txt).Line.Split()[0]
+(Get-FileHash .\wayfoundry_v0.1.0-beta.2_windows_amd64.zip -Algorithm SHA256).Hash -ieq $expected
 ```
 
 Or install directly via Go (Go 1.26+):
 
 ```bash
-go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.1
-go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-beta.1
+go install github.com/dustinnoe/wayfoundry/wayfoundry/cmd/wayfoundry@v0.1.0-beta.2
+go install github.com/dustinnoe/wayfoundry/wayfoundry-ui/cmd/wayfoundry-ui@v0.1.0-beta.2
 ```
 
 > **Beta notice:** Release binaries are currently unsigned (macOS Gatekeeper and Windows SmartScreen may prompt on first run).
